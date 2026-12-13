@@ -43,7 +43,7 @@ async def test_up_then_down_leaves_no_trace():
         for migration in manager.up_migrations[34:37]:
             await db.query(migration.sql)
 
-        for migration in reversed(manager.down_migrations[-3:]):
+        for migration in reversed(manager.down_migrations[34:37]):
             await db.query(migration.sql)
         info = await db.query("INFO FOR DB")
         assert not TABLES & set(info["tables"])
