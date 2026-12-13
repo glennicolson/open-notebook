@@ -87,6 +87,8 @@ services:
 
 Use Base URL `http://ollama:11434`, and pull models inside the container: `docker compose exec ollama ollama pull qwen3`. The repository's `examples/docker-compose-ollama.yml` is a complete version of this setup.
 
+To skip the steps in the UI, set `OPEN_NOTEBOOK_LOCAL_PRESET=ollama` and `OLLAMA_API_BASE=http://ollama:11434` on the `open_notebook` service: it then adds the configuration, registers the pulled models and sets the defaults on start ([details](../5-CONFIGURATION/environment-reference.md#local-preset)). The [install script](../1-INSTALLATION/install-script.md) with `--local` writes exactly this setup.
+
 ---
 
 ## GPU acceleration

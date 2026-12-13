@@ -140,6 +140,8 @@ Done! Create a notebook, add a source and start chatting. Full walkthrough: [Con
 > Anthropic and Groq have no embedding models; pair them with a provider that does (see the [matrix](#provider-support-matrix)).
 
 > **Want free local AI?** See the [Local Quick Start](docs/0-START-HERE/quick-start-local.md) (Ollama in Docker).
+>
+> **Prefer one command?** On macOS and Linux, [`scripts/install.sh`](docs/1-INSTALLATION/install-script.md) does Steps 1 to 3 for you, and with `--local` also sets up Ollama and its models.
 
 ---
 

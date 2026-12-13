@@ -157,6 +157,20 @@ NO_PROXY=localhost,127.0.0.1,host.docker.internal,surrealdb,.local
 
 ---
 
+## Local preset
+
+Sets up a local provider on first start, with no clicks in the UI. `scripts/install.sh --local` sets these for you ([Install Script](../1-INSTALLATION/install-script.md#what-local-sets-up)).
+
+| Variable | Default | Read by | Description |
+|----------|---------|---------|-------------|
+| `OPEN_NOTEBOOK_LOCAL_PRESET` | unset | API | `ollama`: on start, add an Ollama configuration for `OLLAMA_API_BASE` (default `http://localhost:11434`) if none exists, register the chat and embedding models Ollama has, and fill the default Chat Model and Embedding Model if they are empty. It only adds, never changes or removes, and does nothing once both defaults are set. While models are missing it checks again every 20 seconds for 20 minutes. Needs a private `OPEN_NOTEBOOK_ENCRYPTION_KEY` |
+| `OPEN_NOTEBOOK_LOCAL_CHAT_MODEL` | first one found | API | Model the preset makes the default Chat Model, when Ollama has it. `llama3.2` matches `llama3.2:latest`; a name with a tag (`qwen3:4b`) matches only that tag |
+| `OPEN_NOTEBOOK_LOCAL_EMBEDDING_MODEL` | first one found | API | Same, for the default Embedding Model |
+
+`OLLAMA_API_BASE` is otherwise a [legacy variable](#legacy-ai-provider-variables-deprecated); with the preset it only tells the preset where Ollama is, and the address is stored in the configuration it creates.
+
+---
+
 ## Embeddings and chunking
 
 | Variable | Default | Read by | Description |

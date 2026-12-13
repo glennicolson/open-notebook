@@ -4,6 +4,8 @@ Run Open Notebook and **Ollama** together in Docker. No cloud API keys: your con
 
 **Already have Ollama installed on this computer?** Use the [External Ollama guide](quick-start-external-ollama.md) instead.
 
+**On macOS or Linux and want it done for you?** `bash install.sh --local` runs every step on this page, including the model downloads and the setup in the UI: see [Install Script](../1-INSTALLATION/install-script.md).
+
 ## Prerequisites
 
 - **Docker with Compose v2**: [Docker Desktop](https://www.docker.com/products/docker-desktop/) on macOS and Windows; Docker Engine with the Compose plugin on Linux.
