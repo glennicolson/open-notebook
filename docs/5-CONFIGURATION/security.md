@@ -225,6 +225,27 @@ Include the scheme and any non-default port. Restart the API after changing it (
 
 By default the UI calls the API on port 5055 of the host you opened it from, which is a different origin from port 8502, so CORS applies to every install. The defaults above allow that case. If the UI starts failing with CORS errors, the origin you are browsing from is not allowed. That happens without a password when the UI and the API are served from different host names (for example `notebook.example.com` and `api.example.com` behind a reverse proxy): add the UI origin to `CORS_ORIGINS`, or set a password.
 
+### Container user
+
+The `lfnovo/open_notebook` images run the API, the worker, the frontend, supervisord and (in the `-single` image) SurrealDB as an unprivileged user, `opennotebook` (uid and gid `1000`), not as root.
+
+The container still **starts** as root, for two short steps in its entrypoint (`scripts/docker-entrypoint.sh`), and then gives up root for good before any of those programs start:
+
+1. **It hands your data folders to uid 1000.** Images before this change ran as root, so an existing `./notebook_data` (and `/mydata` in the single image) is owned by root. When the entrypoint finds a file there that belongs to another user, it runs `chown -R 1000:1000` on that folder once and logs `Giving /app/data to opennotebook`. Nothing to do on your side; on a Linux host the folder then shows up as owned by uid 1000.
+2. **It installs Chromium's system libraries** when `OPEN_NOTEBOOK_ENABLE_CRAWL4AI=true` (an `apt` step). The Python packages and the browser itself are installed as `opennotebook`.
+
+Variations:
+
+| You want | Do this |
+|---|---|
+| No root at all, even at start (Kubernetes `runAsNonRoot`, `cap_drop: ALL`) | Start the container as uid 1000: `user: "1000:1000"` in compose, or `runAsUser: 1000`. The data volume must already be writable by that uid (`sudo chown -R 1000:1000 notebook_data` once for an existing folder). Local Crawl4AI cannot install its system libraries this way; use `CRAWL4AI_API_URL` |
+| The old behaviour (everything as root) | Set `OPEN_NOTEBOOK_RUN_AS_ROOT=true`. Useful with rootless Docker or Podman, where "root" in the container is already your own unprivileged user and a chown to uid 1000 would hand the files to a sub-uid |
+| A different uid | Build the image with `--build-arg APP_UID=<uid> --build-arg APP_GID=<gid>` |
+
+If the ownership change fails (a read-only mount, NFS with root squash), the entrypoint logs a warning and continues; fix the ownership on the host or use one of the rows above.
+
+The `surrealdb` service in the shipped compose file is a separate image and still runs as root (`user: root`) so it can write to its bind mount.
+
 ### Other measures
 
 ```yaml

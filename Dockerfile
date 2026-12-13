@@ -81,22 +81,39 @@ RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-reco
 # Install uv using the official method
 COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
 
+# Dedicated unprivileged user. The API, worker, frontend, supervisord and (in
+# the single image) SurrealDB all run as this user, not as root.
+# The container still STARTS as root: scripts/docker-entrypoint.sh hands data
+# folders created by older (root) images over to this user, then drops
+# privileges for good before starting supervisord. Starting the container
+# as a non-root user directly (`--user`, Kubernetes runAsNonRoot) works too.
+# See docs/5-CONFIGURATION/security.md#container-user.
+ARG APP_UID=1000
+ARG APP_GID=1000
+RUN groupadd --gid ${APP_GID} opennotebook \
+    && useradd --uid ${APP_UID} --gid ${APP_GID} --create-home --shell /usr/sbin/nologin opennotebook
+ENV OPEN_NOTEBOOK_USER=opennotebook
+
 WORKDIR /app
 
-# Copy the virtual environment from the backend builder
-COPY --from=backend-builder /app/.venv /app/.venv
+# Ownership is set with COPY --chown, never with a later `RUN chown -R`: that
+# would store every file a second time and double the size of these layers.
+
+# Copy the virtual environment from the backend builder. Owned by the app
+# user because the entrypoint installs opt-in runtimes into it (ADR-007).
+COPY --chown=opennotebook:opennotebook --from=backend-builder /app/.venv /app/.venv
 
 # Copy the source code
-COPY . /app
+COPY --chown=opennotebook:opennotebook . /app
 
 # Copy pre-downloaded tiktoken encoding from builder (outside /data/ — volume-mount safe)
-COPY --from=backend-builder /app/tiktoken-cache /app/tiktoken-cache
+COPY --chown=opennotebook:opennotebook --from=backend-builder /app/tiktoken-cache /app/tiktoken-cache
 
-# Copy built frontend from standalone output
-COPY --from=frontend-builder /app/frontend/.next/standalone /app/frontend/
-COPY --from=frontend-builder /app/frontend/.next/static /app/frontend/.next/static
-COPY --from=frontend-builder /app/frontend/public /app/frontend/public
-COPY --from=frontend-builder /app/frontend/start-server.js /app/frontend/start-server.js
+# Copy built frontend from standalone output (Next.js writes .next/cache at runtime)
+COPY --chown=opennotebook:opennotebook --from=frontend-builder /app/frontend/.next/standalone /app/frontend/
+COPY --chown=opennotebook:opennotebook --from=frontend-builder /app/frontend/.next/static /app/frontend/.next/static
+COPY --chown=opennotebook:opennotebook --from=frontend-builder /app/frontend/public /app/frontend/public
+COPY --chown=opennotebook:opennotebook --from=frontend-builder /app/frontend/start-server.js /app/frontend/start-server.js
 
 # Ensure uv uses the existing venv without attempting network operations
 ENV UV_NO_SYNC=1
@@ -115,8 +132,11 @@ ENV UV_CACHE_DIR=/app/data/.cache/uv
 ENV PLAYWRIGHT_BROWSERS_PATH=/app/data/.cache/playwright
 ENV HF_HOME=/app/data/.cache/huggingface
 
-# Data directory (volume-mounted by users) and supervisor log directory
-RUN mkdir -p /app/data /var/log/supervisor \
+# Data directory (volume-mounted by users) and supervisor log directory.
+# Non-recursive chown: only the directories themselves, so the layer stays tiny.
+RUN mkdir -p /app/data /app/frontend/.next/cache /var/log/supervisor \
+    && chown opennotebook:opennotebook /app /app/data /app/frontend /app/frontend/.next \
+       /app/frontend/.next/cache /var/log/supervisor \
     && chmod +x /app/scripts/wait-for-api.sh /app/scripts/docker-entrypoint.sh
 
 # Copy supervisord configuration (shared programs: api, worker, frontend)
@@ -135,8 +155,10 @@ EXPOSE 8502 5055
 #
 # Example: docker run -e API_URL=https://your-domain.com/api ...
 
-# The entrypoint installs any opt-in heavy runtimes (Docling, Crawl4AI local)
-# enabled via OPEN_NOTEBOOK_ENABLE_* before handing off to CMD (supervisord).
+# The entrypoint fixes data-folder ownership, installs any opt-in heavy runtimes
+# (Docling, Crawl4AI local) enabled via OPEN_NOTEBOOK_ENABLE_*, then drops to the
+# unprivileged user and hands off to CMD (supervisord). No USER instruction
+# here on purpose: the entrypoint needs root for those first steps.
 ENTRYPOINT ["/app/scripts/docker-entrypoint.sh"]
 CMD ["/usr/bin/supervisord", "-c", "/etc/supervisor/conf.d/supervisord.conf"]
 
@@ -147,8 +169,8 @@ FROM runtime-base AS single
 # Install SurrealDB (copied from pinned v2 image to match docker-compose.yml)
 COPY --from=surreal-binary /surreal /usr/local/bin/surreal
 
-# SurrealDB data directory (volume-mounted by users)
-RUN mkdir -p /mydata
+# SurrealDB data directory (volume-mounted by users); SurrealDB runs as the app user
+RUN mkdir -p /mydata && chown opennotebook:opennotebook /mydata
 
 # Enable the surrealdb program in supervisord (appended to the shared config)
 RUN cat /app/supervisord.surrealdb.conf >> /etc/supervisor/conf.d/supervisord.conf

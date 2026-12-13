@@ -169,7 +169,7 @@ With `CORS_ORIGINS` unset, the default depends on `OPEN_NOTEBOOK_PASSWORD`. With
 
 - Sensitive values (API keys, passwords, encryption keys) should never appear in logs
 - Use `loguru` with caution — avoid logging full request bodies or environment dumps
-- The Docker container runs as root by default; consider running as a non-root user
+- The Docker image runs its programs as the unprivileged `opennotebook` user (uid 1000). The entrypoint starts as root only to chown data folders left by older images and to install Chromium's system libraries, then drops privileges with `setpriv` ([ADR-019](decisions/ADR-019-non-root-container.md)). Anything new that must write at runtime belongs under `/app/data`
 
 ---
 

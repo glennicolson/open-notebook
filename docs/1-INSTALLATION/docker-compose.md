@@ -233,7 +233,7 @@ tar czf open-notebook-backup.tgz surreal_data notebook_data
 docker compose up -d
 ```
 
-On Linux the folders are owned by root (the database runs as root for the bind mount), so you may need `sudo tar ...`.
+On Linux `surreal_data/` is owned by root (the database runs as root for the bind mount) and `notebook_data/` by uid 1000 (the app's [container user](../5-CONFIGURATION/security.md#container-user)), so you may need `sudo tar ...`.
 
 ### Update
 
