@@ -54,8 +54,13 @@ export function formatBytes(bytes: number): string {
 }
 
 /** Alias kept for callers that use the shorter name. */
-export const filenameFromDisposition = (header: string | undefined): string | null =>
-  filenameFromContentDisposition(header)
+export const filenameFromDisposition = (header: string | undefined): string | null => {
+  const name = filenameFromContentDisposition(header)
+  if (name !== null || !header) return name
+  // A malformed percent-encoded name is still better than no name at all.
+  const raw = /filename\*=UTF-8''([^;]+)/i.exec(header)
+  return raw ? raw[1] : null
+}
 
 /** Save a blob response as a file, named by the server or by `fallbackName`. */
 export function saveBlobResponse(
