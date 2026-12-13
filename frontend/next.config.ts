@@ -46,6 +46,13 @@ const nextConfig: NextConfig = {
         source: '/api/:path*',
         destination: `${internalApiUrl}/api/:path*`,
       },
+      // Private podcast feeds (RSS + audio for podcast apps). They live
+      // outside /api because they are authenticated by the token in the URL,
+      // not by the app password.
+      {
+        source: '/feeds/:path*',
+        destination: `${internalApiUrl}/feeds/:path*`,
+      },
     ]
   },
 

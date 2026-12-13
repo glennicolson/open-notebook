@@ -10,11 +10,13 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { Plus, FileText, Link2, ChevronDown, Loader2, ListChecks } from 'lucide-react'
+import { Plus, FileText, Link2, ChevronDown, Loader2, ListChecks, Search, Rss } from 'lucide-react'
 import { LoadingSpinner } from '@/components/common/LoadingSpinner'
 import { EmptyState } from '@/components/common/EmptyState'
 import { AddSourceDialog } from '@/components/sources/AddSourceDialog'
 import { AddExistingSourceDialog } from '@/components/sources/AddExistingSourceDialog'
+import { DiscoverSourcesDialog } from '@/components/sources/DiscoverSourcesDialog'
+import { FeedsBriefingsDialog } from '@/components/notebooks/FeedsBriefingsDialog'
 import { SourceCard } from '@/components/sources/SourceCard'
 import { useDeleteSource, useRetrySource, useRemoveSourceFromNotebook } from '@/lib/hooks/use-sources'
 import { ConfirmDialog } from '@/components/common/ConfirmDialog'
@@ -59,6 +61,8 @@ export function SourcesColumn({
   const [dropdownOpen, setDropdownOpen] = useState(false)
   const [addDialogOpen, setAddDialogOpen] = useState(false)
   const [addExistingDialogOpen, setAddExistingDialogOpen] = useState(false)
+  const [discoverDialogOpen, setDiscoverDialogOpen] = useState(false)
+  const [feedsDialogOpen, setFeedsDialogOpen] = useState(false)
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
   const [sourceToDelete, setSourceToDelete] = useState<string | null>(null)
   const [removeDialogOpen, setRemoveDialogOpen] = useState(false)
@@ -206,6 +210,14 @@ export function SourcesColumn({
                       <Link2 className="h-4 w-4 mr-2" />
                       {t('sources.addExistingTitle')}
                     </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => { setDropdownOpen(false); setDiscoverDialogOpen(true); }}>
+                      <Search className="h-4 w-4 mr-2" />
+                      {t('discovery.open')}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => { setDropdownOpen(false); setFeedsDialogOpen(true); }}>
+                      <Rss className="h-4 w-4 mr-2" />
+                      {t('livingNotebook.open')}
+                    </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
                 {collapseButton}
@@ -267,6 +279,18 @@ export function SourcesColumn({
         onOpenChange={setAddExistingDialogOpen}
         notebookId={notebookId}
         onSuccess={onRefresh}
+      />
+
+      <DiscoverSourcesDialog
+        open={discoverDialogOpen}
+        onOpenChange={setDiscoverDialogOpen}
+        notebookId={notebookId}
+      />
+
+      <FeedsBriefingsDialog
+        open={feedsDialogOpen}
+        onOpenChange={setFeedsDialogOpen}
+        notebookId={notebookId}
       />
 
       <ConfirmDialog

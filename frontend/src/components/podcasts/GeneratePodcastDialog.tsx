@@ -428,12 +428,20 @@ export function GeneratePodcastDialog({ open, onOpenChange }: GeneratePodcastDia
         return
       }
 
+      const sourceNotebookIds = Array.from(
+        new Set(selectionsToContextConfigs(selections).map((task) => task.notebookId))
+      )
+
       const payload: PodcastGenerationRequest = {
         episode_profile: selectedEpisodeProfile.name,
         speaker_profile: speakerProfileRef,
         episode_name: episodeName.trim(),
         content,
         briefing_suffix: instructions.trim() ? instructions.trim() : undefined,
+        // An episode made from exactly one notebook also appears in that
+        // notebook's private podcast feed.
+        notebook_id:
+          sourceNotebookIds.length === 1 ? sourceNotebookIds[0] : undefined,
       }
 
       // mutateAsync resolves only after the mutation's onSuccess handler has
@@ -465,6 +473,7 @@ export function GeneratePodcastDialog({ open, onOpenChange }: GeneratePodcastDia
     onOpenChange,
     resetState,
     selectedEpisodeProfile,
+    selections,
     toast,
     t,
   ])

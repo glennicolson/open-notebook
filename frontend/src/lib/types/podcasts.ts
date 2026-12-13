@@ -19,6 +19,8 @@ export interface EpisodeProfile {
   outline_llm?: string | null
   transcript_llm?: string | null
   language?: string | null
+  /** Built-in format (narration, paper_walkthrough, daily_briefing, debate); null is the default conversation */
+  format?: string | null
   default_briefing: string
   num_segments: number
   max_tokens?: number | null
