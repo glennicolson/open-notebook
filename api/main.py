@@ -36,6 +36,7 @@ from api.routers import (
     auth,
     capabilities,
     chat,
+    citations,
     config,
     credentials,
     embedding,
@@ -483,6 +484,7 @@ app.include_router(credentials.router, prefix="/api", tags=["credentials"])
 app.include_router(providers.router, prefix="/api", tags=["providers"])
 app.include_router(capabilities.router, prefix="/api", tags=["capabilities"])
 app.include_router(languages.router, prefix="/api", tags=["languages"])
+app.include_router(citations.router, prefix="/api", tags=["citations"])
 
 
 @app.get("/")

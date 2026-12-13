@@ -1,5 +1,5 @@
 import json
-from typing import AsyncGenerator, List
+from typing import AsyncGenerator, List, Optional
 
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import StreamingResponse
@@ -20,6 +20,31 @@ from open_notebook.exceptions import (
 from open_notebook.graphs.ask import graph as ask_graph
 
 router = APIRouter()
+
+
+async def verify_ask_answer(
+    final_answer: Optional[str], passages: List[dict]
+) -> Optional[dict]:
+    """Verify an Ask answer's citations against the search hits it was written
+    from. Best effort: returns None when disabled or when verification fails."""
+    if not final_answer:
+        return None
+    try:
+        from open_notebook.citations.service import (
+            ledger_for_search_results,
+            run_verification,
+        )
+        from open_notebook.domain.citation import CitationSettings
+
+        settings = await CitationSettings.get_instance()
+        if not settings.enabled:
+            return None
+        ledger = await ledger_for_search_results(passages)
+        result = await run_verification(final_answer, ledger, settings=settings)
+        return result.model_dump(mode="json")
+    except Exception as e:
+        logger.warning(f"Citation verification skipped for this Ask answer: {e}")
+        return None
 
 
 @router.post("/search", response_model=SearchResponse)
@@ -84,6 +109,7 @@ async def stream_ask_response(
     """Stream the ask response as Server-Sent Events."""
     try:
         final_answer = None
+        passages: List[dict] = []
 
         # LangGraph accepts a partial state dict at runtime, but its typed
         # overloads require the full state type (langgraph typing limitation).
@@ -110,6 +136,7 @@ async def stream_ask_response(
                 yield f"data: {json.dumps(strategy_data)}\n\n"
 
             elif "provide_answer" in chunk:
+                passages.extend(chunk["provide_answer"].get("passages") or [])
                 for answer in chunk["provide_answer"]["answers"]:
                     answer_data = {"type": "answer", "content": answer}
                     yield f"data: {json.dumps(answer_data)}\n\n"
@@ -122,6 +149,12 @@ async def stream_ask_response(
         # Send completion signal
         completion_data = {"type": "complete", "final_answer": final_answer}
         yield f"data: {json.dumps(completion_data)}\n\n"
+
+        # Citation verification runs after `complete`, so it never delays the
+        # answer; clients that do not know the event ignore it (ADR-019).
+        verification = await verify_ask_answer(final_answer, passages)
+        if verification is not None:
+            yield f"data: {json.dumps({'type': 'verification', 'result': verification})}\n\n"
 
     except Exception as e:
         from open_notebook.utils.error_classifier import classify_error
