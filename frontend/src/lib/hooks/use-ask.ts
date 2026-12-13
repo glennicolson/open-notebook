@@ -7,6 +7,7 @@ import { getApiErrorMessage } from '@/lib/utils/error-handler'
 import { searchApi } from '@/lib/api/search'
 import { API_TIMEOUT_MS } from '@/lib/api/client'
 import { AskStreamEvent } from '@/lib/types/search'
+import type { VerificationResult } from '@/lib/types/citations'
 
 interface AskModels {
   strategy: string
@@ -29,6 +30,8 @@ interface AskState {
   strategy: StrategyData | null
   answers: string[]
   finalAnswer: string | null
+  /** Citation verification of the final answer; arrives after it. */
+  verification?: VerificationResult | null
   error: string | null
 }
 
@@ -50,6 +53,7 @@ export function useAsk() {
     strategy: null,
     answers: [],
     finalAnswer: null,
+    verification: null,
     error: null
   })
   const streamTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -130,6 +134,7 @@ export function useAsk() {
       strategy: null,
       answers: [],
       finalAnswer: null,
+      verification: null,
       error: null
     })
 
@@ -197,6 +202,11 @@ export function useAsk() {
                 stopStreaming(data.content || '')
               } else if (data.type === 'complete') {
                 stopStreaming(data.final_answer ?? undefined)
+              } else if (data.type === 'verification') {
+                if (data.result && mountedRef.current) {
+                  const result = data.result
+                  setState(prev => ({ ...prev, verification: result }))
+                }
               } else if (data.type === 'error') {
                 stopStreaming()
                 throw new Error(data.message || 'Stream error occurred')
@@ -252,6 +262,7 @@ export function useAsk() {
       strategy: null,
       answers: [],
       finalAnswer: null,
+      verification: null,
       error: null
     })
   }, [clearStreamTimeout])

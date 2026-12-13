@@ -42,7 +42,7 @@ import typescript from 'react-syntax-highlighter/dist/esm/languages/prism/typesc
 import yaml from 'react-syntax-highlighter/dist/esm/languages/prism/yaml'
 
 import { memo, useMemo, useRef } from 'react'
-import type {ExtraProps} from 'react-markdown'
+import type {ExtraProps, Options} from 'react-markdown'
 import type {ComponentProps, ElementType} from 'react'
 
 import { remarkCitations } from '@/lib/utils/remark-citations'
@@ -72,8 +72,16 @@ export interface MarkdownRendererProps {
    * `source:Wikipedia` must survive) omit the handler.
    */
   onReferenceClick?: (type: ReferenceType, id: string) => void
+  /**
+   * Extra remark plugins, run after the built-in ones. Pass a stable array
+   * (module constant or `useMemo`): a new array re-parses the document.
+   */
+  remarkPlugins?: RemarkPlugins
 }
 
+type RemarkPlugins = NonNullable<Options['remarkPlugins']>
+
+const NO_PLUGINS: RemarkPlugins = []
 const NO_COMPONENTS: Components = {}
 
 const CLOSING_FENCE = /\n[ \t>]*(`{3,}|~{3,})[ \t]*$/
@@ -92,7 +100,7 @@ function isFenceClosed(markdown: string, node: ExtraProps['node']): boolean {
 // Memoized: each render parses the whole Markdown string again, which takes
 // seconds for a long source. Parents such as the source chat page re-render on
 // every chat state change while the text stays the same.
-export const MarkdownRenderer = memo(function MarkdownRenderer({ children, components = NO_COMPONENTS, onReferenceClick }: MarkdownRendererProps) {
+export const MarkdownRenderer = memo(function MarkdownRenderer({ children, components = NO_COMPONENTS, onReferenceClick, remarkPlugins = NO_PLUGINS }: MarkdownRendererProps) {
 
   const { getEffectiveTheme } = useThemeStore()
   const isDark = getEffectiveTheme() === 'dark'
@@ -160,8 +168,8 @@ export const MarkdownRenderer = memo(function MarkdownRenderer({ children, compo
     <div className="prose prose-sm prose-neutral dark:prose-invert max-w-none break-words prose-headings:font-semibold prose-a:text-primary prose-a:break-all prose-code:before:content-none prose-code:after:content-none prose-pre:p-0 prose-pre:bg-transparent prose-p:mb-4 prose-p:leading-7 prose-li:mb-2">
         <ReactMarkdown
           remarkPlugins={onReferenceClick
-            ? [remarkGfm, remarkCjkFriendly, remarkMath, remarkCitations]
-            : [remarkGfm, remarkCjkFriendly, remarkMath]}
+            ? [remarkGfm, remarkCjkFriendly, remarkMath, remarkCitations, ...remarkPlugins]
+            : [remarkGfm, remarkCjkFriendly, remarkMath, ...remarkPlugins]}
           rehypePlugins={[[rehypeKatex, KATEX_OPTIONS]]}
           components={{ ...defaultComponents, ...components }}
         >

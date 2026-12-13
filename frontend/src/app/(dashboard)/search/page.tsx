@@ -304,6 +304,7 @@ export default function SearchPage() {
                   strategy={ask.strategy}
                   answers={ask.answers}
                   finalAnswer={ask.finalAnswer}
+                  verification={ask.verification}
                 />
 
                 {/* Advanced Models Dialog */}
