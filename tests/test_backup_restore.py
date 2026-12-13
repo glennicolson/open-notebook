@@ -318,6 +318,8 @@ async def test_round_trip_puts_database_and_files_back(data, db):
     with open(os.path.join(data["uploads"], "paper.pdf"), "rb") as f:
         assert f.read() == b"%PDF-1.4 the paper"
     assert result.files_restored == 2 and result.safety_backup is None
+    # The worker has to reconnect after the database was replaced.
+    assert any("Restart Open Notebook" in w for w in result.warnings)
     assert result.records_restored == 7
     # The previous state is exported before anything is replaced.
     assert db.calls[-4:] == ["export", "reset", "import", "migrate"]

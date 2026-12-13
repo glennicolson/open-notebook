@@ -69,6 +69,12 @@ ENCRYPTION_NOTE = (
     "backup was made. The key is not part of the backup."
 )
 
+RESTART_NOTE = (
+    "Restart Open Notebook (the API and the background worker; in Docker, "
+    "restart the container). Until the worker restarts, background jobs such "
+    "as source processing, embedding and new backups stay queued."
+)
+
 # open-notebook-backup-20261213T143000Z.tar.gz, with an optional -label.
 _NAME_RE = re.compile(
     r"^open-notebook-backup-\d{8}T\d{6}Z(?:-[a-z0-9]+(?:-[a-z0-9]+)*)?\.tar\.gz$"
@@ -711,6 +717,9 @@ async def restore_backup(
                 "current OPEN_NOTEBOOK_ENCRYPTION_KEY. Set the key that was in "
                 "use when the backup was made, or re-enter the credentials."
             )
+        # The worker listens for jobs on a live query that does not survive the
+        # database being replaced; it has to reconnect.
+        warnings.append(RESTART_NOTE)
         final_counts = await table_counts()
     finally:
         shutil.rmtree(workdir, ignore_errors=True)

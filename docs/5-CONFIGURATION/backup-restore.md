@@ -12,7 +12,7 @@ One `.tar.gz` file, written to `data/backups/` (in Docker: `./notebook_data/back
 | `database/export.surql` | SurrealDB's own export of the namespace and database: notebooks, sources, notes, insights, embeddings, chat sessions and chat history, models, credentials, podcast profiles and episodes |
 | `files/uploads/` | Uploaded source files |
 | `files/podcasts/` | Generated podcast audio |
-| `files/sqlite-db/` | A chat history file from a version before 1.17, if one is still on disk |
+| `files/sqlite-db/` | A chat history file from a older version, if one is still on disk |
 
 Not included: caches (`data/tiktoken-cache`), other backups, and your `.env` / `docker-compose.yml`.
 
@@ -63,6 +63,8 @@ Two checks run before anything is changed:
 
 The archive is also verified against its manifest. If a file is missing, added or changed, restore stops before touching the database. If the database import itself fails, the previous database is put back.
 
+> **Restart after every restore.** Restoring replaces the database underneath the running app. The API keeps working, but the background worker stops receiving jobs until it is restarted: source processing, embedding, podcasts and new backups stay queued. Restart Open Notebook (`docker compose restart`, or `make stop-all && make start-all`) once the restore has finished. The restore result repeats this.
+
 **In the app:** Settings → Backup & restore → **Restore** next to a backup in the list, or **Restore from file** to upload an archive.
 
 **From the command line:**
@@ -73,7 +75,7 @@ make restore FILE=backup.tar.gz                         # into an empty database
 make restore FILE=backup.tar.gz FORCE=1                 # replace existing data
 ```
 
-Stop the API and worker first if you can, and restart them afterwards. Jobs that were queued or running when the backup was made are marked as failed after a restore rather than run again.
+Stop the API and worker first if you can. Jobs that were queued or running when the backup was made are marked as failed after a restore rather than run again.
 
 **With the API:**
 
@@ -82,7 +84,7 @@ curl -X POST http://localhost:5055/api/restore -F "backup_name=<name>" -F "force
 curl -X POST http://localhost:5055/api/restore -F "file=@backup.tar.gz"
 ```
 
-Uploads through the API are limited by `MAX_BODY_SIZE` (100 MB by default). For a larger archive, copy it into `data/backups/` and restore it by name, or use the command line.
+Uploads through the API are limited by `OPEN_NOTEBOOK_MAX_UPLOAD_SIZE_MB` (100 MB by default). For a larger archive, copy it into `data/backups/` and restore it by name, or use the command line.
 
 ### Moving to another machine
 

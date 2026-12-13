@@ -53,7 +53,6 @@ async def _run(args: argparse.Namespace) -> int:
         print(f"  {result.interrupted_jobs} unfinished job(s) marked as failed")
     for warning in result.warnings:
         print(f"  warning: {warning}")
-    print("Restart the API and the worker.")
     return 0
 
 
