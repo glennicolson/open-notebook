@@ -17,7 +17,7 @@ from typing import List, Optional
 import numpy as np
 from loguru import logger
 
-from open_notebook.exceptions import QuotaExceededError
+from open_notebook.exceptions import ConfigurationError, QuotaExceededError
 from open_notebook.utils.error_classifier import classify_error
 
 from .chunking import CHUNK_SIZE, ContentType, chunk_text
@@ -180,6 +180,10 @@ async def generate_embeddings(
                 batch_embeddings = await embedding_model.aembed(batch)
                 all_embeddings.extend(batch_embeddings)
                 break
+            except ConfigurationError:
+                # Permanent (e.g. refused by local-only mode): retrying the
+                # batch cannot fix it, and callers need the typed error.
+                raise
             except Exception as e:
                 cmd_context = f" (command: {command_id})" if command_id else ""
                 # Exhausted credit/quota is permanent: retrying the batch cannot

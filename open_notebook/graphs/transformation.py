@@ -65,6 +65,8 @@ async def run_transformation(state: dict, config: RunnableConfig) -> dict:
             config.get("configurable", {}).get("model_id"),
             "transformation",
             max_tokens=8192,
+            feature="transformation",
+            source_id=getattr(source, "id", None),
         )
 
         response = await chain.ainvoke(payload)

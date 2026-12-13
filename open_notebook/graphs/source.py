@@ -1,5 +1,6 @@
 import operator
 import os
+import time
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 from urllib.parse import urlparse
@@ -23,6 +24,12 @@ from open_notebook.domain.notebook import (
 )
 from open_notebook.domain.transformation import Transformation
 from open_notebook.graphs.transformation import graph as transform_graph
+from open_notebook.observability.context import usage_scope
+from open_notebook.observability.extraction import (
+    apply_local_only_policy,
+    record_extraction_egress,
+)
+from open_notebook.observability.local_only import find_local_only_error
 from open_notebook.utils.runtime_capabilities import engine_runtime_missing
 from open_notebook.utils.url_validation import validate_url
 
@@ -289,6 +296,12 @@ async def content_process(state: SourceState) -> dict:
         logger.warning(f"Failed to retrieve speech-to-text model configuration: {e}")
         # Continue without custom audio model (content-core will use its default)
 
+    # Local-only mode (ADR-017): fetch the URL directly instead of through a
+    # hosted engine, and refuse a remote engine or vision endpoint outright.
+    # Raises LocalOnlyError (a ConfigurationError: permanent, no retry). The
+    # speech-to-text model content-core builds is checked by the Esperanto hook.
+    await apply_local_only_policy(content_state, config_kwargs)
+
     config = ContentCoreConfig(**config_kwargs) if config_kwargs else None
 
     # Log the effective extraction engines so operators can confirm which engine
@@ -310,16 +323,29 @@ async def content_process(state: SourceState) -> dict:
     )
 
     url = content_state.get("url") or ""
-    try:
-        processed = await extract_content(
-            url=content_state.get("url"),
-            file_path=content_state.get("file_path"),
-            content=content_state.get("content"),
-            config=config,
+    extraction_started = time.perf_counter()
+    with usage_scope(feature="source_processing", source_id=state.get("source_id")):
+        try:
+            processed = await extract_content(
+                url=content_state.get("url"),
+                file_path=content_state.get("file_path"),
+                content=content_state.get("content"),
+                config=config,
+            )
+        except cc.ContentCoreError as e:
+            record_extraction_egress(
+                content_state, config_kwargs, started=extraction_started, error=e
+            )
+            # content-core wraps the refusal of a non-local speech-to-text
+            # model in its own error; surface the original, which names the host.
+            blocked = find_local_only_error(e)
+            if blocked is not None:
+                raise blocked from e
+            logger.warning(f"content-core extraction failed ({type(e).__name__}): {e}")
+            raise _extraction_error(e, url) from e
+        record_extraction_egress(
+            content_state, config_kwargs, started=extraction_started
         )
-    except cc.ContentCoreError as e:
-        logger.warning(f"content-core extraction failed ({type(e).__name__}): {e}")
-        raise _extraction_error(e, url) from e
 
     # Since content-core 2.2, empty content means the source was genuinely
     # empty; extraction failures raise (handled above).

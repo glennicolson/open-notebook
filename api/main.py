@@ -32,6 +32,7 @@ from api.cors import (
     is_allowed_by_default_policy,
 )
 from api.local_preset import start_local_preset
+from api.metrics import install_metrics
 from api.middleware import MaxBodySizeMiddleware, get_max_upload_size_bytes
 from api.routers import (
     auth,
@@ -48,6 +49,7 @@ from api.routers import (
     notebooks,
     notes,
     podcasts,
+    privacy,
     providers,
     search,
     settings,
@@ -55,6 +57,7 @@ from api.routers import (
     sources,
     speaker_profiles,
     transformations,
+    usage,
 )
 from api.routers import commands as commands_router
 from api.routers import health as health_router
@@ -496,6 +499,11 @@ app.include_router(providers.router, prefix="/api", tags=["providers"])
 app.include_router(capabilities.router, prefix="/api", tags=["capabilities"])
 app.include_router(languages.router, prefix="/api", tags=["languages"])
 app.include_router(health_router.router, prefix="/api", tags=["health"])
+app.include_router(usage.router, prefix="/api", tags=["usage"])
+app.include_router(privacy.router, prefix="/api", tags=["privacy"])
+
+# GET /metrics (Prometheus). Off unless OPEN_NOTEBOOK_METRICS_ENABLED is true.
+install_metrics(app)
 
 
 @app.get("/")

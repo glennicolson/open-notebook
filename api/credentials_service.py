@@ -334,6 +334,10 @@ async def test_credential(credential_id: str) -> dict:
         from esperanto.factory import AIFactory
 
         from open_notebook.ai.connection_tester import TEST_MODELS
+        from open_notebook.observability.esperanto_hook import prepare_model_egress
+
+        # Read the local-only setting before the factory guard relies on it.
+        await prepare_model_egress(config)
 
         if provider not in TEST_MODELS:
             return {
@@ -390,6 +394,12 @@ async def test_credential(credential_id: str) -> dict:
         }
 
     except Exception as e:
+        # Refused by local-only mode (ADR-017): report the refusal itself.
+        from open_notebook.observability.local_only import LocalOnlyError
+
+        if isinstance(e, LocalOnlyError):
+            return {"provider": provider, "success": False, "message": str(e)}
+
         if provider == "vertex" and _is_vertex_credentials_file_error(e):
             logger.debug(
                 f"Vertex credentials file error for credential {credential_id}: {e}"

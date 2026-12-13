@@ -960,10 +960,12 @@ async def vector_search(
     if not keyword:
         raise InvalidInputError("Search keyword cannot be empty")
     try:
+        from open_notebook.observability.context import usage_scope
         from open_notebook.utils.embedding import generate_embedding
 
         # Use unified embedding function (handles chunking if query is very long)
-        embed = await generate_embedding(keyword)
+        with usage_scope(feature="search"):
+            embed = await generate_embedding(keyword)
         search_results = await repo_query(
             """
             SELECT * FROM fn::vector_search($embed, $results, $source, $note, $minimum_score, $notebook_ids);

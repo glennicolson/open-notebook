@@ -23,6 +23,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { ThemeToggle } from '@/components/common/ThemeToggle'
 import { LanguageToggle } from '@/components/common/LanguageToggle'
+import { LocalOnlyIndicator } from './LocalOnlyIndicator'
 import type { TFunction } from 'i18next'
 import { useTranslation } from '@/lib/hooks/use-translation'
 import { Separator } from '@/components/ui/separator'
@@ -40,6 +41,8 @@ import {
   Plus,
   Wrench,
   Command,
+  Activity,
+  ShieldCheck,
 } from 'lucide-react'
 
 const getNavigation = (t: TFunction) => [
@@ -68,6 +71,8 @@ const getNavigation = (t: TFunction) => [
       { name: t('navigation.models'), href: '/settings/models', icon: Bot, iconClass: undefined },
       { name: t('navigation.transformations'), href: '/transformations', icon: Shuffle, iconClass: undefined },
       { name: t('navigation.settings'), href: '/settings', icon: Settings, iconClass: undefined },
+      { name: t('usage.navLabel'), href: '/usage', icon: Activity, iconClass: undefined },
+      { name: t('privacy.navLabel'), href: '/privacy', icon: ShieldCheck, iconClass: undefined },
       { name: t('navigation.advanced'), href: '/advanced', icon: Wrench, iconClass: undefined },
     ],
   },
@@ -312,6 +317,8 @@ export function AppSidebar() {
             isCollapsed && 'px-2'
           )}
         >
+          <LocalOnlyIndicator collapsed={isCollapsed} />
+
           {/* Command Palette hint */}
           {!isCollapsed && (
             <div className="px-3 py-1.5 text-xs text-sidebar-foreground/60">

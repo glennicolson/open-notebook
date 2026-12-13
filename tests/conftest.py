@@ -29,3 +29,34 @@ else:
 # Add the project root to the Python path
 project_root = Path(__file__).parent.parent
 sys.path.insert(0, str(project_root))
+
+
+import pytest  # noqa: E402
+
+
+@pytest.fixture(autouse=True)
+def _isolated_observability(monkeypatch):
+    """Keep usage recording and local-only mode away from the database.
+
+    Model calls record a usage event and read the local-only setting
+    (ADR-017). In tests neither may reach a real SurrealDB: events are
+    collected in memory, and the stored setting reads as "off" unless a test
+    patches it. Yields the list of recorded event rows.
+    """
+    from open_notebook.observability import local_only, recorder
+
+    events: list = []
+    recorder.set_sink(events.append)
+    local_only.reset_cached_state()
+    monkeypatch.delenv(local_only.LOCAL_ONLY_ENV, raising=False)
+    monkeypatch.delenv(recorder.TRACKING_ENV, raising=False)
+
+    async def _stored_off() -> bool:
+        return False
+
+    monkeypatch.setattr(local_only, "_load_stored_setting", _stored_off)
+    try:
+        yield events
+    finally:
+        recorder.set_sink(None)
+        local_only.reset_cached_state()

@@ -162,6 +162,8 @@ def _call_model_with_source_context_inner(
                     or state.get("model_override"),
                     "chat",
                     max_tokens=8192,
+                    feature="source_chat",
+                    source_id=source_id,
                 )
             )
         finally:
@@ -186,6 +188,8 @@ def _call_model_with_source_context_inner(
                 or state.get("model_override"),
                 "chat",
                 max_tokens=8192,
+                feature="source_chat",
+                source_id=source_id,
             )
         )
 

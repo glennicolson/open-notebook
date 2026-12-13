@@ -32,6 +32,7 @@ async def call_model(state: dict, config: RunnableConfig) -> dict:
         config.get("configurable", {}).get("model_id"),
         "transformation",
         max_tokens=5000,
+        feature="note_title",
     )
 
     response = await chain.ainvoke(payload)
