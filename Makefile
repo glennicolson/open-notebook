@@ -26,6 +26,13 @@ frontend:
 lint:
 	uv run python -m mypy .
 
+# Retrieval and citation evaluation on the fixed corpus in evals/ (offline,
+# deterministic). Fails when a metric falls below evals/baseline.json.
+# See docs/7-DEVELOPMENT/testing.md.
+.PHONY: eval
+eval:
+	uv run python -m evals.run --check
+
 ruff:
 	ruff check . --fix
 

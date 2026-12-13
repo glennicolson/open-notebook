@@ -68,12 +68,18 @@ import { toast } from 'sonner'
 import { useTranslation } from '@/lib/hooks/use-translation'
 import { SourceInsightDialog } from '@/components/sources/SourceInsightDialog'
 import { NotebookAssociations } from '@/components/sources/NotebookAssociations'
+import { codePointToUtf16Offset, HIGHLIGHT_ATTRIBUTE, remarkHighlightRange } from '@/lib/utils/citation-verification'
 
 interface SourceDetailContentProps {
   sourceId: string
   showChatButton?: boolean
   onChatClick?: () => void
   onClose?: () => void
+  /**
+   * Passage of the full text to highlight and scroll to, as code-point
+   * offsets (what the citation verifier reports).
+   */
+  highlight?: { start: number; end: number } | null
 }
 
 const safeExternalHref = (url: string | null | undefined): string | null => {
@@ -99,7 +105,8 @@ function SourceDetailContentInner({
   sourceId,
   showChatButton = false,
   onChatClick,
-  onClose
+  onClose,
+  highlight
 }: SourceDetailContentProps) {
   const { t, language } = useTranslation()
   const queryClient = useQueryClient()
@@ -121,6 +128,34 @@ function SourceDetailContentInner({
   // handled by the shared "content no longer exists" state. The global query
   // client never retries 404s, so the not-found state shows immediately.
   const { data: source, isPending, error: loadQueryError, refetch: refetchSource } = useSource(sourceId)
+
+  // Supporting passage of a verified citation: mark it in the rendered text
+  // and bring it into view. The verifier counts code points; the renderer
+  // counts UTF-16 units.
+  const contentRef = useRef<HTMLDivElement>(null)
+  const fullText = source?.full_text ?? ''
+  const highlightStart = highlight?.start
+  const highlightEnd = highlight?.end
+  const highlightPlugins = useMemo(() => {
+    if (highlightStart === undefined || highlightEnd === undefined || !fullText) return undefined
+    const range = {
+      start: codePointToUtf16Offset(fullText, highlightStart),
+      end: codePointToUtf16Offset(fullText, highlightEnd),
+    }
+    return [[remarkHighlightRange, range] as [typeof remarkHighlightRange, typeof range]]
+  }, [fullText, highlightStart, highlightEnd])
+
+  useEffect(() => {
+    if (!highlightPlugins) return
+    // After the markdown has rendered: the mark does not exist before that.
+    const frame = requestAnimationFrame(() => {
+      const mark = contentRef.current?.querySelector(`[${HIGHLIGHT_ATTRIBUTE}]`)
+      if (mark && typeof mark.scrollIntoView === 'function') {
+        mark.scrollIntoView({ block: 'center' })
+      }
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [highlightPlugins])
   const loadError = loadQueryError ? (isNotFoundError(loadQueryError) ? 'not-found' : 'error') : null
   const updateSource = useUpdateSource()
   const deleteSource = useDeleteSource()
@@ -581,9 +616,11 @@ function SourceDetailContentInner({
                   )}
                 </div>
               )}
-              <MarkdownRenderer>
-                {source.full_text || t('sources.noContent')}
-              </MarkdownRenderer>
+              <div ref={contentRef} className="[&_mark]:rounded-sm [&_mark]:bg-excerpt-wash [&_mark]:px-0.5 [&_mark]:text-foreground">
+                <MarkdownRenderer remarkPlugins={highlightPlugins}>
+                  {source.full_text || t('sources.noContent')}
+                </MarkdownRenderer>
+              </div>
             </section>
           </TabsContent>
 

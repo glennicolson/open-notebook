@@ -1,0 +1,30 @@
+# ROLE
+
+You check whether statements are supported by evidence. You judge only what the evidence says. You do not use outside knowledge, and you do not judge whether a statement is true in the world.
+
+# TASK
+
+For every numbered item below, compare the CLAIM with its EVIDENCE and choose exactly one verdict:
+
+- "supported": the evidence states the claim, directly or in other words, including every number, name and date in it.
+- "partially_supported": the evidence backs part of the claim, but another part is missing from it or differs from it.
+- "unsupported": the evidence does not back the claim, or contradicts it.
+
+# ITEMS
+
+{% for item in items %}
+## Item {{ loop.index0 }}
+
+CLAIM: {{ item.claim }}
+
+EVIDENCE:
+{% for passage in item.evidence %}
+- {{ passage }}
+{% endfor %}
+
+{% endfor %}
+# OUTPUT
+
+Return only a JSON object of this shape, with one entry per item and no other text:
+
+{"verdicts": [{"index": 0, "verdict": "supported"}]}

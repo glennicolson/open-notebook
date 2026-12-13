@@ -11,6 +11,8 @@ import { convertReferencesToMarkdownLinks, createReferenceLinkComponent } from '
 import { useModalManager } from '@/lib/hooks/use-modal-manager'
 import { useTranslation } from '@/lib/hooks/use-translation'
 import { toast } from 'sonner'
+import { VerifiedMarkdown } from '@/components/citations/VerifiedMarkdown'
+import type { PassageHighlight, VerificationResult } from '@/lib/types/citations'
 
 interface StrategyData {
   reasoning: string
@@ -22,23 +24,31 @@ interface StreamingResponseProps {
   strategy: StrategyData | null
   answers: string[]
   finalAnswer: string | null
+  /** Citation verification of the final answer, when it has arrived (ADR-019). */
+  verification?: VerificationResult | null
 }
 
 export function StreamingResponse({
   isStreaming,
   strategy,
   answers,
-  finalAnswer
+  finalAnswer,
+  verification
 }: StreamingResponseProps) {
   const [strategyOpen, setStrategyOpen] = useState(false)
   const [answersOpen, setAnswersOpen] = useState(false)
   const { openModal } = useModalManager()
   const { t } = useTranslation()
 
-  const handleReferenceClick = (type: string, id: string) => {
+  const handleReferenceClick = (type: string, id: string, highlight?: PassageHighlight) => {
     const modalType = type === 'source_insight' ? 'insight' : type as 'source' | 'note' | 'insight'
 
     try {
+      if (highlight) {
+        // A verified citation: open the source at the supporting passage.
+        openModal('source', highlight.sourceId, { start: highlight.start, end: highlight.end })
+        return
+      }
       openModal(modalType, id)
       // Note: The modal system uses URL parameters and doesn't throw errors for missing items.
       // The modal component itself will handle displaying "not found" states.
@@ -141,6 +151,7 @@ export function StreamingResponse({
             <FinalAnswerContent
               content={finalAnswer}
               onReferenceClick={handleReferenceClick}
+              verification={verification ?? undefined}
             />
           </CardContent>
         </Card>
@@ -160,16 +171,28 @@ export function StreamingResponse({
 // Helper component to render final answer with clickable references
 function FinalAnswerContent({
   content,
-  onReferenceClick
+  onReferenceClick,
+  verification
 }: {
   content: string
-  onReferenceClick: (type: string, id: string) => void
+  onReferenceClick: (type: string, id: string, highlight?: PassageHighlight) => void
+  verification?: VerificationResult
 }) {
   // Convert references to markdown links
   const markdownWithLinks = convertReferencesToMarkdownLinks(content)
 
   // Create custom link component
   const LinkComponent = createReferenceLinkComponent(onReferenceClick)
+
+  if (verification) {
+    return (
+      <VerifiedMarkdown
+        markdown={markdownWithLinks}
+        result={verification}
+        onReferenceClick={onReferenceClick}
+      />
+    )
+  }
 
   return (
     <MarkdownRenderer components={{

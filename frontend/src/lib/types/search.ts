@@ -1,3 +1,4 @@
+import type { VerificationResult } from './citations'
 // Search types
 export interface SearchRequest {
   query: string
@@ -56,7 +57,9 @@ export interface StrategyData {
 }
 
 export interface AskStreamEvent {
-  type: 'strategy' | 'answer' | 'final_answer' | 'complete' | 'error'
+  type: 'strategy' | 'answer' | 'final_answer' | 'complete' | 'error' | 'verification'
+  /** Citation verification of the final answer, sent after `complete`. */
+  result?: VerificationResult | null
   reasoning?: string
   searches?: Array<{ term: string; instructions: string }>
   content?: string

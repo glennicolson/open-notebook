@@ -23,6 +23,8 @@ import { useModalManager } from '@/lib/hooks/use-modal-manager'
 import { toast } from 'sonner'
 import { useTranslation } from '@/lib/hooks/use-translation'
 import { useModelDefaults } from '@/lib/hooks/use-models'
+import { VerifiedMarkdown } from '@/components/citations/VerifiedMarkdown'
+import type { PassageHighlight, VerificationResult } from '@/lib/types/citations'
 
 interface NotebookContextStats {
   sourcesInsights: number
@@ -57,6 +59,8 @@ interface ChatPanelProps {
   notebookContextStats?: NotebookContextStats
   // Notebook ID for saving notes
   notebookId?: string
+  /** Citation verification result for an answer, when one exists (ADR-019). */
+  verificationFor?: (content: string) => VerificationResult | undefined
 }
 
 export function ChatPanel({
@@ -77,7 +81,8 @@ export function ChatPanel({
   title,
   contextType = 'source',
   notebookContextStats,
-  notebookId
+  notebookId,
+  verificationFor
 }: ChatPanelProps) {
   const { t } = useTranslation()
   const [sessionManagerOpen, setSessionManagerOpen] = useState(false)
@@ -88,10 +93,15 @@ export function ChatPanel({
   // Stable reference-click handler so memoized messages don't re-render on
   // composer keystrokes (which no longer re-render this component at all, since
   // the input state lives in the ChatComposer child).
-  const handleReferenceClick = useCallback((type: string, id: string) => {
+  const handleReferenceClick = useCallback((type: string, id: string, highlight?: PassageHighlight) => {
     const modalType = type === 'source_insight' ? 'insight' : type as 'source' | 'note' | 'insight'
 
     try {
+      if (highlight) {
+        // A verified citation: open the source at the supporting passage.
+        openModal('source', highlight.sourceId, { start: highlight.start, end: highlight.end })
+        return
+      }
       openModal(modalType, id)
       // Note: The modal system uses URL parameters and doesn't throw errors for missing items.
       // The modal component itself will handle displaying "not found" states.
@@ -170,6 +180,7 @@ export function ChatPanel({
                   message={message}
                   notebookId={notebookId}
                   onReferenceClick={handleReferenceClick}
+                  verification={message.type === 'ai' ? verificationFor?.(message.content) : undefined}
                 />
               ))
             )}
@@ -366,13 +377,15 @@ function ChatComposer({
 interface ChatMessageProps {
   message: SourceChatMessage
   notebookId?: string
-  onReferenceClick: (type: string, id: string) => void
+  onReferenceClick: (type: string, id: string, highlight?: PassageHighlight) => void
+  verification?: VerificationResult
 }
 
 const ChatMessage = memo(function ChatMessage({
   message,
   notebookId,
-  onReferenceClick
+  onReferenceClick,
+  verification
 }: ChatMessageProps) {
   return (
     <div
@@ -399,6 +412,7 @@ const ChatMessage = memo(function ChatMessage({
             <AIMessageContent
               content={message.content}
               onReferenceClick={onReferenceClick}
+              verification={verification}
             />
           ) : (
             <p className="text-sm break-all">{message.content}</p>
@@ -425,10 +439,12 @@ const ChatMessage = memo(function ChatMessage({
 // Helper component to render AI messages with clickable references
 function AIMessageContent({
   content,
-  onReferenceClick
+  onReferenceClick,
+  verification
 }: {
   content: string
-  onReferenceClick: (type: string, id: string) => void
+  onReferenceClick: (type: string, id: string, highlight?: PassageHighlight) => void
+  verification?: VerificationResult
 }) {
   const { t } = useTranslation()
   // Convert references to compact markdown with numbered citations
@@ -436,6 +452,16 @@ function AIMessageContent({
 
   // Create custom link component for compact references
   const LinkComponent = createCompactReferenceLinkComponent(onReferenceClick)
+
+  if (verification) {
+    return (
+      <VerifiedMarkdown
+        markdown={markdownWithCompactRefs}
+        result={verification}
+        onReferenceClick={onReferenceClick}
+      />
+    )
+  }
 
   return (
     <MarkdownRenderer components={{

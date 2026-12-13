@@ -133,6 +133,11 @@ class AsyncMigrationManager:
             AsyncMigration.from_file("open_notebook/database/migrations/40.surrealql"),
             AsyncMigration.from_file("open_notebook/database/migrations/41.surrealql"),
             AsyncMigration.from_file("open_notebook/database/migrations/42.surrealql"),
+            # Stream D (citations, artifacts, study): files are numbered 37-39
+            # because 30-36 are reserved for migrations landing alongside.
+            AsyncMigration.from_file("open_notebook/database/migrations/37.surrealql"),
+            AsyncMigration.from_file("open_notebook/database/migrations/38.surrealql"),
+            AsyncMigration.from_file("open_notebook/database/migrations/39.surrealql"),
         ]
         self.down_migrations = [
             AsyncMigration.from_file(
@@ -236,6 +241,15 @@ class AsyncMigrationManager:
             ),
             AsyncMigration.from_file(
                 "open_notebook/database/migrations/42_down.surrealql"
+            ),
+            AsyncMigration.from_file(
+                "open_notebook/database/migrations/37_down.surrealql"
+            ),
+            AsyncMigration.from_file(
+                "open_notebook/database/migrations/38_down.surrealql"
+            ),
+            AsyncMigration.from_file(
+                "open_notebook/database/migrations/39_down.surrealql"
             ),
         ]
         self.runner = AsyncMigrationRunner(

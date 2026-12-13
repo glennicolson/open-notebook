@@ -7,6 +7,7 @@ import { NotebookHeader } from '../components/NotebookHeader'
 import { SourcesColumn } from '../components/SourcesColumn'
 import { NotesColumn } from '../components/NotesColumn'
 import { ChatColumn } from '../components/ChatColumn'
+import { StudioColumn } from '@/components/artifacts/StudioColumn'
 import { useNotebook } from '@/lib/hooks/use-notebooks'
 import { useNotebookSources } from '@/lib/hooks/use-sources'
 import { useNotes } from '@/lib/hooks/use-notes'
@@ -16,7 +17,7 @@ import { useIsDesktop } from '@/lib/hooks/use-media-query'
 import { useTranslation } from '@/lib/hooks/use-translation'
 import { cn } from '@/lib/utils'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { ArrowLeft, FileText, StickyNote, MessageSquare } from 'lucide-react'
+import { ArrowLeft, FileText, StickyNote, MessageSquare, Sparkles } from 'lucide-react'
 import Link from 'next/link'
 import { Button } from '@/components/ui/button'
 import {
@@ -59,7 +60,10 @@ export default function NotebookPage() {
   const isDesktop = useIsDesktop()
 
   // Mobile tab state (Sources, Notes, or Chat)
-  const [mobileActiveTab, setMobileActiveTab] = useState<'sources' | 'notes' | 'chat'>('chat')
+  const [mobileActiveTab, setMobileActiveTab] = useState<'sources' | 'notes' | 'studio' | 'chat'>('chat')
+
+  // Desktop: the middle column shows either the notes or the Studio (artifacts).
+  const [middleTab, setMiddleTab] = useState<'notes' | 'studio'>('notes')
 
   // Context selection state
   const [contextSelections, setContextSelections] = useState<ContextSelections>({
@@ -171,8 +175,8 @@ export default function NotebookPage() {
           {!isDesktop && (
             <>
               <div className="lg:hidden mb-4">
-                <Tabs value={mobileActiveTab} onValueChange={(value) => setMobileActiveTab(value as 'sources' | 'notes' | 'chat')}>
-                  <TabsList className="grid w-full grid-cols-3">
+                <Tabs value={mobileActiveTab} onValueChange={(value) => setMobileActiveTab(value as 'sources' | 'notes' | 'studio' | 'chat')}>
+                  <TabsList className="grid w-full grid-cols-4">
                     <TabsTrigger value="sources" className="gap-2">
                       <FileText className="h-4 w-4" />
                       {t('navigation.sources')}
@@ -180,6 +184,10 @@ export default function NotebookPage() {
                     <TabsTrigger value="notes" className="gap-2">
                       <StickyNote className="h-4 w-4" />
                       {t('common.notes')}
+                    </TabsTrigger>
+                    <TabsTrigger value="studio" className="gap-2">
+                      <Sparkles className="h-4 w-4" />
+                      {t('artifacts.studio')}
                     </TabsTrigger>
                     <TabsTrigger value="chat" className="gap-2">
                       <MessageSquare className="h-4 w-4" />
@@ -218,6 +226,9 @@ export default function NotebookPage() {
                     onBulkContextModeChange={handleBulkNoteContext}
                   />
                 )}
+                {mobileActiveTab === 'studio' && (
+                  <StudioColumn notebookId={notebookId} sources={sources ?? []} />
+                )}
                 {mobileActiveTab === 'chat' && (
                   <ChatColumn
                     notebookId={notebookId}
@@ -255,19 +266,39 @@ export default function NotebookPage() {
               />
             </div>
 
-            {/* Notes Column */}
+            {/* Notes / Studio Column */}
             <div className={cn(
-              'transition-all duration-150',
+              'flex min-h-0 flex-col transition-all duration-150',
               notesCollapsed ? 'w-12 flex-shrink-0' : 'flex-none basis-1/3'
             )}>
-              <NotesColumn
-                notes={notes}
-                isLoading={notesLoading}
-                notebookId={notebookId}
-                contextSelections={contextSelections.notes}
-                onContextModeChange={handleNoteContextModeChange}
-                onBulkContextModeChange={handleBulkNoteContext}
-              />
+              {!notesCollapsed && (
+                <Tabs value={middleTab} onValueChange={(value) => setMiddleTab(value as 'notes' | 'studio')} className="mb-3 flex-shrink-0">
+                  <TabsList className="grid w-full grid-cols-2">
+                    <TabsTrigger value="notes" className="gap-2">
+                      <StickyNote className="h-4 w-4" />
+                      {t('common.notes')}
+                    </TabsTrigger>
+                    <TabsTrigger value="studio" className="gap-2">
+                      <Sparkles className="h-4 w-4" />
+                      {t('artifacts.studio')}
+                    </TabsTrigger>
+                  </TabsList>
+                </Tabs>
+              )}
+              <div className="min-h-0 flex-1">
+                {middleTab === 'studio' && !notesCollapsed ? (
+                  <StudioColumn notebookId={notebookId} sources={sources ?? []} />
+                ) : (
+                  <NotesColumn
+                    notes={notes}
+                    isLoading={notesLoading}
+                    notebookId={notebookId}
+                    contextSelections={contextSelections.notes}
+                    onContextModeChange={handleNoteContextModeChange}
+                    onBulkContextModeChange={handleBulkNoteContext}
+                  />
+                )}
+              </div>
             </div>
 
             {/* Chat Column - always expanded, takes remaining space */}

@@ -1,7 +1,7 @@
 'use client'
 
 import { useRouter, useParams } from 'next/navigation'
-import { useCallback } from 'react'
+import { useCallback, useMemo } from 'react'
 import { Button } from '@/components/ui/button'
 import { ArrowLeft } from 'lucide-react'
 import { useSourceChat } from '@/lib/hooks/use-source-chat'
@@ -9,6 +9,7 @@ import { ChatPanel } from '@/components/sources/ChatPanel'
 import { useNavigation } from '@/lib/hooks/use-navigation'
 import { SourceDetailContent } from '@/components/sources/SourceDetailContent'
 import { useTranslation } from '@/lib/hooks/use-translation'
+import { useAnswerVerifications } from '@/lib/hooks/use-citation-verification'
 
 export default function SourceDetailPage() {
   const router = useRouter()
@@ -19,6 +20,11 @@ export default function SourceDetailPage() {
 
   // Initialize source chat
   const chat = useSourceChat(sourceId)
+  const verificationScope = useMemo(
+    () => ({ sessionId: chat.currentSessionId, sourceId }),
+    [chat.currentSessionId, sourceId]
+  )
+  const verificationFor = useAnswerVerifications(verificationScope, chat.messages, chat.isStreaming)
 
   const handleBack = useCallback(() => {
     const returnPath = navigation.getReturnPath()
@@ -72,6 +78,7 @@ export default function SourceDetailPage() {
             onUpdateSession={(sessionId, title) => chat.updateSession(sessionId, { title })}
             onDeleteSession={chat.deleteSession}
             loadingSessions={chat.loadingSessions}
+            verificationFor={verificationFor}
           />
         </div>
       </div>

@@ -1,0 +1,14 @@
+-- Migration 37: stored citation verification results (ADR-019)
+--
+-- One row per verified answer of a chat session, keyed by the session and a
+-- hash of the answer text. Chat messages themselves live in the chat
+-- checkpoint store; this table sits beside it and is cleaned up when the
+-- session is deleted.
+
+DEFINE TABLE IF NOT EXISTS citation_verification SCHEMALESS;
+
+DEFINE INDEX IF NOT EXISTS idx_citation_verification_session ON TABLE citation_verification FIELDS session_id, answer_hash;
+
+DEFINE EVENT IF NOT EXISTS citation_verification_cleanup ON TABLE chat_session WHEN $event = "DELETE" THEN (
+    DELETE citation_verification WHERE session_id = <string> $before.id
+);

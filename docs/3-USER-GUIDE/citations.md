@@ -12,7 +12,7 @@ The model is told to cite items by their record ID, such as `source:abc123`, `no
 - a **note**, or
 - an **insight** (a transformation's output for a source).
 
-Citations don't carry page numbers, sections or highlighted passages. To find the exact place, open the item and look for the claim (your browser's find-in-page helps).
+The citation itself names the whole item. After an answer finishes, Open Notebook checks each citation and, where it finds the supporting passage, a click opens the source with that passage highlighted: see [Verified Citations](verified-citations.md).
 
 ## Where You See Them
 

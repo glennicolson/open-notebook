@@ -60,6 +60,9 @@ class ThreadState(TypedDict):
     # Optional notebook scope: when non-empty, every search the strategy fans
     # out runs only against sources/notes linked to these notebooks (#574, #87).
     notebook_ids: list
+    # Search hits the per-search answers were written from, kept so the final
+    # answer's citations can be verified against them (ADR-019).
+    passages: Annotated[list, operator.add]
 
 
 async def call_model_with_messages(state: ThreadState, config: RunnableConfig) -> dict:
@@ -107,6 +110,26 @@ async def call_model_with_messages(state: ThreadState, config: RunnableConfig) -
     except Exception as e:
         error_class, user_message = classify_error(e)
         raise error_class(user_message) from e
+
+
+def supplied_passages(results: list) -> list:
+    """The search hits handed to an answer model, as plain rows for the
+    citation verifier: record id, parent source and the matched chunk texts."""
+    rows = []
+    for result in results:
+        if not isinstance(result, dict) or not result.get("id"):
+            continue
+        rows.append(
+            {
+                "id": str(result["id"]),
+                "parent_id": str(result.get("parent_id") or result["id"]),
+                "title": result.get("title"),
+                "matches": [
+                    m for m in result.get("matches") or [] if isinstance(m, str)
+                ],
+            }
+        )
+    return rows
 
 
 async def trigger_queries(state: ThreadState, config: RunnableConfig):
@@ -158,7 +181,7 @@ async def provide_answer(state: SubGraphState, config: RunnableConfig) -> dict:
             # Nothing left after stripping thinking content — an empty partial
             # answer only pollutes the final synthesis.
             return {"answers": []}
-        return {"answers": [ai_content]}
+        return {"answers": [ai_content], "passages": supplied_passages(results)}
     except OpenNotebookError:
         raise
     except Exception as e:

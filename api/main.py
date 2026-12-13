@@ -35,9 +35,11 @@ from api.local_preset import start_local_preset
 from api.metrics import install_metrics
 from api.middleware import MaxBodySizeMiddleware, get_max_upload_size_bytes
 from api.routers import (
+    artifacts,
     auth,
     capabilities,
     chat,
+    citations,
     config,
     credentials,
     discovery,
@@ -59,6 +61,7 @@ from api.routers import (
     source_chat,
     sources,
     speaker_profiles,
+    study,
     transformations,
     usage,
 )
@@ -521,6 +524,9 @@ app.include_router(privacy.router, prefix="/api", tags=["privacy"])
 
 # GET /metrics (Prometheus). Off unless OPEN_NOTEBOOK_METRICS_ENABLED is true.
 install_metrics(app)
+app.include_router(citations.router, prefix="/api", tags=["citations"])
+app.include_router(artifacts.router, prefix="/api", tags=["artifacts"])
+app.include_router(study.router, prefix="/api", tags=["study"])
 
 
 @app.get("/")

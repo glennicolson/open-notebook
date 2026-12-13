@@ -10,6 +10,7 @@ import { AlertCircle } from 'lucide-react'
 import { ContextSelections } from '../[id]/page'
 import { useTranslation } from '@/lib/hooks/use-translation'
 import { SourceListResponse } from '@/lib/types/api'
+import { useAnswerVerifications } from '@/lib/hooks/use-citation-verification'
 
 interface ChatColumnProps {
   notebookId: string
@@ -65,6 +66,21 @@ export function ChatColumn({ notebookId, contextSelections, sources, sourcesLoad
     }
   }, [sources, notes, contextSelections, chat.tokenCount, chat.charCount])
 
+  // Citations are checked against what the answer could see: the same
+  // context selection the chat sends with each message.
+  const verificationScope = useMemo(() => {
+    const context_config: { sources: Record<string, string>; notes: Record<string, string> } = { sources: {}, notes: {} }
+    sources.forEach(source => {
+      const mode = contextSelections.sources[source.id]
+      context_config.sources[source.id] = mode === 'insights' ? 'insights' : mode === 'full' ? 'full content' : 'not in'
+    })
+    notes.forEach(note => {
+      context_config.notes[note.id] = contextSelections.notes[note.id] === 'full' ? 'full content' : 'not in'
+    })
+    return { sessionId: chat.currentSessionId, notebookId, contextConfig: context_config }
+  }, [sources, notes, contextSelections, chat.currentSessionId, notebookId])
+  const verificationFor = useAnswerVerifications(verificationScope, chat.messages, chat.isSending)
+
   // Show loading state while sources/notes are being fetched
   if (sourcesLoading || notesLoading) {
     return (
@@ -111,6 +127,7 @@ export function ChatColumn({ notebookId, contextSelections, sources, sourcesLoad
       loadingSessions={chat.loadingSessions}
       notebookContextStats={contextStats}
       notebookId={notebookId}
+      verificationFor={verificationFor}
     />
   )
 }

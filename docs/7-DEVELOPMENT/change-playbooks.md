@@ -108,6 +108,33 @@ Providers that need several config fields (like `azure`, `vertex`, `openai_compa
 
 ---
 
+## Playbook: Add an Artifact Type or Renderer
+
+Artifacts (Studio) are generated from a **type**: a declarative record (`artifact_type`) with a prompt, an output format (`markdown`, `mermaid` or `json` with a JSON Schema) and a **renderer id**. Most new kinds of output need no code: a user creates a type on the Artifact types page.
+
+**A built-in type** (seeded for every install):
+
+| Step | File(s) | What to do |
+|------|---------|------------|
+| 1 | `open_notebook/artifacts/builtin.py` | Add an entry to `BUILTIN_TYPES`: name, title, description, prompt, output format, renderer and, for JSON, the schema. `ensure_builtin_types()` seeds it on the next list request; a built-in a user deleted stays deleted until they restore defaults. |
+| 2 | `tests/test_artifacts.py` | The parametrised built-in tests cover it; add a generation test with `FakeModel` if the shape is new. |
+
+**A renderer** (a new way to display JSON output):
+
+| Step | File(s) | What to do |
+|------|---------|------------|
+| 1 | `open_notebook/artifacts/builtin.py` | Add the id to `RENDERERS_BY_FORMAT` for the format it accepts. The API rejects a type whose renderer is not listed for its format. |
+| 2 | `open_notebook/artifacts/validation.py` | Optional: a semantic check beyond the schema (as `table` and `quiz` have). |
+| 3 | `open_notebook/artifacts/export.py` | Optional: export formats for the renderer in `export_formats()` and `export_artifact()`. |
+| 4 | `frontend/src/components/artifacts/renderers/` | Write the component (`ArtifactRendererProps`). Read `artifact.data` defensively with `asArray`/`asString`: it is model output. |
+| 5 | `frontend/src/components/artifacts/renderers/registry.tsx` | Register it in `ARTIFACT_RENDERERS` under the same id. An id with no component falls back to the output format's renderer. |
+| 6 | `frontend/src/components/artifacts/artifact-labels.ts` + locales | A label key in `ARTIFACT_RENDERER_KEYS`, added to every locale. |
+| 7 | Tests | `registry.test.tsx` asserts the registry matches the API's ids; add a rendering test. |
+
+Generation itself (`open_notebook/artifacts/generate.py`, `commands/artifact_commands.py`) is shared: it builds the prompt, validates the output, retries one repair for JSON, and records `completed` or `failed` on the artifact. Items that quote a source get `char_start`/`char_end` from `attach_passages()`.
+
+---
+
 ## Playbook: Database Migration
 
 | Step | File(s) | What to do |

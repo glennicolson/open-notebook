@@ -1,0 +1,9 @@
+-- Rollback of migration 38
+
+REMOVE EVENT IF EXISTS generated_artifact_cleanup ON TABLE notebook;
+
+REMOVE TABLE IF EXISTS generated_artifact;
+
+REMOVE TABLE IF EXISTS artifact_type;
+
+DELETE open_notebook:artifact_seed;

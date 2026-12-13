@@ -43,6 +43,8 @@ import {
   Command,
   Activity,
   ShieldCheck,
+  GraduationCap,
+  Shapes,
 } from 'lucide-react'
 
 const getNavigation = (t: TFunction) => [
@@ -57,6 +59,7 @@ const getNavigation = (t: TFunction) => [
     items: [
       { name: t('navigation.notebooks'), href: '/notebooks', icon: Book, iconClass: 'text-teal' },
       { name: t('navigation.askAndSearch'), href: '/search', icon: Search, iconClass: undefined },
+      { name: t('study.navTitle'), href: '/study', icon: GraduationCap, iconClass: undefined },
     ],
   },
   {
@@ -70,6 +73,7 @@ const getNavigation = (t: TFunction) => [
     items: [
       { name: t('navigation.models'), href: '/settings/models', icon: Bot, iconClass: undefined },
       { name: t('navigation.transformations'), href: '/transformations', icon: Shuffle, iconClass: undefined },
+      { name: t('artifacts.typesNav'), href: '/artifact-types', icon: Shapes, iconClass: undefined },
       { name: t('navigation.settings'), href: '/settings', icon: Settings, iconClass: undefined },
       { name: t('usage.navLabel'), href: '/usage', icon: Activity, iconClass: undefined },
       { name: t('privacy.navLabel'), href: '/privacy', icon: ShieldCheck, iconClass: undefined },

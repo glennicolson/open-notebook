@@ -1,0 +1,25 @@
+{
+  "embedding_model": "hashed-bow-512",
+  "tolerance": 0.02,
+  "metrics": {
+    "text.recall@1": 0.9681,
+    "text.recall@3": 1.0,
+    "text.recall@5": 1.0,
+    "text.mrr": 1.0,
+    "text.ndcg@5": 1.0,
+    "vector.recall@1": 0.9255,
+    "vector.recall@3": 0.9894,
+    "vector.recall@5": 1.0,
+    "vector.mrr": 0.9752,
+    "vector.ndcg@5": 0.9783,
+    "vector.passage_recall@5": 1.0,
+    "combined.recall@1": 0.9681,
+    "combined.recall@3": 1.0,
+    "combined.recall@5": 1.0,
+    "combined.mrr": 1.0,
+    "combined.ndcg@5": 1.0,
+    "citations.precision": 0.973,
+    "citations.recall": 1.0,
+    "citations.accuracy": 0.98
+  }
+}
