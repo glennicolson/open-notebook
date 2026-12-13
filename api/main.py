@@ -31,6 +31,7 @@ from api.cors import (
     SameHostCORSMiddleware,
     is_allowed_by_default_policy,
 )
+from api.local_preset import start_local_preset
 from api.middleware import MaxBodySizeMiddleware, get_max_upload_size_bytes
 from api.routers import (
     auth,
@@ -270,8 +271,14 @@ async def lifespan(app: FastAPI):
 
     logger.success("API initialization completed successfully")
 
+    # Optional first-run bootstrap (OPEN_NOTEBOOK_LOCAL_PRESET); background task.
+    local_preset_task = start_local_preset()
+
     # Yield control to the application
     yield
+
+    if local_preset_task is not None:
+        local_preset_task.cancel()
 
     # Shutdown: cleanup if needed
     logger.info("API shutdown complete")
