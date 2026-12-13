@@ -202,6 +202,9 @@ export const trTR = {
     signIn: "Giriş Yap",
     connectErrorHint: "Sunucuya bağlanılamıyor. API'nin çalışıp çalışmadığını kontrol edin.",
   },
+  authSession: {
+    tooManyAttempts: "Çok fazla başarısız oturum açma denemesi. {{seconds}} sn sonra tekrar deneyin.",
+  },
   navigation: {
     collect: "Topla",
     process: "İşle",

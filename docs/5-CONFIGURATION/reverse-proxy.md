@@ -289,7 +289,7 @@ The proxy and API are fine; the API can't reach SurrealDB. See [Connection Issue
 
 ### `{"detail": "Missing authorization header"}`
 
-`OPEN_NOTEBOOK_PASSWORD` is set and the request had no `Authorization: Bearer <password>` header. Expected when you open an API URL such as `/api/notebooks` in the browser. Log in through the UI, or send the header from scripts. (`/api/config` and `/health` never require it.)
+`OPEN_NOTEBOOK_PASSWORD` is set and the request had no valid `Authorization: Bearer` header (a session token from `POST /api/auth/login`, or the password itself while that is still allowed). Expected when you open an API URL such as `/api/notebooks` in the browser. Log in through the UI, or send the header from scripts. (`/api/config` and `/health` never require it.)
 
 ### Browser console logs
 

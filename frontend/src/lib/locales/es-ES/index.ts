@@ -202,6 +202,9 @@ export const esES = {
     signIn: "Iniciar sesión",
     connectErrorHint: "No se puede conectar al servidor. Por favor, verifica si la API está funcionando.",
   },
+  authSession: {
+    tooManyAttempts: "Demasiados intentos de inicio de sesión fallidos. Inténtalo de nuevo en {{seconds}} s.",
+  },
   navigation: {
     collect: "Recopilar",
     process: "Procesar",

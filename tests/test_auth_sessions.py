@@ -1,0 +1,548 @@
+"""Login sessions: token store, login/logout endpoints, middleware, lockout.
+
+The session store runs against an embedded SurrealDB with migration 30
+applied, so the SurrealQL in api/auth_sessions.py is exercised for real.
+"""
+
+from datetime import datetime, timedelta, timezone
+from typing import Any, AsyncIterator, Optional
+
+import pytest
+import pytest_asyncio
+from fastapi import FastAPI
+from httpx import ASGITransport, AsyncClient
+from surrealdb import AsyncSurreal
+
+from api import auth_sessions
+from api.auth import PasswordAuthMiddleware
+from api.login_rate_limit import LoginRateLimiter, client_key, login_rate_limiter
+from api.main import (
+    authentication_error_handler,
+    invalid_input_error_handler,
+    rate_limit_error_handler,
+)
+from api.routers import auth as auth_router
+from open_notebook.database.async_migrate import AsyncMigrationManager
+from open_notebook.database.repository import parse_record_ids
+from open_notebook.exceptions import (
+    AuthenticationError,
+    InvalidInputError,
+    RateLimitError,
+)
+
+PASSWORD = "correct horse battery staple"
+# Migration 30 is index 29.
+MIGRATION_30 = 29
+
+
+@pytest_asyncio.fixture
+async def session_db(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[Any]:
+    """An embedded database holding the auth_session table."""
+    manager = AsyncMigrationManager()
+    db: Any
+    async with AsyncSurreal("mem://") as db:
+        await db.use("auth_sessions", "test")
+        await db.query(manager.up_migrations[MIGRATION_30].sql)
+
+        async def fake_repo_query(query: str, vars: Optional[dict] = None) -> Any:
+            return parse_record_ids(await db.query(query, vars))
+
+        monkeypatch.setattr(auth_sessions, "repo_query", fake_repo_query)
+        auth_sessions.clear_session_cache()
+        login_rate_limiter.reset()
+        yield db
+        auth_sessions.clear_session_cache()
+        login_rate_limiter.reset()
+
+
+def _app(monkeypatch: pytest.MonkeyPatch, *, allow_password_bearer: bool) -> FastAPI:
+    """The auth router behind the auth middleware, wired like api/main.py."""
+    monkeypatch.setenv("OPEN_NOTEBOOK_PASSWORD", PASSWORD)
+    monkeypatch.setenv(
+        "OPEN_NOTEBOOK_ALLOW_PASSWORD_BEARER",
+        "true" if allow_password_bearer else "false",
+    )
+    app = FastAPI()
+    app.add_middleware(
+        PasswordAuthMiddleware,
+        excluded_paths=["/health", "/api/auth/status", "/api/auth/login"],
+    )
+    app.add_exception_handler(RateLimitError, rate_limit_error_handler)  # type: ignore[arg-type]
+    app.add_exception_handler(AuthenticationError, authentication_error_handler)  # type: ignore[arg-type]
+    app.add_exception_handler(InvalidInputError, invalid_input_error_handler)  # type: ignore[arg-type]
+    app.include_router(auth_router.router, prefix="/api")
+
+    @app.get("/api/protected")
+    async def protected() -> dict:
+        return {"ok": True}
+
+    return app
+
+
+def _client(app: FastAPI) -> AsyncClient:
+    return AsyncClient(transport=ASGITransport(app=app), base_url="http://test")
+
+
+def _bearer(value: str) -> dict:
+    return {"Authorization": f"Bearer {value}"}
+
+
+class TestSessionStore:
+    @pytest.mark.asyncio
+    async def test_token_is_random_and_only_its_hash_is_stored(
+        self, session_db: Any
+    ) -> None:
+        token, expires_at = await auth_sessions.create_session(PASSWORD)
+        other, _ = await auth_sessions.create_session(PASSWORD)
+
+        assert token.startswith(auth_sessions.SESSION_TOKEN_PREFIX)
+        assert token != other
+        assert expires_at > datetime.now(timezone.utc) + timedelta(days=6)
+
+        rows = await session_db.query("SELECT * FROM auth_session")
+        assert len(rows) == 2
+        stored = repr(rows)
+        assert token not in stored and PASSWORD not in stored
+        assert auth_sessions.hash_session_token(token, PASSWORD) in stored
+
+    @pytest.mark.asyncio
+    async def test_validates_only_the_issued_token(self, session_db: Any) -> None:
+        token, _ = await auth_sessions.create_session(PASSWORD)
+
+        assert await auth_sessions.validate_session(token, PASSWORD) is True
+        assert await auth_sessions.validate_session(token + "x", PASSWORD) is False
+        assert await auth_sessions.validate_session(PASSWORD, PASSWORD) is False
+
+    @pytest.mark.asyncio
+    async def test_changing_the_password_invalidates_sessions(
+        self, session_db: Any
+    ) -> None:
+        token, _ = await auth_sessions.create_session(PASSWORD)
+        auth_sessions.clear_session_cache()
+
+        assert await auth_sessions.validate_session(token, "a new password") is False
+
+    @pytest.mark.asyncio
+    async def test_expired_session_is_rejected(self, session_db: Any) -> None:
+        token, _ = await auth_sessions.create_session(PASSWORD)
+        await session_db.query("UPDATE auth_session SET expires_at = time::now() - 1s")
+        auth_sessions.clear_session_cache()
+
+        assert await auth_sessions.validate_session(token, PASSWORD) is False
+
+    @pytest.mark.asyncio
+    async def test_use_slides_the_expiry_forward(self, session_db: Any) -> None:
+        token, _ = await auth_sessions.create_session(PASSWORD)
+        await session_db.query("UPDATE auth_session SET expires_at = time::now() + 1m")
+        auth_sessions.clear_session_cache()
+
+        assert await auth_sessions.validate_session(token, PASSWORD) is True
+
+        rows = await session_db.query("SELECT expires_at FROM auth_session")
+        assert rows[0]["expires_at"] > datetime.now(timezone.utc) + timedelta(days=6)
+
+    @pytest.mark.asyncio
+    async def test_cached_session_needs_no_database(
+        self, session_db: Any, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        token, _ = await auth_sessions.create_session(PASSWORD)
+
+        async def unreachable(*_: Any, **__: Any) -> Any:
+            raise AssertionError("a cached session must not query the database")
+
+        monkeypatch.setattr(auth_sessions, "repo_query", unreachable)
+
+        assert await auth_sessions.validate_session(token, PASSWORD) is True
+
+    @pytest.mark.asyncio
+    async def test_stale_cache_entry_is_rechecked(self, session_db: Any) -> None:
+        token, _ = await auth_sessions.create_session(PASSWORD)
+        await session_db.query("DELETE auth_session")
+        for cached in auth_sessions._session_cache.values():
+            cached.checked_at -= auth_sessions.SESSION_CACHE_SECONDS + 1
+
+        assert await auth_sessions.validate_session(token, PASSWORD) is False
+
+    @pytest.mark.asyncio
+    async def test_revoke_is_immediate_despite_the_cache(self, session_db: Any) -> None:
+        token, _ = await auth_sessions.create_session(PASSWORD)
+        assert await auth_sessions.validate_session(token, PASSWORD) is True
+
+        assert await auth_sessions.revoke_session(token, PASSWORD) is True
+
+        assert await auth_sessions.validate_session(token, PASSWORD) is False
+        assert await auth_sessions.revoke_session(token, PASSWORD) is False
+
+    @pytest.mark.asyncio
+    async def test_login_purges_expired_sessions(self, session_db: Any) -> None:
+        await auth_sessions.create_session(PASSWORD)
+        await session_db.query("UPDATE auth_session SET expires_at = time::now() - 1s")
+
+        await auth_sessions.create_session(PASSWORD)
+
+        rows = await session_db.query("SELECT * FROM auth_session")
+        assert len(rows) == 1
+
+
+class TestConfiguration:
+    def test_default_lifetime_is_seven_days(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.delenv("OPEN_NOTEBOOK_SESSION_TTL_HOURS", raising=False)
+        assert auth_sessions.get_session_ttl_seconds() == 7 * 24 * 3600
+
+    @pytest.mark.parametrize(
+        "raw, expected",
+        [
+            ("24", 24 * 3600),
+            ("0.5", 1800),
+            ("0.001", auth_sessions.MIN_SESSION_TTL_SECONDS),
+            ("0", 7 * 24 * 3600),
+            ("-3", 7 * 24 * 3600),
+            ("soon", 7 * 24 * 3600),
+            ("", 7 * 24 * 3600),
+        ],
+    )
+    def test_lifetime_from_env(
+        self, monkeypatch: pytest.MonkeyPatch, raw: str, expected: int
+    ) -> None:
+        monkeypatch.setenv("OPEN_NOTEBOOK_SESSION_TTL_HOURS", raw)
+        assert auth_sessions.get_session_ttl_seconds() == expected
+
+    @pytest.mark.parametrize(
+        "raw, expected",
+        [
+            (None, True),
+            ("", True),
+            ("true", True),
+            ("1", True),
+            ("nonsense", True),
+            ("false", False),
+            ("0", False),
+            ("No", False),
+            ("off", False),
+        ],
+    )
+    def test_password_bearer_flag(
+        self, monkeypatch: pytest.MonkeyPatch, raw: Optional[str], expected: bool
+    ) -> None:
+        if raw is None:
+            monkeypatch.delenv("OPEN_NOTEBOOK_ALLOW_PASSWORD_BEARER", raising=False)
+        else:
+            monkeypatch.setenv("OPEN_NOTEBOOK_ALLOW_PASSWORD_BEARER", raw)
+        assert auth_sessions.password_bearer_allowed() is expected
+
+
+class TestLoginEndpoint:
+    @pytest.mark.asyncio
+    async def test_login_returns_a_working_session_token(
+        self, session_db: Any, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        app = _app(monkeypatch, allow_password_bearer=False)
+        async with _client(app) as client:
+            response = await client.post("/api/auth/login", json={"password": PASSWORD})
+            assert response.status_code == 200
+            body = response.json()
+            assert body["token_type"] == "bearer"
+            assert body["expires_in"] == 7 * 24 * 3600
+            assert body["token"] != PASSWORD
+
+            ok = await client.get("/api/protected", headers=_bearer(body["token"]))
+            assert ok.status_code == 200
+
+    @pytest.mark.asyncio
+    async def test_wrong_password_is_401_and_creates_no_session(
+        self, session_db: Any, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        app = _app(monkeypatch, allow_password_bearer=False)
+        async with _client(app) as client:
+            response = await client.post("/api/auth/login", json={"password": "nope"})
+
+        assert response.status_code == 401
+        assert response.json() == {"detail": "Invalid password"}
+        assert await session_db.query("SELECT * FROM auth_session") == []
+
+    @pytest.mark.asyncio
+    async def test_login_without_a_configured_password_is_400(
+        self, session_db: Any, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        app = _app(monkeypatch, allow_password_bearer=False)
+        monkeypatch.setenv("OPEN_NOTEBOOK_PASSWORD", "")
+        async with _client(app) as client:
+            response = await client.post("/api/auth/login", json={"password": "x"})
+
+        assert response.status_code == 400
+
+    @pytest.mark.asyncio
+    async def test_repeated_failures_lock_the_client_out(
+        self, session_db: Any, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        app = _app(monkeypatch, allow_password_bearer=False)
+        async with _client(app) as client:
+            statuses = [
+                (
+                    await client.post("/api/auth/login", json={"password": f"guess{i}"})
+                ).status_code
+                for i in range(login_rate_limiter.max_attempts)
+            ]
+            assert statuses == [401] * (login_rate_limiter.max_attempts - 1) + [429]
+
+            # Even the right password waits out the lockout.
+            locked = await client.post("/api/auth/login", json={"password": PASSWORD})
+            assert locked.status_code == 429
+            assert int(locked.headers["Retry-After"]) > 0
+            assert "Too many failed attempts" in locked.json()["detail"]
+
+    @pytest.mark.asyncio
+    async def test_successful_login_clears_the_failure_count(
+        self, session_db: Any, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        app = _app(monkeypatch, allow_password_bearer=False)
+        async with _client(app) as client:
+            for _ in range(login_rate_limiter.max_attempts - 1):
+                await client.post("/api/auth/login", json={"password": "nope"})
+            assert (
+                await client.post("/api/auth/login", json={"password": PASSWORD})
+            ).status_code == 200
+            # The streak starts over: one more failure is not a lockout.
+            again = await client.post("/api/auth/login", json={"password": "nope"})
+            assert again.status_code == 401
+
+    @pytest.mark.asyncio
+    async def test_logout_revokes_the_session(
+        self, session_db: Any, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        app = _app(monkeypatch, allow_password_bearer=False)
+        async with _client(app) as client:
+            token = (
+                await client.post("/api/auth/login", json={"password": PASSWORD})
+            ).json()["token"]
+
+            out = await client.post("/api/auth/logout", headers=_bearer(token))
+            assert out.status_code == 200
+            assert out.json() == {"revoked": True}
+
+            after = await client.get("/api/protected", headers=_bearer(token))
+            assert after.status_code == 401
+
+    @pytest.mark.asyncio
+    async def test_logout_with_the_raw_password_revokes_nothing(
+        self, session_db: Any, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        app = _app(monkeypatch, allow_password_bearer=True)
+        async with _client(app) as client:
+            out = await client.post("/api/auth/logout", headers=_bearer(PASSWORD))
+
+        assert out.status_code == 200
+        assert out.json() == {"revoked": False}
+
+
+class TestMiddleware:
+    @pytest.mark.asyncio
+    async def test_raw_password_is_accepted_by_default(
+        self, session_db: Any, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        app = _app(monkeypatch, allow_password_bearer=True)
+        async with _client(app) as client:
+            response = await client.get("/api/protected", headers=_bearer(PASSWORD))
+
+        assert response.status_code == 200
+
+    @pytest.mark.asyncio
+    async def test_raw_password_is_rejected_when_the_flag_is_off(
+        self, session_db: Any, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        app = _app(monkeypatch, allow_password_bearer=False)
+        async with _client(app) as client:
+            response = await client.get("/api/protected", headers=_bearer(PASSWORD))
+
+        assert response.status_code == 401
+        assert response.json() == {"detail": "Invalid or expired session"}
+
+    @pytest.mark.asyncio
+    async def test_wrong_password_bearers_are_throttled(
+        self, session_db: Any, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        app = _app(monkeypatch, allow_password_bearer=True)
+        async with _client(app) as client:
+            for _ in range(login_rate_limiter.max_attempts):
+                bad = await client.get("/api/protected", headers=_bearer("guess"))
+                assert bad.status_code == 401
+
+            locked = await client.get("/api/protected", headers=_bearer(PASSWORD))
+            assert locked.status_code == 429
+            assert int(locked.headers["Retry-After"]) > 0
+
+            # The login endpoint shares the same budget.
+            login = await client.post("/api/auth/login", json={"password": PASSWORD})
+            assert login.status_code == 429
+
+    @pytest.mark.asyncio
+    async def test_expired_sessions_do_not_count_as_password_guesses(
+        self, session_db: Any, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        app = _app(monkeypatch, allow_password_bearer=True)
+        async with _client(app) as client:
+            token = (
+                await client.post("/api/auth/login", json={"password": PASSWORD})
+            ).json()["token"]
+            await client.post("/api/auth/logout", headers=_bearer(token))
+
+            for _ in range(login_rate_limiter.max_attempts + 2):
+                stale = await client.get("/api/protected", headers=_bearer(token))
+                assert stale.status_code == 401
+
+            login = await client.post("/api/auth/login", json={"password": PASSWORD})
+            assert login.status_code == 200
+
+    @pytest.mark.asyncio
+    async def test_live_sessions_keep_working_during_a_lockout(
+        self, session_db: Any, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        app = _app(monkeypatch, allow_password_bearer=True)
+        async with _client(app) as client:
+            token = (
+                await client.post("/api/auth/login", json={"password": PASSWORD})
+            ).json()["token"]
+            for _ in range(login_rate_limiter.max_attempts):
+                await client.post("/api/auth/login", json={"password": "nope"})
+
+            response = await client.get("/api/protected", headers=_bearer(token))
+
+        assert response.status_code == 200
+
+    @pytest.mark.asyncio
+    async def test_database_outage_is_503_not_a_sign_out(
+        self, session_db: Any, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        app = _app(monkeypatch, allow_password_bearer=False)
+
+        async def down(*_: Any, **__: Any) -> Any:
+            raise ConnectionError("database unreachable")
+
+        monkeypatch.setattr(auth_sessions, "repo_query", down)
+        async with _client(app) as client:
+            response = await client.get(
+                "/api/protected",
+                headers=_bearer(auth_sessions.SESSION_TOKEN_PREFIX + "anything"),
+            )
+
+        assert response.status_code == 503
+
+    @pytest.mark.asyncio
+    async def test_login_and_status_need_no_credentials(
+        self, session_db: Any, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        app = _app(monkeypatch, allow_password_bearer=False)
+        async with _client(app) as client:
+            status = await client.get("/api/auth/status")
+            protected = await client.get("/api/protected")
+
+        assert status.status_code == 200
+        assert status.json()["auth_enabled"] is True
+        assert protected.status_code == 401
+
+
+class _Clock:
+    def __init__(self) -> None:
+        self.now = 1000.0
+
+    def __call__(self) -> float:
+        return self.now
+
+
+class TestLoginRateLimiter:
+    def _limiter(self, clock: _Clock) -> LoginRateLimiter:
+        return LoginRateLimiter(max_attempts=3, lockout_seconds=10, clock=clock)
+
+    def test_locks_after_the_limit_and_unlocks_when_time_passes(self) -> None:
+        clock = _Clock()
+        limiter = self._limiter(clock)
+
+        assert limiter.record_failure("a") == 0
+        assert limiter.record_failure("a") == 0
+        assert limiter.retry_after("a") == 0
+        assert limiter.record_failure("a") == 10
+        assert limiter.retry_after("a") == 10
+
+        clock.now += 4.5
+        assert limiter.retry_after("a") == 6
+        clock.now += 6
+        assert limiter.retry_after("a") == 0
+
+    def test_backoff_doubles_up_to_the_cap(self) -> None:
+        clock = _Clock()
+        limiter = LoginRateLimiter(
+            max_attempts=1, lockout_seconds=10, max_lockout_seconds=35, clock=clock
+        )
+
+        lockouts = []
+        for _ in range(4):
+            lockouts.append(limiter.record_failure("a"))
+            clock.now += 60
+
+        assert lockouts == [10, 20, 35, 35]
+
+    def test_clients_are_counted_separately(self) -> None:
+        clock = _Clock()
+        limiter = self._limiter(clock)
+        for _ in range(3):
+            limiter.record_failure("a")
+
+        assert limiter.retry_after("a") > 0
+        assert limiter.retry_after("b") == 0
+
+    def test_success_and_an_old_streak_reset_the_count(self) -> None:
+        clock = _Clock()
+        limiter = self._limiter(clock)
+        limiter.record_failure("a")
+        limiter.record_failure("a")
+        limiter.record_success("a")
+        assert limiter.record_failure("a") == 0
+
+        limiter.record_failure("b")
+        limiter.record_failure("b")
+        clock.now += limiter.window_seconds + 1
+        assert limiter.record_failure("b") == 0
+
+    def test_limits_come_from_the_environment(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setenv("OPEN_NOTEBOOK_LOGIN_MAX_ATTEMPTS", "2")
+        monkeypatch.setenv("OPEN_NOTEBOOK_LOGIN_LOCKOUT_SECONDS", "7")
+        limiter = LoginRateLimiter()
+        assert (limiter.max_attempts, limiter.lockout_seconds) == (2, 7)
+
+        monkeypatch.setenv("OPEN_NOTEBOOK_LOGIN_MAX_ATTEMPTS", "many")
+        monkeypatch.setenv("OPEN_NOTEBOOK_LOGIN_LOCKOUT_SECONDS", "-1")
+        limiter = LoginRateLimiter()
+        assert (limiter.max_attempts, limiter.lockout_seconds) == (5, 30)
+
+
+class _Request:
+    """The two attributes client_key() reads."""
+
+    def __init__(self, peer: str, forwarded: Optional[str] = None) -> None:
+        self.client = type("Client", (), {"host": peer})()
+        self.headers = {"x-forwarded-for": forwarded} if forwarded else {}
+
+
+class TestClientKey:
+    def test_uses_the_peer_address_by_default(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.delenv("OPEN_NOTEBOOK_TRUST_FORWARDED_FOR", raising=False)
+        request: Any = _Request("10.0.0.9", "1.2.3.4")
+
+        assert client_key(request) == "10.0.0.9"
+
+    def test_uses_the_last_forwarded_hop_when_trusted(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setenv("OPEN_NOTEBOOK_TRUST_FORWARDED_FOR", "true")
+
+        spoofed: Any = _Request("127.0.0.1", "6.6.6.6, 203.0.113.7")
+        assert client_key(spoofed) == "203.0.113.7"
+
+        direct: Any = _Request("127.0.0.1")
+        assert client_key(direct) == "127.0.0.1"

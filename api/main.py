@@ -301,7 +301,7 @@ else:
     logger.info(f"CORS allowed origins: {CORS_ALLOWED_ORIGINS}")
 
 # Add password authentication middleware first
-# Exclude /api/auth/status and /api/config from authentication
+# Exclude /api/auth/status, /api/auth/login and /api/config from authentication
 app.add_middleware(
     PasswordAuthMiddleware,
     excluded_paths=[
@@ -311,6 +311,7 @@ app.add_middleware(
         "/openapi.json",
         "/redoc",
         "/api/auth/status",
+        "/api/auth/login",
         "/api/config",
     ],
 )
@@ -404,10 +405,13 @@ async def authentication_error_handler(request: Request, exc: AuthenticationErro
 
 @app.exception_handler(RateLimitError)
 async def rate_limit_error_handler(request: Request, exc: RateLimitError):
+    headers = _cors_headers(request)
+    if exc.retry_after:
+        headers["Retry-After"] = str(exc.retry_after)
     return JSONResponse(
         status_code=429,
         content={"detail": str(exc)},
-        headers=_cors_headers(request),
+        headers=headers,
     )
 
 

@@ -1,3 +1,4 @@
+from datetime import datetime
 from typing import Any, Dict, List, Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
@@ -846,6 +847,24 @@ class RegisterModelData(BaseModel):
     name: str
     provider: str
     model_type: str  # Required: user specifies the type
+
+
+# Login sessions (api/routers/auth.py)
+class LoginRequest(BaseModel):
+    password: str = Field(..., min_length=1, description="The instance password")
+
+
+class LoginResponse(BaseModel):
+    token: str = Field(..., description="Session token; send it as a Bearer token")
+    token_type: str = Field("bearer", description="Always 'bearer'")
+    expires_at: datetime = Field(
+        ..., description="When the session expires unless it is used again"
+    )
+    expires_in: int = Field(..., description="Session lifetime in seconds")
+
+
+class LogoutResponse(BaseModel):
+    revoked: bool = Field(..., description="Whether a session was revoked")
 
 
 class RegisterModelsRequest(BaseModel):

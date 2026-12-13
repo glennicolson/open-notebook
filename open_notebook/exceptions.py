@@ -81,9 +81,15 @@ class QuotaExceededError(ExternalServiceError):
 
 
 class RateLimitError(OpenNotebookError):
-    """Raised when a rate limit is exceeded."""
+    """Raised when a rate limit is exceeded.
 
-    pass
+    ``retry_after`` (seconds), when known, is sent as the ``Retry-After``
+    header of the 429 response.
+    """
+
+    def __init__(self, *args: object, retry_after: Optional[int] = None) -> None:
+        super().__init__(*args)
+        self.retry_after = retry_after
 
 
 class FileOperationError(OpenNotebookError):

@@ -202,6 +202,9 @@ export const caES = {
     signIn: "Inicia la sessió",
     connectErrorHint: "No es pot connectar al servidor. Comprova si l'API s'està executant.",
   },
+  authSession: {
+    tooManyAttempts: "Massa intents d'inici de sessió fallits. Torna-ho a provar d'aquí a {{seconds}} s.",
+  },
   navigation: {
     collect: "Recull",
     process: "Processa",

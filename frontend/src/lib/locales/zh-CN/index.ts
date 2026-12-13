@@ -202,6 +202,9 @@ export const zhCN = {
     signIn: "登录",
     connectErrorHint: "无法连接到服务器。请检查 API 是否正在运行。",
   },
+  authSession: {
+    tooManyAttempts: "登录失败次数过多。请在 {{seconds}} 秒后重试。",
+  },
   navigation: {
     collect: "采集",
     process: "处理",

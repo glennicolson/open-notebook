@@ -202,6 +202,9 @@ export const frFR = {
     signIn: "Se connecter",
     connectErrorHint: "Impossible de se connecter au serveur. Veuillez vérifier si l'API est lancée.",
   },
+  authSession: {
+    tooManyAttempts: "Trop de tentatives de connexion échouées. Réessayez dans {{seconds}} s.",
+  },
   navigation: {
     collect: "Collecter",
     process: "Traiter",

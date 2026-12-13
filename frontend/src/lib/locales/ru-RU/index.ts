@@ -202,6 +202,9 @@ export const ruRU = {
     signIn: "Войти",
     connectErrorHint: "Не удаётся подключиться к серверу. Проверьте, запущен ли API.",
   },
+  authSession: {
+    tooManyAttempts: "Слишком много неудачных попыток входа. Повторите через {{seconds}} с.",
+  },
   navigation: {
     collect: "Собрать",
     process: "Обработать",

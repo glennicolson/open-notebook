@@ -1,0 +1,213 @@
+"""
+Server-side login sessions.
+
+``POST /api/auth/login`` trades the shared password for a random session token.
+The browser keeps the token, never the password, and sends it as
+``Authorization: Bearer <token>``. Only a keyed hash of the token is stored
+(``auth_session`` table, migration 30), so:
+
+- a copy of the database does not let anyone sign in;
+- sessions survive an API restart;
+- changing ``OPEN_NOTEBOOK_PASSWORD`` invalidates every session, because the
+  hash is HMAC-SHA256 keyed by the password.
+
+Expiry is sliding: each use pushes ``expires_at`` forward by the session
+lifetime (``OPEN_NOTEBOOK_SESSION_TTL_HOURS``, default 7 days). A short
+in-process cache keeps a validated session from costing a database round trip
+on every request; ``revoke_session`` clears it, so logout is immediate in the
+process that served it.
+"""
+
+import hashlib
+import hmac
+import os
+import secrets
+import time
+from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
+from typing import Dict, Optional, Tuple
+
+from loguru import logger
+
+from open_notebook.database.repository import repo_query
+
+# Marks a bearer value as a session token, so the middleware can tell it from
+# a raw password without a database lookup.
+SESSION_TOKEN_PREFIX = "ons_"
+
+DEFAULT_SESSION_TTL_HOURS = 168.0  # 7 days
+# Shortest lifetime accepted from the environment (5 minutes): anything lower
+# would sign users out while they are still reading the page.
+MIN_SESSION_TTL_SECONDS = 300
+
+# How long a validated session is trusted without asking the database again.
+# Also the granularity of the sliding expiry and the upper bound on how long a
+# logout takes to reach another API process.
+SESSION_CACHE_SECONDS = 30.0
+# Upper bound on cached sessions; reaching it drops the cache, which only
+# costs one database lookup per live session.
+SESSION_CACHE_MAX_ENTRIES = 10_000
+
+_TRUE_VALUES = {"1", "true", "yes", "on"}
+_FALSE_VALUES = {"0", "false", "no", "off"}
+
+
+@dataclass
+class _CachedSession:
+    checked_at: float  # time.monotonic() of the last database confirmation
+    expires_at: datetime
+
+
+_session_cache: Dict[str, _CachedSession] = {}
+
+
+def get_session_ttl_seconds() -> int:
+    """Session lifetime in seconds, from OPEN_NOTEBOOK_SESSION_TTL_HOURS."""
+    raw = (os.environ.get("OPEN_NOTEBOOK_SESSION_TTL_HOURS") or "").strip()
+    hours = DEFAULT_SESSION_TTL_HOURS
+    if raw:
+        try:
+            hours = float(raw)
+        except ValueError:
+            logger.warning(
+                f"Invalid OPEN_NOTEBOOK_SESSION_TTL_HOURS={raw!r}; "
+                f"using the default of {DEFAULT_SESSION_TTL_HOURS:g} hours"
+            )
+            hours = DEFAULT_SESSION_TTL_HOURS
+    if hours <= 0:
+        hours = DEFAULT_SESSION_TTL_HOURS
+    return max(MIN_SESSION_TTL_SECONDS, int(hours * 3600))
+
+
+def password_bearer_allowed() -> bool:
+    """
+    Whether the raw password is still accepted as a bearer token.
+
+    Deprecated compatibility path for API and MCP clients that predate login
+    sessions. On by default for now; set OPEN_NOTEBOOK_ALLOW_PASSWORD_BEARER
+    to false once every client signs in through POST /api/auth/login.
+    """
+    raw = (os.environ.get("OPEN_NOTEBOOK_ALLOW_PASSWORD_BEARER") or "").strip().lower()
+    if raw in _FALSE_VALUES:
+        return False
+    if raw and raw not in _TRUE_VALUES:
+        logger.warning(
+            f"Invalid OPEN_NOTEBOOK_ALLOW_PASSWORD_BEARER={raw!r}; treating it as true"
+        )
+    return True
+
+
+def looks_like_session_token(value: str) -> bool:
+    """True for values shaped like a token issued by create_session()."""
+    return value.startswith(SESSION_TOKEN_PREFIX) and value.isascii()
+
+
+def hash_session_token(token: str, password: str) -> str:
+    """
+    Keyed hash under which a session is stored.
+
+    HMAC-SHA256 with the password as key: the token is 256 bits of randomness,
+    so no slow hash is needed, and keying by the password makes every stored
+    session unusable the moment the password changes.
+    """
+    return hmac.new(
+        password.encode("utf-8"), token.encode("utf-8"), hashlib.sha256
+    ).hexdigest()
+
+
+def _as_utc(value: object) -> Optional[datetime]:
+    if not isinstance(value, datetime):
+        return None
+    return value if value.tzinfo else value.replace(tzinfo=timezone.utc)
+
+
+def _remember(session_id: str, expires_at: datetime) -> None:
+    if len(_session_cache) >= SESSION_CACHE_MAX_ENTRIES:
+        _session_cache.clear()
+    _session_cache[session_id] = _CachedSession(
+        checked_at=time.monotonic(), expires_at=expires_at
+    )
+
+
+def clear_session_cache() -> None:
+    """Forget every cached validation (tests, and after a password change)."""
+    _session_cache.clear()
+
+
+async def create_session(password: str) -> Tuple[str, datetime]:
+    """
+    Create a session and return ``(token, expires_at)``.
+
+    The token is shown to the caller once; only its hash is stored. Expired
+    rows are purged on the way, so the table cannot grow without bound.
+    """
+    token = SESSION_TOKEN_PREFIX + secrets.token_urlsafe(32)
+    session_id = hash_session_token(token, password)
+    ttl = get_session_ttl_seconds()
+
+    await purge_expired_sessions()
+    rows = await repo_query(
+        "CREATE type::thing('auth_session', $id) "
+        "SET expires_at = time::now() + <duration>$ttl RETURN AFTER",
+        {"id": session_id, "ttl": f"{ttl}s"},
+    )
+    expires_at = _as_utc(rows[0].get("expires_at")) if rows else None
+    if expires_at is None:
+        expires_at = datetime.now(timezone.utc) + timedelta(seconds=ttl)
+    _remember(session_id, expires_at)
+    return token, expires_at
+
+
+async def validate_session(token: str, password: str) -> bool:
+    """
+    Whether ``token`` names a live session; a live one has its expiry extended.
+
+    Raises whatever the database raises when it cannot be reached, so the
+    caller can answer 503 instead of signing the user out.
+    """
+    if not looks_like_session_token(token):
+        return False
+
+    session_id = hash_session_token(token, password)
+    cached = _session_cache.get(session_id)
+    if cached is not None:
+        fresh = time.monotonic() - cached.checked_at < SESSION_CACHE_SECONDS
+        if fresh and cached.expires_at > datetime.now(timezone.utc):
+            return True
+
+    rows = await repo_query(
+        "UPDATE type::thing('auth_session', $id) "
+        "SET last_used = time::now(), expires_at = time::now() + <duration>$ttl "
+        "WHERE expires_at > time::now() RETURN AFTER",
+        {"id": session_id, "ttl": f"{get_session_ttl_seconds()}s"},
+    )
+    expires_at = _as_utc(rows[0].get("expires_at")) if rows else None
+    if expires_at is None:
+        _session_cache.pop(session_id, None)
+        return False
+
+    _remember(session_id, expires_at)
+    return True
+
+
+async def revoke_session(token: str, password: str) -> bool:
+    """Delete the session behind ``token``. Returns whether one existed."""
+    if not looks_like_session_token(token):
+        return False
+    session_id = hash_session_token(token, password)
+    _session_cache.pop(session_id, None)
+    rows = await repo_query(
+        "DELETE type::thing('auth_session', $id) RETURN BEFORE",
+        {"id": session_id},
+    )
+    return bool(rows)
+
+
+async def purge_expired_sessions() -> None:
+    """Remove expired sessions. Best effort: a failure never blocks a login."""
+    try:
+        await repo_query(
+            "DELETE auth_session WHERE expires_at < time::now() RETURN NONE"
+        )
+    except Exception as e:
+        logger.warning(f"Could not purge expired login sessions: {e}")

@@ -202,6 +202,9 @@ export const zhTW = {
     signIn: "登入",
     connectErrorHint: "無法連線至伺服器。請檢查 API 是否正在運行。",
   },
+  authSession: {
+    tooManyAttempts: "登入失敗次數過多。請在 {{seconds}} 秒後重試。",
+  },
   navigation: {
     collect: "採集",
     process: "處理",

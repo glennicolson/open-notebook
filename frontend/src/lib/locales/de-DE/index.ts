@@ -205,6 +205,9 @@ export const deDE = {
     signIn: "Anmelden",
     connectErrorHint: "Keine Verbindung zum Server möglich. Bitte prüfe, ob die API läuft.",
   },
+  authSession: {
+    tooManyAttempts: "Zu viele fehlgeschlagene Anmeldeversuche. Versuche es in {{seconds}} s erneut.",
+  },
   navigation: {
     collect: "Sammeln",
     process: "Verarbeiten",

@@ -202,6 +202,9 @@ export const jaJP = {
     signIn: "サインイン",
     connectErrorHint: "サーバーに接続できません。APIが起動しているか確認してください。",
   },
+  authSession: {
+    tooManyAttempts: "サインインの失敗が多すぎます。{{seconds}} 秒後にもう一度お試しください。",
+  },
   navigation: {
     collect: "収集",
     process: "処理",

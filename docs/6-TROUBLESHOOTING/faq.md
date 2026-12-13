@@ -83,7 +83,7 @@ Deletion is permanent ("This action cannot be undone."). The notebook's notes ar
 
 ### Can I use the API directly?
 
-Yes. Interactive documentation is at `http://localhost:5055/docs`. When a password is set, send it as `Authorization: Bearer <password>`. See [Security → API client examples](../5-CONFIGURATION/security.md#api-client-examples) and the [API Reference](../7-DEVELOPMENT/api-reference.md).
+Yes. Interactive documentation is at `http://localhost:5055/docs`. When a password is set, log in with `POST /api/auth/login` and send the returned session token as `Authorization: Bearer <token>` (sending the password itself still works for now, but is deprecated). See [Security → API client examples](../5-CONFIGURATION/security.md#api-client-examples) and the [API Reference](../7-DEVELOPMENT/api-reference.md).
 
 ### Is it ready for an internet-facing deployment?
 

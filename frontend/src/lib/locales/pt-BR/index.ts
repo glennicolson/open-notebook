@@ -202,6 +202,9 @@ export const ptBR = {
     signIn: "Entrar",
     connectErrorHint: "Não foi possível conectar ao servidor. Verifique se a API está rodando.",
   },
+  authSession: {
+    tooManyAttempts: "Muitas tentativas de login malsucedidas. Tente novamente em {{seconds}} s.",
+  },
   navigation: {
     collect: "Coletar",
     process: "Processar",

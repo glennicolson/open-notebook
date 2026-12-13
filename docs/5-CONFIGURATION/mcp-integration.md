@@ -82,7 +82,7 @@ Add to your VS Code settings or `.vscode/mcp.json`:
 ## Configuration
 
 - **OPEN_NOTEBOOK_URL**: URL to your Open Notebook API (default: `http://localhost:5055`)
-- **OPEN_NOTEBOOK_PASSWORD**: Optional - only needed if you've enabled password protection
+- **OPEN_NOTEBOOK_PASSWORD**: Optional - only needed if you've enabled password protection. The MCP server sends it as the bearer token on each request, which the API accepts while `OPEN_NOTEBOOK_ALLOW_PASSWORD_BEARER` is `true` (the default; see [Security](security.md#how-the-api-checks-it)). Keep that setting on while you use the MCP server.
 
 ### For Remote Servers
 

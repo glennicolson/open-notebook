@@ -1,5 +1,6 @@
 // Reads the auth token persisted by the zustand auth store
 // (localStorage key `auth-storage`, written by `src/lib/stores/auth-store.ts`).
+// The token is a session token from POST /api/auth/login, never the password.
 // Single source of truth for the token-parsing ritual — use this instead of
 // re-reading localStorage directly.
 export function getAuthToken(): string | null {

@@ -88,21 +88,57 @@ Generate the password the same way as the key (`openssl rand -hex 32`, or the Po
 
 ### How the UI handles it
 
-1. The login page asks for the password on first visit.
-2. After a successful login the browser keeps the password in `localStorage` (key `auth-storage`), so it survives closing the browser.
-3. **Sign Out** in the UI clears it. Clearing site data for the app does the same.
+1. The login page asks for the password on first visit and sends it once, to `POST /api/auth/login`.
+2. The API answers with a random **session token**. The browser keeps that token in `localStorage` (key `auth-storage`), so the login survives closing the browser. The password itself is never stored.
+3. **Sign Out** revokes the session on the server and clears the token. Clearing site data for the app removes the token from that browser.
 
-Anyone with access to that browser profile can read the stored password. Don't log in from shared machines.
+Anyone with access to that browser profile can read the stored token and use the app until the session expires or is signed out, but they do not learn the password. Don't log in from shared machines. A browser that logged in with a version before login sessions has the password removed from its storage on the first page load after the upgrade, and asks you to sign in once more.
+
+### Login sessions
+
+| | |
+|---|---|
+| Lifetime | 7 days without use (`OPEN_NOTEBOOK_SESSION_TTL_HOURS`, default `168`). Each use extends it, so an active browser stays signed in |
+| Storage | The `auth_session` table in SurrealDB. Only a keyed hash of the token is stored, so a database copy does not let anyone sign in, and restarting the API does not sign users out |
+| Sign out | Revokes that one session |
+| Changing the password | Invalidates every session; everyone signs in again |
+
+A validated session is trusted for up to 30 seconds before the API asks the database again. If you run several API processes, a sign-out can take that long to reach the others.
+
+### Failed login lockout
+
+The API counts wrong passwords per client address. After 5 failures (`OPEN_NOTEBOOK_LOGIN_MAX_ATTEMPTS`) it answers `429 Too Many Requests` with a `Retry-After` header for 30 seconds (`OPEN_NOTEBOOK_LOGIN_LOCKOUT_SECONDS`). Every further failure doubles the wait, up to 15 minutes. A successful login clears the count. Sessions that are already signed in keep working during a lockout.
+
+The count is per address as the API sees it. Through the bundled UI proxy (port 8502) every browser arrives from the same address, so the lockout then applies to all new logins at once. If a reverse proxy you control sets `X-Forwarded-For`, set `OPEN_NOTEBOOK_TRUST_FORWARDED_FOR=true` to count per real client (the right-most entry is used). Leave it off otherwise: a client could avoid the lockout by sending a different header each time.
+
+The counters are kept in memory and reset when the API restarts.
 
 ### How the API checks it
 
-Every request must send `Authorization: Bearer <password>`:
+Every request must send `Authorization: Bearer <token>`, where the token is one of:
+
+**A session token (recommended).** Log in once, then reuse the token:
+
+```bash
+TOKEN=$(curl -s -X POST http://localhost:5055/api/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"password": "your_password"}' | python3 -c 'import json,sys; print(json.load(sys.stdin)["token"])')
+
+curl -H "Authorization: Bearer $TOKEN" http://localhost:5055/api/notebooks
+
+# When done
+curl -X POST -H "Authorization: Bearer $TOKEN" http://localhost:5055/api/auth/logout
+```
+
+**The password itself (deprecated).** Scripts and MCP clients written before login sessions send the password as the bearer token. This still works while `OPEN_NOTEBOOK_ALLOW_PASSWORD_BEARER` is `true`, which is the default for now:
 
 ```bash
 curl -H "Authorization: Bearer your_password" http://localhost:5055/api/notebooks
 ```
 
-Without the header the API answers `401 {"detail": "Missing authorization header"}`. A wrong password gives `{"detail": "Invalid password"}`.
+Once your clients log in through `POST /api/auth/login`, set `OPEN_NOTEBOOK_ALLOW_PASSWORD_BEARER=false` so the password is only ever accepted by the login endpoint. A future release will change the default to `false`. Wrong passwords sent this way count toward the same lockout as failed logins.
+
+Without the header the API answers `401 {"detail": "Missing authorization header"}`. A wrong password gives `{"detail": "Invalid password"}`, and an unknown, expired or signed-out session gives `{"detail": "Invalid or expired session"}`.
 
 These paths work without a password:
 
@@ -112,9 +148,12 @@ These paths work without a password:
 | `/health` | Health check, returns `{"status": "healthy"}` |
 | `/docs`, `/redoc`, `/openapi.json` | API documentation |
 | `/api/auth/status` | Tells the UI whether a password is required |
+| `/api/auth/login` | Exchanges the password for a session token |
 | `/api/config` | Version, update check and database status |
 
 ### API client examples
+
+These examples send the password as the bearer token (deprecated, see above). A session token from `POST /api/auth/login` goes in the same header.
 
 ```bash
 # Create a notebook
@@ -146,7 +185,7 @@ Full API documentation: `http://localhost:5055/docs` on your instance, or [API R
 ### Network exposure
 
 - **Don't publish SurrealDB.** The shipped compose file binds it to `127.0.0.1:8000`. It uses `root`/`root` unless you set `SURREAL_USER` and `SURREAL_PASSWORD` (in `.env`, which the compose file passes to both services).
-- **Put a reverse proxy with HTTPS in front** and bind the app ports to localhost so only the proxy can reach them. The password travels in a header on every request, so plain HTTP exposes it. See [Reverse Proxy](reverse-proxy.md).
+- **Put a reverse proxy with HTTPS in front** and bind the app ports to localhost so only the proxy can reach them. The session token travels in a header on every request and the password in the login request, so plain HTTP exposes both. See [Reverse Proxy](reverse-proxy.md).
 
 ```yaml
 services:
@@ -208,10 +247,10 @@ services:
 | Area | Current behavior |
 |------|------------------|
 | Users | One shared password, no accounts or roles |
-| Password in transit | A plain bearer header: use HTTPS |
-| Password in the browser | Stored in `localStorage` until Sign Out |
-| Sessions | No expiry; the password is sent with every request |
-| Rate limiting, lockout | None |
+| Password in transit | Sent in the login request (and on every request by clients that still use it as the bearer token): use HTTPS |
+| Session token in the browser | Stored in `localStorage` until Sign Out or expiry; readable by anyone with access to that browser profile |
+| Sessions | One shared password, so sessions are not tied to a person; no list of active sessions in the UI |
+| Rate limiting, lockout | Failed logins only, per client address, in memory |
 | Audit log | None |
 
 For single sign-on, per-user access or rate limiting, put an authenticating proxy or API gateway in front of Open Notebook.
@@ -226,13 +265,16 @@ For single sign-on, per-user access or rate limiting, put an authenticating prox
 # Which password source does the API use? (never prints the value)
 docker compose exec open_notebook sh -c 'f="$OPEN_NOTEBOOK_PASSWORD_FILE"; if [ -n "$f" ] && [ -r "$f" ] && grep -q "[^[:space:]]" "$f"; then echo "set from file"; elif [ -n "$OPEN_NOTEBOOK_PASSWORD" ]; then echo "set from variable"; else echo "unset (authentication off)"; fi'
 
-# Does the API accept it?
-curl -i -H "Authorization: Bearer your_password" http://localhost:5055/api/notebooks
+# Does the API accept it? (200 with a token, 401 for a wrong password, 429 while locked out)
+curl -i -X POST http://localhost:5055/api/auth/login \
+  -H "Content-Type: application/json" -d '{"password": "your_password"}'
 ```
+
+A `429` means too many wrong attempts came from your address: wait for the number of seconds in the `Retry-After` header, or restart the API to clear the count.
 
 A `_FILE` path that doesn't exist or points to an empty file is ignored (the API log shows `OPEN_NOTEBOOK_PASSWORD_FILE path does not exist` or `points to empty file`), and the API falls back to `OPEN_NOTEBOOK_PASSWORD`.
 
-If you changed the password in `.env` or `docker-compose.yml`, apply it with `docker compose up -d` (`restart` keeps the old value), then sign out and log in again.
+If you changed the password in `.env` or `docker-compose.yml`, apply it with `docker compose up -d` (`restart` keeps the old value), then log in again: changing the password signs every browser out.
 
 ### "Unable to connect to server. Please check if the API is running."
 

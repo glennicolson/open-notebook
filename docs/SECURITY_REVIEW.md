@@ -42,7 +42,7 @@ API key management: database-first credential storage with environment-variable 
 
 | Item | Status (Jan 2026) | Notes |
 |------|-------------------|-------|
-| No keys in localStorage | PASS | Provider API keys live only in component state while typed. (The **instance password** is stored in `localStorage` after login; see [Security Configuration](5-CONFIGURATION/security.md#how-the-ui-handles-it)) |
+| No keys in localStorage | PASS | Provider API keys live only in component state while typed. (A login **session token**, not the instance password, is stored in `localStorage` after login; see [Security Configuration](5-CONFIGURATION/security.md#how-the-ui-handles-it)) |
 | Keys masked in UI | PASS | Shows a placeholder; the API never returns stored keys |
 | No keys in console.log | PASS | No logging of sensitive data |
 | autocomplete attributes | PARTIAL | Only the API key input in `CredentialFormDialog.tsx` sets `autoComplete="off"`. The "Frontend forms … PASS" row in the files table below should be read with this caveat |
@@ -62,7 +62,7 @@ API key management: database-first credential storage with environment-variable 
 
 ## Not covered by this review
 
-Topics outside the credentials UI that a whole-application review would need, several of which changed after January 2026: CORS configuration (`CORS_ORIGINS`), request body limits (`OPEN_NOTEBOOK_MAX_UPLOAD_SIZE_MB`), the SurrealDB `root`/`root` default, source upload handling, and the password stored in browser `localStorage`.
+Topics outside the credentials UI that a whole-application review would need, several of which changed after January 2026: CORS configuration (`CORS_ORIGINS`), request body limits (`OPEN_NOTEBOOK_MAX_UPLOAD_SIZE_MB`), the SurrealDB `root`/`root` default, source upload handling, and the login session token stored in browser `localStorage`.
 
 ---
 

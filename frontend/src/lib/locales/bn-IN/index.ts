@@ -202,6 +202,9 @@ export const bnIN = {
     signIn: "সাইন ইন",
     connectErrorHint: "সার্ভারে সংযোগ করতে অক্ষম। API চালু আছে কিনা চেক করুন।",
   },
+  authSession: {
+    tooManyAttempts: "অনেকবার সাইন ইন ব্যর্থ হয়েছে। {{seconds}} সেকেন্ড পরে আবার চেষ্টা করুন।",
+  },
   navigation: {
     collect: "সংগ্রহ",
     process: "প্রক্রিয়া",

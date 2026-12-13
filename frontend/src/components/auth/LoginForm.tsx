@@ -16,7 +16,7 @@ export function LoginForm() {
   const { t, language } = useTranslation()
   const [password, setPassword] = useState('')
   const { login, isLoading, error } = useAuth()
-  const { authRequired, checkAuthRequired, hasHydrated, isAuthenticated } = useAuthStore()
+  const { authRequired, checkAuthRequired, hasHydrated, isAuthenticated, retryAfterSeconds } = useAuthStore()
   const [isCheckingAuth, setIsCheckingAuth] = useState(true)
   const [configInfo, setConfigInfo] = useState<{ apiUrl: string; version: string; buildTime: string } | null>(null)
   const router = useRouter()
@@ -159,9 +159,11 @@ export function LoginForm() {
             </div>
 
             {error && (
-              <div className="flex items-center gap-2 text-destructive text-sm">
+              <div role="alert" className="flex items-center gap-2 text-destructive text-sm">
                 <AlertCircle className="h-4 w-4" />
-                {error}
+                {retryAfterSeconds
+                  ? t('authSession.tooManyAttempts', { seconds: retryAfterSeconds })
+                  : error}
               </div>
             )}
 

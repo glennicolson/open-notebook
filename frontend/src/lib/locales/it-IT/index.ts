@@ -202,6 +202,9 @@ export const itIT = {
     signIn: "Accedi",
     connectErrorHint: "Impossibile connettersi al server. Verifica che l'API sia in esecuzione.",
   },
+  authSession: {
+    tooManyAttempts: "Troppi tentativi di accesso non riusciti. Riprova tra {{seconds}} s.",
+  },
   navigation: {
     collect: "Raccogli",
     process: "Elabora",

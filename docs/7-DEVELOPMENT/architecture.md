@@ -107,4 +107,4 @@ Example: `POST /api/sources` with `async_processing=true` (what the UI sends) sa
 
 ## Request path in the API
 
-`CORSMiddleware` → `MaxBodySizeMiddleware` (rejects bodies over `OPEN_NOTEBOOK_MAX_UPLOAD_SIZE_MB` with 413) → `PasswordAuthMiddleware` (Bearer password, if one is set) → router. Typed exceptions from anywhere below map to status codes in `api/main.py`; see [api-reference.md](api-reference.md#errors).
+`CORSMiddleware` → `MaxBodySizeMiddleware` (rejects bodies over `OPEN_NOTEBOOK_MAX_UPLOAD_SIZE_MB` with 413) → `PasswordAuthMiddleware` (Bearer session token from `POST /api/auth/login`, or the raw password while `OPEN_NOTEBOOK_ALLOW_PASSWORD_BEARER` is on; only if a password is set) → router. Typed exceptions from anywhere below map to status codes in `api/main.py`; see [api-reference.md](api-reference.md#errors).

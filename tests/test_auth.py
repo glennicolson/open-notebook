@@ -6,6 +6,15 @@ from starlette.responses import Response
 from starlette.types import Receive, Scope, Send
 
 from api.auth import PasswordAuthMiddleware
+from api.login_rate_limit import login_rate_limiter
+
+
+@pytest.fixture(autouse=True)
+def _fresh_login_rate_limiter():
+    # Wrong passwords below count toward the shared failed-login lockout.
+    login_rate_limiter.reset()
+    yield
+    login_rate_limiter.reset()
 
 
 async def _unused_app(_: Scope, __: Receive, ___: Send) -> None:

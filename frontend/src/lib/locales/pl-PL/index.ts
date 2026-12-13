@@ -202,6 +202,9 @@ export const plPL = {
     signIn: "Zaloguj się",
     connectErrorHint: "Nie można połączyć się z serwerem. Sprawdź, czy API jest uruchomione.",
   },
+  authSession: {
+    tooManyAttempts: "Zbyt wiele nieudanych prób logowania. Spróbuj ponownie za {{seconds}} s.",
+  },
   navigation: {
     collect: "Zbieraj",
     process: "Przetwarzaj",

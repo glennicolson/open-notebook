@@ -24,19 +24,33 @@ Outside `/api`: `GET /health` returns `{"status": "healthy"}`, and `GET /` retur
 If `OPEN_NOTEBOOK_PASSWORD` (or `OPEN_NOTEBOOK_PASSWORD_FILE`) is set, every request needs:
 
 ```
-Authorization: Bearer <password>
+Authorization: Bearer <session token>
 ```
+
+Get a session token by logging in, and revoke it when done:
+
+| Method | Path | Body | Response |
+|---|---|---|---|
+| `POST` | `/api/auth/login` | `{"password": "..."}` | `{"token", "token_type": "bearer", "expires_at", "expires_in"}` |
+| `POST` | `/api/auth/logout` | none (send the token in the header) | `{"revoked": true}` |
+| `GET` | `/api/auth/status` | | `{"auth_enabled", "message"}` |
 
 ```bash
-curl http://localhost:5055/api/notebooks -H "Authorization: Bearer $OPEN_NOTEBOOK_PASSWORD"
+TOKEN=$(curl -s -X POST http://localhost:5055/api/auth/login \
+  -H "Content-Type: application/json" \
+  -d "{\"password\": \"$OPEN_NOTEBOOK_PASSWORD\"}" | python3 -c 'import json,sys; print(json.load(sys.stdin)["token"])')
+curl http://localhost:5055/api/notebooks -H "Authorization: Bearer $TOKEN"
 ```
 
-- If no password is set, auth is disabled and all requests pass.
-- These paths never need auth: `/`, `/health`, `/docs`, `/redoc`, `/openapi.json`, `/api/auth/status`, `/api/config`. `OPTIONS` (CORS preflight) requests also pass.
-- A missing, malformed or wrong header returns `401`.
+- Session tokens are random, stored server-side as a hash (`auth_session` table) and expire after `OPEN_NOTEBOOK_SESSION_TTL_HOURS` (default 168) without use. Changing the password invalidates all of them.
+- **Deprecated:** the password itself is still accepted as the bearer token while `OPEN_NOTEBOOK_ALLOW_PASSWORD_BEARER` is `true` (the default for now), so the `-H "Authorization: Bearer $OPEN_NOTEBOOK_PASSWORD"` examples below keep working. New clients should log in instead.
+- Wrong passwords (through either path) are counted per client address: after `OPEN_NOTEBOOK_LOGIN_MAX_ATTEMPTS` (default 5) the API answers `429` with a `Retry-After` header, and the wait doubles with every further failure.
+- If no password is set, auth is disabled and all requests pass; `POST /api/auth/login` then returns `400`.
+- These paths never need auth: `/`, `/health`, `/docs`, `/redoc`, `/openapi.json`, `/api/auth/status`, `/api/auth/login`, `/api/config`. `OPTIONS` (CORS preflight) requests also pass.
+- A missing, malformed or wrong header returns `401`. `503` means the session could not be checked because the database is unreachable.
 - Non-ASCII passwords are supported; send them UTF-8 encoded.
 
-This is a single shared password (`api/auth.py`), not user accounts. See [security.md](security.md).
+This is a single shared password (`api/auth.py`, `api/auth_sessions.py`, `api/login_rate_limit.py`), not user accounts. See [security.md](security.md).
 
 ## Resource map
 

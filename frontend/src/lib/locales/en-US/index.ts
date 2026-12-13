@@ -200,6 +200,9 @@ export const enUS = {
     signIn: "Sign In",
     connectErrorHint: "Unable to connect to server. Please check if the API is running.",
   },
+  authSession: {
+    tooManyAttempts: "Too many failed sign-in attempts. Try again in {{seconds}} s.",
+  },
   navigation: {
     collect: "Collect",
     process: "Process",

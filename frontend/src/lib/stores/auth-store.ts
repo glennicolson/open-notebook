@@ -4,11 +4,19 @@ import { persist } from 'zustand/middleware'
 import apiClient from '@/lib/api/client'
 import { getApiUrl } from '@/lib/config'
 
+// Placeholder stored while the server has no password set.
+const AUTH_NOT_REQUIRED_TOKEN = 'not-required'
+
+// Version of the persisted `auth-storage` entry (see `migrate` below).
+const AUTH_STORAGE_VERSION = 1
+
 interface AuthState {
   isAuthenticated: boolean
   token: string | null
   isLoading: boolean
   error: string | null
+  /** Seconds to wait after too many failed sign-ins (HTTP 429); null otherwise. */
+  retryAfterSeconds: number | null
   lastAuthCheck: number | null
   isCheckingAuth: boolean
   hasHydrated: boolean
@@ -27,6 +35,7 @@ export const useAuthStore = create<AuthState>()(
       token: null,
       isLoading: false,
       error: null,
+      retryAfterSeconds: null,
       lastAuthCheck: null,
       isCheckingAuth: false,
       hasHydrated: false,
@@ -47,7 +56,7 @@ export const useAuthStore = create<AuthState>()(
 
           // If auth is not required, mark as authenticated
           if (!required) {
-            set({ isAuthenticated: true, token: 'not-required' })
+            set({ isAuthenticated: true, token: AUTH_NOT_REQUIRED_TOKEN })
           }
 
           return required
@@ -71,25 +80,35 @@ export const useAuthStore = create<AuthState>()(
       },
 
       login: async (password: string) => {
-        set({ isLoading: true, error: null })
+        set({ isLoading: true, error: null, retryAfterSeconds: null })
         try {
           const apiUrl = await getApiUrl()
 
-          // Deliberately raw fetch (not apiClient): this probes a candidate
-          // password, so the interceptors must not overwrite the Authorization
-          // header with the stored token or hard-redirect on 401.
-          const response = await fetch(`${apiUrl}/api/notebooks`, {
-            method: 'GET',
+          // Deliberately raw fetch (not apiClient): the interceptors must not
+          // attach a stored token or hard-redirect on 401. The password is
+          // exchanged for a session token here and is never stored.
+          const response = await fetch(`${apiUrl}/api/auth/login`, {
+            method: 'POST',
             headers: {
-              'Authorization': `Bearer ${password}`,
               'Content-Type': 'application/json'
-            }
+            },
+            body: JSON.stringify({ password })
           })
-          
+
           if (response.ok) {
-            set({ 
-              isAuthenticated: true, 
-              token: password, 
+            const data: { token?: unknown } = await response.json()
+            if (typeof data.token !== 'string' || !data.token) {
+              set({
+                error: 'Server error. Please try again later.',
+                isLoading: false,
+                isAuthenticated: false,
+                token: null
+              })
+              return false
+            }
+            set({
+              isAuthenticated: true,
+              token: data.token,
               isLoading: false,
               lastAuthCheck: Date.now(),
               error: null
@@ -97,18 +116,26 @@ export const useAuthStore = create<AuthState>()(
             return true
           } else {
             let errorMessage = 'Authentication failed'
+            let retryAfterSeconds: number | null = null
             if (response.status === 401) {
               errorMessage = 'Invalid password. Please try again.'
             } else if (response.status === 403) {
               errorMessage = 'Access denied. Please check your credentials.'
+            } else if (response.status === 429) {
+              const retryAfter = Number(response.headers.get('Retry-After'))
+              retryAfterSeconds =
+                Number.isFinite(retryAfter) && retryAfter > 0 ? Math.ceil(retryAfter) : 30
+              // LoginForm shows a translated message from retryAfterSeconds.
+              errorMessage = 'Too many failed attempts. Please try again later.'
             } else if (response.status >= 500) {
               errorMessage = 'Server error. Please try again later.'
             } else {
               errorMessage = `Authentication failed (${response.status})`
             }
-            
-            set({ 
+
+            set({
               error: errorMessage,
+              retryAfterSeconds,
               isLoading: false,
               isAuthenticated: false,
               token: null
@@ -118,7 +145,7 @@ export const useAuthStore = create<AuthState>()(
         } catch (error) {
           console.error('Network error during auth:', error)
           let errorMessage = 'Authentication failed'
-          
+
           if (error instanceof TypeError && error.message.includes('Failed to fetch')) {
             errorMessage = 'Unable to connect to server. Please check if the API is running.'
           } else if (error instanceof Error) {
@@ -126,8 +153,8 @@ export const useAuthStore = create<AuthState>()(
           } else {
             errorMessage = 'An unexpected error occurred during authentication'
           }
-          
-          set({ 
+
+          set({
             error: errorMessage,
             isLoading: false,
             isAuthenticated: false,
@@ -136,13 +163,31 @@ export const useAuthStore = create<AuthState>()(
           return false
         }
       },
-      
+
       logout: () => {
-        set({ 
-          isAuthenticated: false, 
-          token: null, 
-          error: null 
+        const { token, authRequired } = get()
+        set({
+          isAuthenticated: false,
+          token: null,
+          error: null,
+          retryAfterSeconds: null
         })
+
+        // Revoke the session on the server. Best effort and in the background:
+        // signing out locally must not wait for (or fail with) the network.
+        if (token && authRequired !== false && token !== AUTH_NOT_REQUIRED_TOKEN) {
+          void (async () => {
+            try {
+              const apiUrl = await getApiUrl()
+              await fetch(`${apiUrl}/api/auth/logout`, {
+                method: 'POST',
+                headers: { 'Authorization': `Bearer ${token}` }
+              })
+            } catch (error) {
+              console.error('Failed to revoke the session:', error)
+            }
+          })()
+        }
       },
       
       checkAuth: async () => {
@@ -210,6 +255,16 @@ export const useAuthStore = create<AuthState>()(
     }),
     {
       name: 'auth-storage',
+      version: AUTH_STORAGE_VERSION,
+      // Before version 1 the stored token was the password itself. Drop it so
+      // the password leaves localStorage; the user signs in once more and
+      // gets a session token.
+      migrate: (persisted, version) => {
+        if (version < AUTH_STORAGE_VERSION) {
+          return { token: null, isAuthenticated: false }
+        }
+        return persisted as Pick<AuthState, 'token' | 'isAuthenticated'>
+      },
       partialize: (state) => ({
         token: state.token,
         isAuthenticated: state.isAuthenticated

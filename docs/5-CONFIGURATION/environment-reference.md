@@ -54,6 +54,11 @@ Variables read by the frontend (`API_URL`, `INTERNAL_API_URL`, `NEXT_PUBLIC_*`, 
 | `OPEN_NOTEBOOK_ENCRYPTION_KEY_FILE` | none | API + Worker | Path to a file holding the encryption key (Docker secrets). Checked before `OPEN_NOTEBOOK_ENCRYPTION_KEY` |
 | `OPEN_NOTEBOOK_PASSWORD` | none | API | Password for the UI and the REST API. Unset means authentication is off. See [Security](security.md) |
 | `OPEN_NOTEBOOK_PASSWORD_FILE` | none | API | Path to a file holding the password (Docker secrets). Checked before `OPEN_NOTEBOOK_PASSWORD` |
+| `OPEN_NOTEBOOK_SESSION_TTL_HOURS` | `168` | API | How long a login session lasts without use, in hours (minimum 5 minutes). Each use extends it. See [Security](security.md#login-sessions) |
+| `OPEN_NOTEBOOK_ALLOW_PASSWORD_BEARER` | `true` | API | **Deprecated compatibility switch.** While `true`, the API still accepts the password itself as the `Authorization: Bearer` value, for scripts and MCP clients written before login sessions. Set it to `false` once every client logs in through `POST /api/auth/login`; a future release will default to `false`. See [Security](security.md#how-the-api-checks-it) |
+| `OPEN_NOTEBOOK_LOGIN_MAX_ATTEMPTS` | `5` | API | Wrong passwords allowed per client address before a temporary lockout (`429` with `Retry-After`) |
+| `OPEN_NOTEBOOK_LOGIN_LOCKOUT_SECONDS` | `30` | API | Length of the first lockout. Every further failure doubles it, up to 15 minutes |
+| `OPEN_NOTEBOOK_TRUST_FORWARDED_FOR` | `false` | API | Count failed logins per the right-most `X-Forwarded-For` address instead of the connecting address. Enable only behind a reverse proxy you control that sets this header. See [Security](security.md#failed-login-lockout) |
 | `CORS_ORIGINS` | `*` (localhost and same host only without a password) | API | Comma-separated origins allowed to call the API, e.g. `https://notebook.example.com`. An explicit value, including `*`, replaces the default. While it is unset or blank, the API allows any origin when a password is set (`OPEN_NOTEBOOK_PASSWORD` or `OPEN_NOTEBOOK_PASSWORD_FILE`), and otherwise only localhost origins and pages on the same host name as the API. It logs which default applies. Restart the API after changing it. See [Security](security.md#cors-origins) |
 
 ---
