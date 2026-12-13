@@ -1,0 +1,124 @@
+[
+  {
+    "id": "a01",
+    "answer": "The lamp at Cape Verity was first lit on 3 March 1874 [source:{cape-verity-lighthouse}]. The tower is 41 metres tall and its walls are more than two metres thick at the foot [source:{cape-verity-lighthouse}]. The light was electrified in 1952 when a cable was laid from the village [source:{cape-verity-lighthouse}]. The lighthouse was automated in 1978, and the last keepers left that autumn [source:{cape-verity-lighthouse}].",
+    "labels": [
+      "supported",
+      "supported",
+      "unsupported",
+      "supported"
+    ]
+  },
+  {
+    "id": "a02",
+    "answer": "Mara Ellory arrived as an assistant keeper in 1902 and retired as principal keeper in 1936 [source:{cape-verity-lighthouse}]. The Halden tramway opened in 1904 with a single electric line between the railway station and the cattle market [source:{halden-tram-network}]. Voters kept the trams in the referendum of 1969 with 62 per cent in favour [source:{cape-verity-lighthouse}]. The first low-floor trams entered service in 1998 [source:{halden-tram-network}].",
+    "labels": [
+      "supported",
+      "supported",
+      "unsupported",
+      "supported"
+    ]
+  },
+  {
+    "id": "a03",
+    "answer": "A common feeding ratio is one part starter to five parts flour and five parts water by weight [source:{sourdough-starter-guide}]. At 26 degrees Celsius a starter fed this way reaches its peak in four to six hours [source:{sourdough-starter-guide}]. The float test is the most reliable way to judge readiness [source:{sourdough-starter-guide}]. A neglected starter should be doubling again within three days of two feeds a day [source:{sourdough-starter-guide}].",
+    "labels": [
+      "supported",
+      "supported",
+      "unsupported",
+      "supported"
+    ]
+  },
+  {
+    "id": "a04",
+    "answer": "The cooperative was founded in 1952 by 38 smallholders [source:{orrin-valley-tea-cooperative}]. Its gardens lie between 1,400 and 1,900 metres above sea level [source:{orrin-valley-tea-cooperative}]. The factory at Dunmere produces about 900 tonnes of finished tea in a year [source:{orrin-valley-tea-cooperative}]. Roughly 70 per cent of the tea is exported, mostly as black tea [source:{orrin-valley-tea-cooperative}].",
+    "labels": [
+      "supported",
+      "supported",
+      "unsupported",
+      "supported"
+    ]
+  },
+  {
+    "id": "a05",
+    "answer": "Treat a colony when you find more than three mites per hundred bees [source:{beekeeping-first-year}]. A colony needs about 18 kilograms of honey to survive the winter [source:{beekeeping-first-year}]. Beekeepers should sell their bees to a neighbouring farm before the first frost [source:{beekeeping-first-year}]. Queen cells along the bottom edges of the frames are the clearest warning sign of swarming [source:{beekeeping-first-year}].",
+    "labels": [
+      "supported",
+      "supported",
+      "unsupported",
+      "supported"
+    ]
+  },
+  {
+    "id": "a06",
+    "answer": "The Hartwell telescope has a mirror 1.6 metres across and was commissioned in 1958 [source:{tessaly-ridge-observatory}]. Comet Ibsen-Rao was found in 1964 and returns every 71 years [source:{tessaly-ridge-observatory}]. The observatory lies 3,480 metres above sea level [source:{tessaly-ridge-observatory}]. A light pollution ordinance passed in 1987 requires outdoor lamps within 40 kilometres of the ridge to be shielded [source:{tessaly-ridge-observatory}].",
+    "labels": [
+      "supported",
+      "supported",
+      "unsupported",
+      "supported"
+    ]
+  },
+  {
+    "id": "a07",
+    "answer": "The storm dropped 212 millimetres of rain in 36 hours [source:{river-marren-flood-1968}]. The river peaked at 7.8 metres at the Coldbridge gauge [source:{river-marren-flood-1968}]. About 1,400 homes were flooded and the Weir Street bridge collapsed [source:{river-marren-flood-1968}]. In 1998 the river peaked at 9.4 metres and 2,000 homes were flooded [source:{river-marren-flood-1968}].",
+    "labels": [
+      "supported",
+      "supported",
+      "supported",
+      "unsupported"
+    ]
+  },
+  {
+    "id": "a08",
+    "answer": "Replace the pads when 1 millimetre of braking compound remains on the backing plate [source:{disc-brake-maintenance}]. Rotor bolts should be tightened to 6 newton metres in a star pattern [source:{disc-brake-maintenance}]. Mineral oil and DOT fluid can be mixed safely in any system [source:{disc-brake-maintenance}]. The brakes should be bled every twelve months [source:{disc-brake-maintenance}].",
+    "labels": [
+      "supported",
+      "supported",
+      "unsupported",
+      "supported"
+    ]
+  },
+  {
+    "id": "a09",
+    "answer": "The team scanned 1.2 million pages over seven years [source:{kelso-archive-digitisation}]. The software read 96 per cent of characters correctly on clean print but only 71 per cent on handwriting [source:{kelso-archive-digitisation}]. The project was funded by a donation of 9 million crowns from a shipping company [source:{kelso-archive-digitisation}]. About 900 volunteers transcribed 84,000 register entries [source:{kelso-archive-digitisation}].",
+    "labels": [
+      "supported",
+      "supported",
+      "unsupported",
+      "supported"
+    ]
+  },
+  {
+    "id": "a10",
+    "answer": "The Skarn Traverse takes five days and covers 62 kilometres [source:{skarn-traverse-route}]. Vettle Pass is the highest point of the route at 2,847 metres [source:{skarn-traverse-route}]. Dravik is the largest hut, with 48 beds [source:{skarn-traverse-route}]. Dogs are not allowed in any of the four huts [source:doesnotexist99].",
+    "labels": [
+      "supported",
+      "supported",
+      "supported",
+      "citation_not_found"
+    ]
+  },
+  {
+    "id": "a11",
+    "answer": "A hot heap finishes in eight to twelve weeks [source:{hot-composting-guide}]. A heap needs to be at least one cubic metre to hold its heat [source:{hot-composting-guide}]. Turn the heap when the temperature falls below 45 degrees [source:{hot-composting-guide}]. Earthworms imported from the coast double the speed of every compost bin [source:{hot-composting-guide}]. A sourdough starter is the best compost activator [source:missing000].",
+    "labels": [
+      "supported",
+      "supported",
+      "supported",
+      "unsupported",
+      "citation_not_found"
+    ]
+  },
+  {
+    "id": "a12",
+    "answer": "The night service, line N1, has run since 2011 on Friday and Saturday nights [source:{halden-tram-network}]. The tea cooperative pays a premium of 15 per cent for leaf plucked by hand [source:{halden-tram-network}]. The observatory holds a public night on the first Saturday of each month [source:{tessaly-ridge-observatory}]. The emergency shelter below Vettle Pass has four bunks, blankets and an emergency telephone [source:{skarn-traverse-route}]. The keepers at Cape Verity were paid in gold coins by a visiting admiral [source:{cape-verity-lighthouse}].",
+    "labels": [
+      "supported",
+      "unsupported",
+      "supported",
+      "supported",
+      "unsupported"
+    ]
+  }
+]

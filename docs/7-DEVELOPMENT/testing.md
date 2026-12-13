@@ -17,7 +17,7 @@ npm run test:watch        # watch mode
 npm run test:coverage     # what CI runs
 ```
 
-The backend suite needs **no running SurrealDB, worker or AI provider**. CI runs it with nothing but `uv sync`. SurrealDB access, models and HTTP requests are mocked; a few tests use in-memory substitutes instead (for example an in-memory `SqliteSaver` in `tests/test_empty_model_reply.py`).
+The backend suite needs **no running SurrealDB, worker or AI provider**. CI runs it with nothing but `uv sync`. SurrealDB access, models and HTTP requests are mocked; a few tests use in-memory substitutes instead (for example an in-memory `SqliteSaver` in `tests/test_empty_model_reply.py`), or SurrealDB's embedded in-memory engine through `tests/memdb.py`).
 
 ## Backend layout (`tests/`)
 
@@ -77,6 +77,63 @@ def test_delete_notebook_missing_returns_404(mock_get, client):
 Tests are colocated with the code as `*.test.ts` / `*.test.tsx` (for example `src/lib/locales/index.test.ts`, `src/components/common/ConfirmDialog.test.tsx`). `frontend/src/test/` holds only the shared setup (`setup.ts`: jest-dom matchers and mocks for `next/navigation`, `matchMedia` and `@/lib/hooks/use-translation`, whose `t()` returns the key itself, so assert on keys rather than English text).
 
 Vitest runs in `jsdom` with globals enabled and the `@/` alias (`frontend/vitest.config.ts`). Use Testing Library to render components; mock API modules rather than the network.
+
+## Embedded database tests (`tests/memdb.py`)
+
+Tests that need real queries (migrations, cleanup events, grouped counts) use `memory_database()` from `tests/memdb.py`. It opens SurrealDB's embedded in-memory engine (`mem://`, bundled with the Python client), applies every migration, and routes the repository layer to that one connection. No server is needed and nothing is written to disk.
+
+```python
+async with memory_database():
+    notebook = Notebook(name="n", description="")
+    await notebook.save()
+```
+
+## Retrieval and citation evaluation (`evals/`)
+
+`evals/` measures how well search finds the right source and how well the citation verifier ([ADR-019](decisions/ADR-019-verified-citations.md)) agrees with hand labels. It is a regression guard, not a benchmark: the corpus is small and written for this purpose.
+
+```bash
+make eval                                        # offline run, fails on a regression
+uv run python -m evals.run                       # report only
+uv run python -m evals.run --update-baseline     # accept the current numbers
+uv run python -m evals.run --json report.json    # also write the report as JSON
+```
+
+**What is in it**
+
+| File | Contents |
+|------|----------|
+| `evals/corpus/*.md` | 11 short documents written for this repository (invented places and figures, no third-party text). |
+| `evals/golden.json` | 47 questions. Each has the question, a keyword form of it, the source(s) that answer it and, for single-source questions, the exact passage. |
+| `evals/answers.json` | 12 canned answers, 50 cited sentences, each labelled `supported`, `unsupported` or `citation_not_found`. |
+| `evals/baseline.json` | The offline metrics a run is compared with, and the tolerance. |
+
+**What a run does**
+
+1. Opens a throwaway database and applies every migration.
+2. Stores each document as a source and embeds it with the `embed_source` command, so chunking, embedding and storage are the app's own.
+3. Sends every question through `text_search` (keyword form, because full-text search matches all terms) and `vector_search` (question form), scoped to the corpus notebook.
+4. Reports `recall@1/3/5`, `mrr` and `ndcg@5` at source level for `text`, `vector` and `combined`, plus `vector.passage_recall@5` (a returned chunk contains the expected passage). The app has no combined search of its own; `combined` is a reciprocal rank fusion of the two lists, computed in the harness.
+5. Runs the citation verifier over the canned answers and reports `citations.precision` (of the sentences it calls supported, the share labelled supported), `citations.recall` and `citations.accuracy`.
+
+**Offline by default.** The embedding model is a hashed bag of words (`evals/embedding.py`) and the database is the embedded in-memory engine, so a run needs no server, no provider and no network, and gives the same numbers every time. The hashed model only knows shared words: its vector scores are a floor, comparable only with their own baseline. One canned answer contradicts its source using the source's own words ("can be mixed" for "never mix"); a word-overlap check cannot see that and accepts it, which is why offline precision is below 1. The optional LLM tier exists for such cases and is not part of the offline run.
+
+**Against a server or a real model**
+
+```bash
+# A throwaway SurrealDB server instead of the embedded engine.
+EVAL_SURREAL_URL=ws://127.0.0.1:8024/rpc uv run python -m evals.run --check
+
+# A real embedding model. The provider reads its key from its usual variable.
+OPENAI_API_KEY=... uv run python -m evals.run \
+    --embedding-provider openai --embedding-model text-embedding-3-small
+```
+
+A server run creates a namespace named `eval_<random>` and removes it at the end; credentials come from `EVAL_SURREAL_USER` and `EVAL_SURREAL_PASSWORD` (default `root`/`root`). Never point it at a database you care about. A run with a real model is report-only: the baseline holds offline numbers and is not compared.
+
+**The gate.** `--check` exits 1 when any metric is more than the tolerance (0.02) below the baseline. If a change improves or legitimately changes the numbers, run `--update-baseline` and commit `evals/baseline.json` with the change, saying why in the pull request.
+
+`tests/test_evals.py` runs the offline path as part of the normal suite (skipped when the embedded engine is unavailable) and checks that the gate fails when the embeddings are degraded.
 
 ## What to test
 

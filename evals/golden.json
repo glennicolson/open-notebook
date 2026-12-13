@@ -1,0 +1,425 @@
+[
+  {
+    "id": "q01",
+    "question": "When was the lamp at Cape Verity first lit?",
+    "keywords": "lamp first lit",
+    "sources": [
+      "cape-verity-lighthouse"
+    ],
+    "passage": "The lamp was first lit on 3 March 1874."
+  },
+  {
+    "id": "q02",
+    "question": "How tall is the Cape Verity tower?",
+    "keywords": "tower metres gallery",
+    "sources": [
+      "cape-verity-lighthouse"
+    ],
+    "passage": "The finished tower is 41 metres tall from its base to the gallery rail"
+  },
+  {
+    "id": "q03",
+    "question": "What fuel did the original lighthouse lamp burn?",
+    "keywords": "colza oil",
+    "sources": [
+      "cape-verity-lighthouse"
+    ],
+    "passage": "The original lamp burned colza oil, pressed from rapeseed"
+  },
+  {
+    "id": "q04",
+    "question": "How long did Mara Ellory serve as a keeper?",
+    "keywords": "Mara Ellory keeper",
+    "sources": [
+      "cape-verity-lighthouse"
+    ],
+    "passage": "Mara Ellory, who arrived as an assistant keeper in 1902 and retired as principal keeper in 1936"
+  },
+  {
+    "id": "q05",
+    "question": "What track gauge does the Halden tramway use?",
+    "keywords": "metre gauge rails",
+    "sources": [
+      "halden-tram-network"
+    ],
+    "passage": "The tracks were laid to metre gauge, 1,000 millimetres between the rails"
+  },
+  {
+    "id": "q06",
+    "question": "What share of voters chose to keep the trams in the referendum?",
+    "keywords": "referendum voters trams",
+    "sources": [
+      "halden-tram-network"
+    ],
+    "passage": "In the referendum of 1969, 62 per cent of voters chose to keep the trams."
+  },
+  {
+    "id": "q07",
+    "question": "How long is the river line?",
+    "keywords": "river line kilometres",
+    "sources": [
+      "halden-tram-network"
+    ],
+    "passage": "follows the east bank for 11.4 kilometres from Brannock Yard to the paper mills at Osterby"
+  },
+  {
+    "id": "q08",
+    "question": "When did the night tram service start?",
+    "keywords": "night service N1",
+    "sources": [
+      "halden-tram-network"
+    ],
+    "passage": "A night service, line N1, has run since 2011."
+  },
+  {
+    "id": "q09",
+    "question": "What feeding ratio is recommended for a sourdough starter?",
+    "keywords": "feeding ratio starter",
+    "sources": [
+      "sourdough-starter-guide"
+    ],
+    "passage": "A common feeding ratio is 1:5:5: one part starter, five parts flour and five parts water, all by weight."
+  },
+  {
+    "id": "q10",
+    "question": "Why is the float test unreliable?",
+    "keywords": "float test",
+    "sources": [
+      "sourdough-starter-guide"
+    ],
+    "passage": "A stiff or whole-grain starter may sink even at its peak"
+  },
+  {
+    "id": "q11",
+    "question": "How long does it take to revive a neglected starter?",
+    "keywords": "neglected starter revived",
+    "sources": [
+      "sourdough-starter-guide"
+    ],
+    "passage": "within three days it should be doubling again"
+  },
+  {
+    "id": "q12",
+    "question": "How does rye flour help a slow starter?",
+    "keywords": "rye flour sluggish",
+    "sources": [
+      "sourdough-starter-guide"
+    ],
+    "passage": "Adding a spoonful of whole rye flour speeds a sluggish starter."
+  },
+  {
+    "id": "q13",
+    "question": "How many growers founded the tea cooperative?",
+    "keywords": "cooperative founded smallholders",
+    "sources": [
+      "orrin-valley-tea-cooperative"
+    ],
+    "passage": "was founded in 1952 by 38 smallholders"
+  },
+  {
+    "id": "q14",
+    "question": "What premium is paid for hand-plucked leaf?",
+    "keywords": "premium plucked hand",
+    "sources": [
+      "orrin-valley-tea-cooperative"
+    ],
+    "passage": "The cooperative pays a premium of 15 per cent for leaf that has been plucked by hand"
+  },
+  {
+    "id": "q15",
+    "question": "Which tea cultivar is grown in the Orrin Valley?",
+    "keywords": "Selwyn cultivar",
+    "sources": [
+      "orrin-valley-tea-cooperative"
+    ],
+    "passage": "The main cultivar is Selwyn No. 7"
+  },
+  {
+    "id": "q16",
+    "question": "How much finished tea does the Dunmere factory make in a year?",
+    "keywords": "factory tonnes finished tea",
+    "sources": [
+      "orrin-valley-tea-cooperative"
+    ],
+    "passage": "The factory produces about 240 tonnes of finished tea in a year."
+  },
+  {
+    "id": "q17",
+    "question": "At what mite count should a colony be treated for varroa?",
+    "keywords": "varroa mites treat",
+    "sources": [
+      "beekeeping-first-year"
+    ],
+    "passage": "Treat the colony when you find more than three mites per hundred bees."
+  },
+  {
+    "id": "q18",
+    "question": "How much honey does a colony need for winter?",
+    "keywords": "honey winter kilograms",
+    "sources": [
+      "beekeeping-first-year"
+    ],
+    "passage": "A colony needs about 18 kilograms of honey to survive the winter in a temperate climate."
+  },
+  {
+    "id": "q19",
+    "question": "What are the warning signs that bees are about to swarm?",
+    "keywords": "queen cells swarm",
+    "sources": [
+      "beekeeping-first-year"
+    ],
+    "passage": "The clearest warning sign is queen cells along the bottom edges of the frames."
+  },
+  {
+    "id": "q20",
+    "question": "What sugar syrup should be fed to bees in autumn?",
+    "keywords": "autumn syrup sugar",
+    "sources": [
+      "beekeeping-first-year"
+    ],
+    "passage": "switch to a heavier syrup of two parts sugar to one part water"
+  },
+  {
+    "id": "q21",
+    "question": "How large is the mirror of the Hartwell telescope?",
+    "keywords": "Hartwell telescope mirror",
+    "sources": [
+      "tessaly-ridge-observatory"
+    ],
+    "passage": "a reflecting telescope with a mirror 1.6 metres across"
+  },
+  {
+    "id": "q22",
+    "question": "Which comet was discovered at Tessaly Ridge?",
+    "keywords": "comet discovery",
+    "sources": [
+      "tessaly-ridge-observatory"
+    ],
+    "passage": "comet Ibsen-Rao, found in 1964 by a night assistant and a visiting student"
+  },
+  {
+    "id": "q23",
+    "question": "What does the light pollution ordinance require?",
+    "keywords": "light pollution ordinance",
+    "sources": [
+      "tessaly-ridge-observatory"
+    ],
+    "passage": "It requires outdoor lamps within 40 kilometres of the ridge to be shielded so that they shine downwards"
+  },
+  {
+    "id": "q24",
+    "question": "When can the public visit the observatory?",
+    "keywords": "public night Saturday",
+    "sources": [
+      "tessaly-ridge-observatory"
+    ],
+    "passage": "The observatory holds a public night on the first Saturday of each month."
+  },
+  {
+    "id": "q25",
+    "question": "How much rain fell before the Marren flood?",
+    "keywords": "millimetres rain storm",
+    "sources": [
+      "river-marren-flood-1968"
+    ],
+    "passage": "In 36 hours it dropped 212 millimetres of rain"
+  },
+  {
+    "id": "q26",
+    "question": "How high did the river peak at Coldbridge in 1968?",
+    "keywords": "Coldbridge gauge peaked",
+    "sources": [
+      "river-marren-flood-1968"
+    ],
+    "passage": "At the Coldbridge gauge the river peaked at 7.8 metres"
+  },
+  {
+    "id": "q27",
+    "question": "How long is the flood relief channel?",
+    "keywords": "relief channel kilometres",
+    "sources": [
+      "river-marren-flood-1968"
+    ],
+    "passage": "It is 6.3 kilometres long and leaves the river above Coldbridge"
+  },
+  {
+    "id": "q28",
+    "question": "How many homes were flooded in 1998?",
+    "keywords": "homes flooded 1998",
+    "sources": [
+      "river-marren-flood-1968"
+    ],
+    "passage": "Only 60 homes were flooded, most of them in a low street behind the railway"
+  },
+  {
+    "id": "q29",
+    "question": "When should disc brake pads be replaced?",
+    "keywords": "pads replace compound",
+    "sources": [
+      "disc-brake-maintenance"
+    ],
+    "passage": "Replace them when 1 millimetre of braking compound remains on the backing plate."
+  },
+  {
+    "id": "q30",
+    "question": "How do you bed in new brake pads?",
+    "keywords": "pads bedded",
+    "sources": [
+      "disc-brake-maintenance"
+    ],
+    "passage": "Ride at about 25 kilometres per hour and brake firmly almost to a stop"
+  },
+  {
+    "id": "q31",
+    "question": "Can mineral oil and DOT fluid be mixed?",
+    "keywords": "mineral oil DOT fluid",
+    "sources": [
+      "disc-brake-maintenance"
+    ],
+    "passage": "Never mix them, and never put one in a system designed for the other"
+  },
+  {
+    "id": "q32",
+    "question": "What torque should rotor bolts be tightened to?",
+    "keywords": "rotor bolts newton",
+    "sources": [
+      "disc-brake-maintenance"
+    ],
+    "passage": "Tighten rotor bolts to 6 newton metres"
+  },
+  {
+    "id": "q33",
+    "question": "How accurate was OCR on handwriting?",
+    "keywords": "handwriting recognition characters",
+    "sources": [
+      "kelso-archive-digitisation"
+    ],
+    "passage": "On handwriting it managed only 71 per cent"
+  },
+  {
+    "id": "q34",
+    "question": "How many pages did the Kelso archive scan?",
+    "keywords": "scanned pages",
+    "sources": [
+      "kelso-archive-digitisation"
+    ],
+    "passage": "Over seven years the team scanned 1.2 million pages."
+  },
+  {
+    "id": "q35",
+    "question": "How are the master files backed up?",
+    "keywords": "copies master file locations",
+    "sources": [
+      "kelso-archive-digitisation"
+    ],
+    "passage": "The archive keeps three copies of every master file in two locations"
+  },
+  {
+    "id": "q36",
+    "question": "How many register entries did volunteers transcribe?",
+    "keywords": "volunteers transcribed entries",
+    "sources": [
+      "kelso-archive-digitisation"
+    ],
+    "passage": "about 900 volunteers transcribed 84,000 register entries"
+  },
+  {
+    "id": "q37",
+    "question": "What is the highest point of the Skarn Traverse?",
+    "keywords": "Vettle Pass highest",
+    "sources": [
+      "skarn-traverse-route"
+    ],
+    "passage": "Vettle Pass, the highest point of the route at 2,847 metres"
+  },
+  {
+    "id": "q38",
+    "question": "How many beds does Dravik hut have?",
+    "keywords": "Dravik beds",
+    "sources": [
+      "skarn-traverse-route"
+    ],
+    "passage": "Dravik is the largest, with 48 beds"
+  },
+  {
+    "id": "q39",
+    "question": "How much water should walkers carry on the third stage?",
+    "keywords": "water litres Dravik",
+    "sources": [
+      "skarn-traverse-route"
+    ],
+    "passage": "Carry at least two litres from Dravik."
+  },
+  {
+    "id": "q40",
+    "question": "When is the hut route open?",
+    "keywords": "route open July September",
+    "sources": [
+      "skarn-traverse-route"
+    ],
+    "passage": "The route is open from mid-July to mid-September."
+  },
+  {
+    "id": "q41",
+    "question": "What carbon to nitrogen ratio suits a compost heap?",
+    "keywords": "carbon nitrogen",
+    "sources": [
+      "hot-composting-guide"
+    ],
+    "passage": "about thirty parts carbon to one part nitrogen"
+  },
+  {
+    "id": "q42",
+    "question": "How big does a hot compost heap need to be?",
+    "keywords": "heap cubic metre",
+    "sources": [
+      "hot-composting-guide"
+    ],
+    "passage": "A heap needs to be at least one cubic metre to hold its heat"
+  },
+  {
+    "id": "q43",
+    "question": "At what temperature should the compost heap be turned?",
+    "keywords": "turn heap temperature",
+    "sources": [
+      "hot-composting-guide"
+    ],
+    "passage": "Turn the heap when the temperature falls below 45 degrees."
+  },
+  {
+    "id": "q44",
+    "question": "What temperature kills weed seeds in compost?",
+    "keywords": "weed seeds heat",
+    "sources": [
+      "hot-composting-guide"
+    ],
+    "passage": "the temperature should climb to between 55 and 65 degrees Celsius"
+  },
+  {
+    "id": "q45",
+    "question": "Which places are described by their height above sea level?",
+    "keywords": "metres above sea level",
+    "sources": [
+      "orrin-valley-tea-cooperative",
+      "tessaly-ridge-observatory"
+    ]
+  },
+  {
+    "id": "q46",
+    "question": "Where does the work of microbes depend on temperature in degrees Celsius?",
+    "keywords": "microbes degrees Celsius",
+    "sources": [
+      "sourdough-starter-guide",
+      "hot-composting-guide"
+    ]
+  },
+  {
+    "id": "q47",
+    "question": "Which towns have paper mills or paper works on the river?",
+    "keywords": "paper river",
+    "sources": [
+      "halden-tram-network",
+      "river-marren-flood-1968"
+    ]
+  }
+]
