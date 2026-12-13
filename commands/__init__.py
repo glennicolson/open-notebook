@@ -20,6 +20,12 @@ from .embedding_commands import (
     embed_source_command,
     rebuild_embeddings_command,
 )
+from .living_commands import (
+    discover_sources_command,
+    research_report_command,
+    run_briefing_command,
+    run_watcher_command,
+)
 from .podcast_commands import generate_podcast_command
 from .source_commands import process_source_command
 
@@ -32,4 +38,16 @@ __all__ = [
     # Other commands
     "generate_podcast_command",
     "process_source_command",
+    # Watchers, briefings and source discovery
+    "run_watcher_command",
+    "run_briefing_command",
+    "discover_sources_command",
+    "research_report_command",
 ]
+
+# Recurring jobs (watchers, briefings): the scheduler loop lives in the worker
+# process. This is a no-op anywhere else, and when OPEN_NOTEBOOK_SCHEDULER is
+# not "worker" (ADR-020).
+from open_notebook.scheduler.runner import start_in_worker_process
+
+start_in_worker_process()

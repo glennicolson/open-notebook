@@ -38,14 +38,17 @@ from api.routers import (
     chat,
     config,
     credentials,
+    discovery,
     embedding,
     embedding_rebuild,
     episode_profiles,
     insights,
     languages,
+    living,
     models,
     notebooks,
     notes,
+    podcast_feeds,
     podcasts,
     providers,
     search,
@@ -269,8 +272,17 @@ async def lifespan(app: FastAPI):
 
     logger.success("API initialization completed successfully")
 
+    # Recurring jobs normally tick inside the worker; this starts the loop
+    # here only when OPEN_NOTEBOOK_SCHEDULER=api (ADR-020).
+    from open_notebook.scheduler.runner import start_api_task
+
+    scheduler_task = start_api_task()
+
     # Yield control to the application
     yield
+
+    if scheduler_task is not None:
+        scheduler_task.cancel()
 
     # Shutdown: cleanup if needed
     logger.info("API shutdown complete")
@@ -313,6 +325,9 @@ app.add_middleware(
         "/api/auth/status",
         "/api/config",
     ],
+    # Private podcast feeds: a podcast app can't send the password, so these
+    # routes are authenticated by the feed token in their path instead.
+    excluded_path_patterns=podcast_feeds.PUBLIC_FEED_PATH_PATTERNS,
 )
 
 # Reject oversized request bodies before they reach auth or routing - added
@@ -475,6 +490,10 @@ app.include_router(sources.router, prefix="/api", tags=["sources"])
 app.include_router(insights.router, prefix="/api", tags=["insights"])
 app.include_router(commands_router.router, prefix="/api", tags=["commands"])
 app.include_router(podcasts.router, prefix="/api", tags=["podcasts"])
+app.include_router(podcast_feeds.router, prefix="/api", tags=["podcasts"])
+app.include_router(podcast_feeds.public_router, tags=["podcast-feeds"])
+app.include_router(living.router, prefix="/api", tags=["feeds-and-briefings"])
+app.include_router(discovery.router, prefix="/api", tags=["discovery"])
 app.include_router(episode_profiles.router, prefix="/api", tags=["episode-profiles"])
 app.include_router(speaker_profiles.router, prefix="/api", tags=["speaker-profiles"])
 app.include_router(chat.router, prefix="/api", tags=["chat"])
