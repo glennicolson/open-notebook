@@ -305,4 +305,32 @@ describe('SourceDetailContent', () => {
 
     expect(toast.error).not.toHaveBeenCalledWith('Stale failure')
   })
+  it('highlights the cited passage by offset and scrolls it into view', async () => {
+    const scrollIntoView = vi.fn()
+    Element.prototype.scrollIntoView = scrollIntoView
+    // Offsets count code points: the emoji is one, though two UTF-16 units.
+    const fullText = 'Intro 😀 line.\n\nThe lamp was first lit in 1874 by the keeper.'
+    mockSourcesGet.mockResolvedValue({ ...loadedSource, full_text: fullText })
+    const start = Array.from(fullText).join('').indexOf('first lit in 1874') - 1
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+
+    const { container } = render(
+      <QueryClientProvider client={queryClient}>
+        <SourceDetailContent sourceId={loadedSource.id} highlight={{ start, end: start + 'first lit in 1874'.length }} />
+      </QueryClientProvider>
+    )
+
+    await screen.findByText('Loaded source')
+    await waitFor(() => expect(container.querySelector('mark[data-citation-highlight]')).not.toBeNull())
+    expect(container.querySelector('mark[data-citation-highlight]')).toHaveTextContent('first lit in 1874')
+    expect(container.querySelectorAll('mark[data-citation-highlight]')).toHaveLength(1)
+    await waitFor(() => expect(scrollIntoView).toHaveBeenCalledWith({ block: 'center' }))
+  })
+
+  it('renders the text without a mark when no passage is given', async () => {
+    mockSourcesGet.mockResolvedValue(loadedSource)
+    const { container } = renderContent(undefined, loadedSource.id)
+    await screen.findByText('Source content')
+    expect(container.querySelector('mark')).toBeNull()
+  })
 })

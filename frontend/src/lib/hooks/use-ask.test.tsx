@@ -116,4 +116,30 @@ describe('useAsk notebook scope (#574, #87)', () => {
 
     expect(vi.mocked(searchApi.askKnowledgeBase).mock.calls[0][0]).not.toHaveProperty('notebook_ids')
   })
+  it('keeps the verification that follows the answer, and clears it on the next ask', async () => {
+    const verification = { summary: { cited_sentences: 2, supported: 1 } }
+    vi.mocked(searchApi.askKnowledgeBase).mockResolvedValueOnce(
+      sseStream([
+        { type: 'final_answer', content: 'answer [source:a]' },
+        { type: 'complete', final_answer: 'answer [source:a]' },
+        { type: 'verification', result: verification },
+      ]) as any
+    )
+    const { result } = renderHook(() => useAsk())
+
+    await act(async () => {
+      await result.current.sendAsk('why?', MODELS)
+    })
+    expect(result.current.isStreaming).toBe(false)
+    expect(result.current.verification).toEqual(verification)
+
+    vi.mocked(searchApi.askKnowledgeBase).mockResolvedValueOnce(
+      sseStream([{ type: 'complete', final_answer: 'b' }]) as any
+    )
+    await act(async () => {
+      await result.current.sendAsk('again?', MODELS)
+    })
+    expect(result.current.finalAnswer).toBe('b')
+    expect(result.current.verification).toBeNull()
+  })
 })

@@ -385,8 +385,8 @@ async def _quiz_questions(
     "/study/quiz-attempts", response_model=QuizAttemptResponse, status_code=201
 )
 async def submit_quiz_attempt(body: QuizAttemptRequest):
-    """Score a quiz and keep the attempt. Answers are graded on the server so
-    the quiz page never needs them before submission."""
+    """Score a quiz and keep the attempt. Grading happens here so its rules
+    (case, punctuation, small typos) are the same for every client."""
     artifact, questions = await _quiz_questions(body.artifact_id)
     results = service.grade_quiz(
         questions, {answer.index: answer.response for answer in body.answers}
