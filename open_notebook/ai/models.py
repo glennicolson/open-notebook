@@ -15,7 +15,15 @@ from open_notebook.ai.connection_tester import normalize_anthropic_compatible_ba
 from open_notebook.database.repository import ensure_record_id, repo_query
 from open_notebook.domain.base import ObjectModel, RecordModel
 from open_notebook.exceptions import ConfigurationError
+from open_notebook.observability import esperanto_hook
+from open_notebook.observability.local_only import LocalOnlyError
 from open_notebook.utils.url_validation import validate_url
+
+# Every model Esperanto builds in this process (ours, content-core's,
+# podcast-creator's) is checked against local-only mode and records its calls
+# (ADR-017). Installed here because every entry point that uses a model
+# imports this module first.
+esperanto_hook.install()
 
 ModelType = Union[LanguageModel, EmbeddingModel, SpeechToTextModel, TextToSpeechModel]
 
@@ -255,6 +263,10 @@ class ModelManager:
             # DB stores underscores but Esperanto expects hyphens.
             provider = model.provider.replace("_", "-")
 
+        # Bring the local-only flag up to date before the factory guard reads
+        # it; raises if the setting cannot be read (fail closed).
+        await esperanto_hook.prepare_model_egress(config)
+
         # Create model based on type (Esperanto will cache the instance)
         if model.type == "language":
             return AIFactory.create_language(
@@ -363,6 +375,10 @@ class ModelManager:
 
         try:
             return await self.get_model(model_id, **kwargs)
+        except LocalOnlyError:
+            # Not a misconfigured default: the model exists but local-only
+            # mode forbids it. Let the message naming the host through.
+            raise
         except (ValueError, ConfigurationError) as e:
             logger.error(
                 f"Failed to load default model for type '{model_type}': {e}. "

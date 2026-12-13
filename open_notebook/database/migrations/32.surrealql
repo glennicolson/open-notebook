@@ -1,0 +1,35 @@
+-- Migration 32: usage / privacy-ledger events (ADR-017)
+--
+-- One row per model call (LLM, embedding, text-to-speech, speech-to-text) and
+-- per outbound content-processing request (URL fetch, remote extraction
+-- engine). The same row carries the usage fields (tokens, latency, outcome)
+-- and the egress fields (destination host, local or not, size sent).
+--
+-- The content itself is never stored: only its length, its byte size and a
+-- short hash. Rows older than the retention setting are pruned by the writer.
+
+DEFINE TABLE IF NOT EXISTS usage_event SCHEMAFULL;
+
+DEFINE FIELD IF NOT EXISTS created ON TABLE usage_event TYPE datetime DEFAULT time::now();
+DEFINE FIELD IF NOT EXISTS kind ON TABLE usage_event TYPE string;
+DEFINE FIELD IF NOT EXISTS feature ON TABLE usage_event TYPE string;
+DEFINE FIELD IF NOT EXISTS provider ON TABLE usage_event TYPE string;
+DEFINE FIELD IF NOT EXISTS model ON TABLE usage_event TYPE string DEFAULT '';
+DEFINE FIELD IF NOT EXISTS input_tokens ON TABLE usage_event TYPE int DEFAULT 0;
+DEFINE FIELD IF NOT EXISTS output_tokens ON TABLE usage_event TYPE int DEFAULT 0;
+DEFINE FIELD IF NOT EXISTS tokens_estimated ON TABLE usage_event TYPE bool DEFAULT false;
+DEFINE FIELD IF NOT EXISTS latency_ms ON TABLE usage_event TYPE number DEFAULT 0;
+DEFINE FIELD IF NOT EXISTS success ON TABLE usage_event TYPE bool DEFAULT true;
+DEFINE FIELD IF NOT EXISTS blocked ON TABLE usage_event TYPE bool DEFAULT false;
+DEFINE FIELD IF NOT EXISTS error_class ON TABLE usage_event TYPE option<string>;
+DEFINE FIELD IF NOT EXISTS dest_host ON TABLE usage_event TYPE string;
+DEFINE FIELD IF NOT EXISTS dest_is_local ON TABLE usage_event TYPE bool;
+DEFINE FIELD IF NOT EXISTS egress ON TABLE usage_event TYPE bool DEFAULT true;
+DEFINE FIELD IF NOT EXISTS chars_sent ON TABLE usage_event TYPE int DEFAULT 0;
+DEFINE FIELD IF NOT EXISTS bytes_sent ON TABLE usage_event TYPE int DEFAULT 0;
+DEFINE FIELD IF NOT EXISTS content_hash ON TABLE usage_event TYPE option<string>;
+DEFINE FIELD IF NOT EXISTS notebook_id ON TABLE usage_event TYPE option<string>;
+DEFINE FIELD IF NOT EXISTS source_id ON TABLE usage_event TYPE option<string>;
+DEFINE FIELD IF NOT EXISTS note_id ON TABLE usage_event TYPE option<string>;
+
+DEFINE INDEX IF NOT EXISTS idx_usage_event_created ON TABLE usage_event COLUMNS created;

@@ -52,8 +52,15 @@ async def call_model_with_messages(state: ThreadState, config: RunnableConfig) -
 
         # `streaming=True` is required for astream() to forward deltas rather
         # than fall back to a single whole-message chunk.
+        notebook = state.get("notebook")
         model = await provision_langchain_model(
-            str(payload), model_id, "chat", max_tokens=8192, streaming=True
+            str(payload),
+            model_id,
+            "chat",
+            max_tokens=8192,
+            streaming=True,
+            feature="chat",
+            notebook_id=getattr(notebook, "id", None),
         )
 
         ai_message = await model.ainvoke(payload)

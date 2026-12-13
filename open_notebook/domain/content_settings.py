@@ -70,3 +70,23 @@ class ContentSettings(RecordModel):
         ["en", "pt", "es", "de", "nl", "en-GB", "fr", "hi", "ja", "zh-CN", "zh-TW"],
         description="Preferred languages for YouTube transcripts",
     )
+    # Privacy and usage recording (ADR-017). OPEN_NOTEBOOK_LOCAL_ONLY and
+    # OPEN_NOTEBOOK_USAGE_TRACKING in the environment override these.
+    local_only_mode: Optional[bool] = Field(
+        False,
+        description=(
+            "Refuse any model call or content-processing request whose "
+            "destination is not a local address."
+        ),
+    )
+    usage_tracking_enabled: Optional[bool] = Field(
+        True,
+        description=(
+            "Record one local event per model call and outbound request "
+            "(the usage log and the privacy ledger)."
+        ),
+    )
+    usage_retention_days: Optional[int] = Field(
+        90,
+        description="Days recorded usage events are kept before being pruned.",
+    )

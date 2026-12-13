@@ -389,6 +389,12 @@ async def test_credential(credential_id: str) -> dict:
         }
 
     except Exception as e:
+        # Refused by local-only mode (ADR-017): report the refusal itself.
+        from open_notebook.observability.local_only import LocalOnlyError
+
+        if isinstance(e, LocalOnlyError):
+            return {"provider": provider, "success": False, "message": str(e)}
+
         if provider == "vertex" and _is_vertex_credentials_file_error(e):
             logger.debug(
                 f"Vertex credentials file error for credential {credential_id}: {e}"

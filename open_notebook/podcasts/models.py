@@ -33,6 +33,13 @@ async def _resolve_model_config(
         provider, config = await resolve_anthropic_compatible_config(config)
     if max_tokens is not None:
         config = {**config, "max_tokens": max_tokens}
+    # podcast-creator builds the model itself from this tuple. Refuse it here,
+    # with a clear error, when local-only mode forbids the destination.
+    from open_notebook.observability.esperanto_hook import check_model_egress
+
+    await check_model_egress(
+        str(getattr(model, "type", "") or ""), provider, model.name, config
+    )
     return (provider, model.name, config)
 
 

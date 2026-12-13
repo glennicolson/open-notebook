@@ -22,6 +22,7 @@ from open_notebook.exceptions import (
     NotFoundError,
     QuotaExceededError,
 )
+from open_notebook.observability.context import usage_scope
 from open_notebook.utils.chunking import ContentType, chunk_text, detect_content_type
 from open_notebook.utils.embedding import generate_embedding, generate_embeddings
 
@@ -81,7 +82,10 @@ async def _embed_record(
     try:
         logger.info(f"Starting embedding for {kind}: {record_id}")
 
-        extra_fields, log_detail = await embed()
+        # Attribute the embedding calls in the usage log (ADR-017).
+        scope_ids = {f"{kind}_id": record_id} if kind in ("source", "note") else {}
+        with usage_scope(feature="embedding", **scope_ids):
+            extra_fields, log_detail = await embed()
 
         processing_time = time.time() - start_time
         logger.info(

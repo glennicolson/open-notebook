@@ -603,6 +603,13 @@ async def test_individual_model(model) -> Tuple[bool, str]:
             return False, f"Unsupported model type: {model.type}"
 
     except Exception as e:
+        # Refused by local-only mode (ADR-017): say so instead of reporting a
+        # connection problem; nothing was sent.
+        from open_notebook.observability.local_only import LocalOnlyError
+
+        if isinstance(e, LocalOnlyError):
+            return False, str(e)
+
         if model.provider == "vertex" and _is_vertex_credentials_file_error(e):
             logger.debug(f"Vertex credentials file error for model {model.id}: {e}")
             return False, "Invalid or inaccessible credentials file"
