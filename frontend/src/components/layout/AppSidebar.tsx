@@ -40,6 +40,7 @@ import {
   Plus,
   Wrench,
   Command,
+  MessagesSquare,
 } from 'lucide-react'
 
 const getNavigation = (t: TFunction) => [
@@ -54,6 +55,7 @@ const getNavigation = (t: TFunction) => [
     items: [
       { name: t('navigation.notebooks'), href: '/notebooks', icon: Book, iconClass: 'text-teal' },
       { name: t('navigation.askAndSearch'), href: '/search', icon: Search, iconClass: undefined },
+      { name: t('libraryChat.navLabel'), href: '/library-chat', icon: MessagesSquare, iconClass: 'text-teal' },
     ],
   },
   {

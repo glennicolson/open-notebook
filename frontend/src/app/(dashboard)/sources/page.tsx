@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useCallback, useRef } from 'react'
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import { sourcesApi, type SourceSortField } from '@/lib/api/sources'
 import { SourceListResponse } from '@/lib/types/api'
@@ -8,7 +8,7 @@ import { LoadingSpinner } from '@/components/common/LoadingSpinner'
 import { EmptyState } from '@/components/common/EmptyState'
 import { AppShell } from '@/components/layout/AppShell'
 import { ConfirmDialog } from '@/components/common/ConfirmDialog'
-import { FileText, Trash2, ArrowDown, ArrowUp, ArrowUpDown, Plus } from 'lucide-react'
+import { FileText, Trash2, ArrowDown, ArrowUp, ArrowUpDown, Plus, Tags } from 'lucide-react'
 import { formatDistanceToNow } from 'date-fns'
 import { Button } from '@/components/ui/button'
 import { useTranslation } from '@/lib/hooks/use-translation'
@@ -17,12 +17,25 @@ import { cn } from '@/lib/utils'
 import { toast } from 'sonner'
 import { getApiErrorKey } from '@/lib/utils/error-handler'
 import { AddSourceDialog } from '@/components/sources/AddSourceDialog'
+import { TagFilter } from '@/components/tags/TagFilter'
+import { ItemTagChips } from '@/components/tags/TagChips'
+import { TagEditorDialog } from '@/components/tags/TagEditor'
+import { useTagAssignments } from '@/lib/hooks/use-tags'
+import { itemHasTag } from '@/lib/utils/tag-filter'
 
 export default function SourcesPage() {
   const { t, language } = useTranslation()
   const [sourceDialogOpen, setSourceDialogOpen] = useState(false)
   const failedToLoadMessage = t('sources.failedToLoad')
-  const [sources, setSources] = useState<SourceListResponse[]>([])
+  // Everything fetched so far; `sources` below is what the tag filter lets through.
+  const [allSources, setSources] = useState<SourceListResponse[]>([])
+  const [tagFilter, setTagFilter] = useState<string | null>(null)
+  const [tagEditSource, setTagEditSource] = useState<SourceListResponse | null>(null)
+  const { data: tagAssignments } = useTagAssignments('source')
+  const sources = useMemo(
+    () => (tagFilter ? allSources.filter((s) => itemHasTag(s.id, tagFilter, tagAssignments)) : allSources),
+    [allSources, tagFilter, tagAssignments]
+  )
   const [loading, setLoading] = useState(true)
   const [loadingMore, setLoadingMore] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -202,7 +215,7 @@ export default function SourcesPage() {
         clearTimeout(scrollTimeout)
       }
     }
-  }, [fetchSources, sources.length])
+  }, [fetchSources, sources.length, allSources.length])
 
   const toggleSort = (field: SourceSortField) => {
     setSelectedIndex(0)
@@ -299,7 +312,7 @@ export default function SourcesPage() {
       )
     }
 
-    if (sources.length === 0) {
+    if (allSources.length === 0) {
       return (
         <EmptyState
           icon={FileText}
@@ -322,6 +335,14 @@ export default function SourcesPage() {
           <p className="mt-2 text-muted-foreground">
             {t('sources.allSourcesDesc')}
           </p>
+          <TagFilter
+            value={tagFilter}
+            onChange={(tag) => {
+              setSelectedIndex(0)
+              setTagFilter(tag)
+            }}
+            className="mt-3"
+          />
         </div>
 
         <div ref={scrollContainerRef} className="flex-1 rounded-md border overflow-auto">
@@ -398,6 +419,7 @@ export default function SourcesPage() {
                           {source.asset.url}
                         </span>
                       )}
+                      <ItemTagChips itemId={source.id} type="source" className="my-1" />
                     </div>
                   </td>
                   <td className="h-12 px-4 text-muted-foreground text-sm hidden sm:table-cell">
@@ -431,6 +453,18 @@ export default function SourcesPage() {
                     <Button
                       variant="ghost"
                       size="icon"
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        setTagEditSource(source)
+                      }}
+                      aria-label={t('organization.editTags')}
+                      title={t('organization.editTags')}
+                    >
+                      <Tags className="h-4 w-4" />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon"
                       onClick={(e) => handleDeleteClick(e, source)}
                       className="text-destructive hover:text-destructive"
                     >
@@ -439,6 +473,13 @@ export default function SourcesPage() {
                   </td>
                 </tr>
               ))}
+              {sources.length === 0 && !loadingMore && (
+                <tr>
+                  <td colSpan={7} className="h-16 text-center text-muted-foreground">
+                    {t('common.noMatches')}
+                  </td>
+                </tr>
+              )}
               {loadingMore && (
                 <tr>
                   <td colSpan={7} className="h-16 text-center">
@@ -462,6 +503,16 @@ export default function SourcesPage() {
         confirmText={t('common.delete')}
         confirmVariant="destructive"
         onConfirm={handleDeleteConfirm}
+      />
+
+      <TagEditorDialog
+        open={tagEditSource !== null}
+        onOpenChange={(open) => {
+          if (!open) setTagEditSource(null)
+        }}
+        itemId={tagEditSource?.id ?? ''}
+        itemType="source"
+        itemName={tagEditSource?.title || t('sources.untitledSource')}
       />
     </>)
   }

@@ -2,6 +2,7 @@
 
 import { AppShell } from '@/components/layout/AppShell'
 import { SettingsForm } from './components/SettingsForm'
+import { BackupRestoreCard } from './components/BackupRestoreCard'
 import { useSettings } from '@/lib/hooks/use-settings'
 import { Button } from '@/components/ui/button'
 import { RefreshCw } from 'lucide-react'
@@ -24,6 +25,7 @@ export default function SettingsPage() {
             </div>
 
             <SettingsForm />
+            <div className="mt-6"><BackupRestoreCard /></div>
           </div>
         </div>
       </div>

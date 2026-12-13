@@ -16,6 +16,8 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { useUpdateNotebook } from '@/lib/hooks/use-notebooks'
 import { NotebookDeleteDialog } from './NotebookDeleteDialog'
+import { useNotebookExtraActions } from '@/components/notebooks/NotebookExtraActions'
+import { ItemTagChips } from '@/components/tags/TagChips'
 import { useState } from 'react'
 import { useTranslation } from '@/lib/hooks/use-translation'
 import { getDateLocale } from '@/lib/utils/date-locale'
@@ -28,6 +30,7 @@ export function NotebookCard({ notebook }: NotebookCardProps) {
   const [showDeleteDialog, setShowDeleteDialog] = useState(false)
   const router = useRouter()
   const updateNotebook = useUpdateNotebook()
+  const extraActions = useNotebookExtraActions(notebook)
 
   const handleArchiveToggle = (e: React.MouseEvent) => {
     e.stopPropagation()
@@ -96,6 +99,7 @@ export function NotebookCard({ notebook }: NotebookCardProps) {
                       </>
                     )}
                   </DropdownMenuItem>
+                  {extraActions.menuItems}
                   <DropdownMenuItem
                     onClick={(e) => {
                       e.stopPropagation()
@@ -115,6 +119,7 @@ export function NotebookCard({ notebook }: NotebookCardProps) {
             <CardDescription className="line-clamp-2 text-sm">
               {notebook.description || t('chat.noDescription')}
             </CardDescription>
+            <ItemTagChips itemId={notebook.id} type="notebook" className="mt-2" />
 
             <div className="mt-3 text-xs text-muted-foreground">
               {t('common.updated', { time: formatDistanceToNow(new Date(notebook.updated), { 
@@ -143,6 +148,7 @@ export function NotebookCard({ notebook }: NotebookCardProps) {
         notebookId={notebook.id}
         notebookName={notebook.name}
       />
+      {extraActions.dialogs}
     </>
   )
 }

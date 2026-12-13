@@ -29,6 +29,8 @@ import { useTranslation } from '@/lib/hooks/use-translation'
 import type { TFunction } from 'i18next'
 import { cn } from '@/lib/utils'
 import { ContextToggle } from '@/components/common/ContextToggle'
+import { ItemTagChips } from '@/components/tags/TagChips'
+import { useTagEditorDialog } from '@/components/tags/useTagEditorDialog'
 import { ContextMode } from '@/app/(dashboard)/notebooks/[id]/page'
 
 interface SourceCardProps {
@@ -194,6 +196,7 @@ function SourceCardImpl({
   const SourceTypeIcon = SOURCE_TYPE_ICONS[sourceType]
   
    const title = source.title || t('sources.untitledSource')
+  const tagEditor = useTagEditorDialog(source.id, 'source', title)
 
   // The polled status only exists while a card watched the source process;
   // the list response carries the same reason for sources that failed earlier.
@@ -322,6 +325,7 @@ function SourceCardImpl({
                 </>
               )}
             </div>
+            <ItemTagChips itemId={source.id} type="source" className="mt-1" />
           </div>
 
           {/* Context toggle and actions */}
@@ -396,6 +400,7 @@ function SourceCardImpl({
                 </>
               )}
 
+              {tagEditor.menuItem}
               <DropdownMenuItem
                 onClick={(e) => {
                   e.stopPropagation()
@@ -448,6 +453,7 @@ function SourceCardImpl({
             </div>
           </div>
         )}
+        {tagEditor.dialog}
       </CardContent>
     </Card>
   )

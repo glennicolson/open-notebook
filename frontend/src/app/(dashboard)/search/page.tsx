@@ -24,6 +24,9 @@ import { StreamingResponse } from '@/components/search/StreamingResponse'
 import { AdvancedModelsDialog } from '@/components/search/AdvancedModelsDialog'
 import { SaveToNotebooksDialog } from '@/components/search/SaveToNotebooksDialog'
 import { NotebookScopeSelector } from '@/components/search/NotebookScopeSelector'
+import { TagFilter } from '@/components/tags/TagFilter'
+import { useTagAssignments } from '@/lib/hooks/use-tags'
+import { filterResultsByTag } from '@/lib/utils/tag-filter'
 
 export default function SearchPage() {
   const { t } = useTranslation()
@@ -63,6 +66,14 @@ export default function SearchPage() {
 
   // Hooks
   const searchMutation = useSearch()
+  // Tag filter on the results, applied client-side: a result matches when the
+  // source or note it belongs to carries the tag.
+  const [resultTag, setResultTag] = useState<string | null>(null)
+  const { data: tagAssignments } = useTagAssignments()
+  const visibleResults = useMemo(
+    () => filterResultsByTag(searchMutation.data?.results ?? [], resultTag, tagAssignments),
+    [searchMutation.data, resultTag, tagAssignments]
+  )
   const ask = useAsk()
   const { data: modelDefaults, isLoading: modelsLoading } = useModelDefaults()
   const { data: availableModels } = useModels()
@@ -467,16 +478,19 @@ export default function SearchPage() {
                       </h3>
                       <Badge variant="outline">{searchMutation.data.search_type === 'text' ? t('searchPage.textSearch') : t('searchPage.vectorSearch')}</Badge>
                     </div>
+                    <TagFilter value={resultTag} onChange={setResultTag} />
 
-                    {searchMutation.data.results.length === 0 ? (
+                    {visibleResults.length === 0 ? (
                       <Card>
                         <CardContent className="pt-6 text-center text-muted-foreground">
-                          {t('searchPage.noResultsFor', { query: searchQuery })}
+                          {resultTag && searchMutation.data.results.length > 0
+                            ? t('organization.noResultsWithTag', { tag: resultTag })
+                            : t('searchPage.noResultsFor', { query: searchQuery })}
                         </CardContent>
                       </Card>
                     ) : (
                       <div className="space-y-2">
-                        {searchMutation.data.results.map((result, index) => {
+                        {visibleResults.map((result, index) => {
                           const [type, id] = result.id.split(':')
                           const modalType = type === 'source_insight' ? 'insight' : type as 'source' | 'note' | 'insight'
 

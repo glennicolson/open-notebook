@@ -17,6 +17,13 @@ vi.mock('@/lib/api/notebooks', () => ({
   },
 }))
 
+// The card reads its tag chips from the assignments map.
+vi.mock('@/lib/api/organization', () => ({
+  tagsApi: { list: vi.fn(async () => []), assignments: vi.fn(async () => ({})) },
+  collectionsApi: {},
+  mergeApi: {},
+}))
+
 const notebook: NotebookResponse = {
   id: 'notebook:research',
   name: 'Research',

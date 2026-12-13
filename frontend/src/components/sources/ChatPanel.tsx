@@ -52,6 +52,8 @@ interface ChatPanelProps {
   loadingSessions?: boolean
   // Generic props for reusability
   title?: string
+  /** Replaces the default empty-thread line (e.g. for chats that span notebooks). */
+  emptyMessage?: string
   contextType?: 'source' | 'notebook'
   // Notebook context stats (for notebook chat)
   notebookContextStats?: NotebookContextStats
@@ -75,6 +77,7 @@ export function ChatPanel({
   onUpdateSession,
   loadingSessions = false,
   title,
+  emptyMessage,
   contextType = 'source',
   notebookContextStats,
   notebookId
@@ -159,7 +162,7 @@ export function ChatPanel({
               <div className="text-center text-muted-foreground py-8">
                 <Bot className="h-12 w-12 mx-auto mb-4 opacity-50" />
                 <p className="text-sm">
-                  {contextType === 'source' ? t('chat.startConversationSource') : t('chat.startConversationNotebook')}
+                  {emptyMessage ?? (contextType === 'source' ? t('chat.startConversationSource') : t('chat.startConversationNotebook'))}
                 </p>
                 <p className="text-xs mt-2">{t('chat.askQuestions')}</p>
               </div>
