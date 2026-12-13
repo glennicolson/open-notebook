@@ -86,7 +86,7 @@ async def test_get_chat_session_bare_id_gets_prefixed(
     mock_get, mock_graph, mock_repo, client
 ):
     mock_get.return_value = _session()
-    mock_graph.get_state.return_value = _graph_state({"messages": []})
+    mock_graph.aget_state = AsyncMock(return_value=_graph_state({"messages": []}))
     mock_repo.return_value = [{"out": "notebook:1"}]
 
     resp = client.get("/api/chat/sessions/abc")
@@ -103,7 +103,7 @@ async def test_get_chat_session_prefixed_id_kept_as_is(
     mock_get, mock_graph, mock_repo, client
 ):
     mock_get.return_value = _session()
-    mock_graph.get_state.return_value = _graph_state({"messages": []})
+    mock_graph.aget_state = AsyncMock(return_value=_graph_state({"messages": []}))
     mock_repo.return_value = [{"out": "notebook:1"}]
 
     resp = client.get("/api/chat/sessions/chat_session:abc")
@@ -131,8 +131,16 @@ async def test_delete_chat_session_missing_returns_404(mock_get, client):
 @patch("api.routers.chat.ChatSession.get", new_callable=AsyncMock)
 async def test_get_chat_session_message_shapes(mock_get, mock_graph, mock_repo, client):
     mock_get.return_value = _session()
-    mock_graph.get_state.return_value = _graph_state(
-        {"messages": [_Msg("m1", "human", "hello"), _Msg("m2", "ai", "hi"), _Bare()]}
+    mock_graph.aget_state = AsyncMock(
+        return_value=_graph_state(
+            {
+                "messages": [
+                    _Msg("m1", "human", "hello"),
+                    _Msg("m2", "ai", "hi"),
+                    _Bare(),
+                ]
+            }
+        )
     )
     mock_repo.return_value = [{"out": "notebook:1"}]
 
@@ -166,7 +174,7 @@ async def test_get_chat_session_no_state_yields_empty_messages(
     mock_get, mock_graph, mock_repo, client
 ):
     mock_get.return_value = _session()
-    mock_graph.get_state.return_value = None
+    mock_graph.aget_state = AsyncMock(return_value=None)
     mock_repo.return_value = []
 
     resp = client.get("/api/chat/sessions/abc")
@@ -297,11 +305,13 @@ async def test_get_source_chat_session_happy_path_shapes(
     mock_source_get.return_value = _source()
     mock_session_get.return_value = _session()
     mock_repo.return_value = [{"in": "chat_session:abc", "out": "source:xyz"}]
-    mock_graph.get_state.return_value = _graph_state(
-        {
-            "messages": [_Msg("m1", "human", "hello"), _Bare()],
-            "context_indicators": {"sources": ["source:xyz"], "insights": []},
-        }
+    mock_graph.aget_state = AsyncMock(
+        return_value=_graph_state(
+            {
+                "messages": [_Msg("m1", "human", "hello"), _Bare()],
+                "context_indicators": {"sources": ["source:xyz"], "insights": []},
+            }
+        )
     )
 
     resp = client.get("/api/sources/xyz/chat/sessions/abc")
@@ -350,23 +360,31 @@ async def test_stream_emits_only_the_new_ai_message(mock_graph):
     send only this turn's answer, not every previous AI message (#1393)."""
     from api.routers.source_chat import stream_source_chat_response
 
-    mock_graph.get_state.return_value = _graph_state(
-        {
+    mock_graph.aget_state = AsyncMock(
+        return_value=_graph_state(
+            {
+                "messages": [
+                    _Msg("m1", "human", "first question"),
+                    _Msg("m2", "ai", "first answer"),
+                ]
+            }
+        )
+    )
+    mock_graph.ainvoke = AsyncMock(
+        return_value={
             "messages": [
                 _Msg("m1", "human", "first question"),
                 _Msg("m2", "ai", "first answer"),
-            ]
+                _Msg("m3", "human", "second question"),
+                _Msg("m4", "ai", "second answer"),
+            ],
+            "context_indicators": {
+                "sources": ["source:xyz"],
+                "insights": [],
+                "notes": [],
+            },
         }
     )
-    mock_graph.invoke.return_value = {
-        "messages": [
-            _Msg("m1", "human", "first question"),
-            _Msg("m2", "ai", "first answer"),
-            _Msg("m3", "human", "second question"),
-            _Msg("m4", "ai", "second answer"),
-        ],
-        "context_indicators": {"sources": ["source:xyz"], "insights": [], "notes": []},
-    }
 
     events = await _collect_events(
         stream_source_chat_response("chat_session:abc", "source:xyz", "second question")

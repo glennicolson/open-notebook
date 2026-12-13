@@ -1,6 +1,0 @@
--- Migration 40 rollback: remove private podcast feeds
-
-REMOVE INDEX IF EXISTS idx_episode_notebook ON TABLE episode;
-UPDATE episode UNSET notebook;
-REMOVE FIELD IF EXISTS notebook ON TABLE episode;
-REMOVE TABLE IF EXISTS podcast_feed;

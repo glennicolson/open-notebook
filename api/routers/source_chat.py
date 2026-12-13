@@ -25,8 +25,8 @@ from open_notebook.exceptions import (
 )
 from open_notebook.graphs.source_chat import source_chat_graph as source_chat_graph
 from open_notebook.utils.graph_utils import (
+    ainvoke_chat_turn,
     get_session_message_count,
-    invoke_chat_turn,
 )
 
 router = APIRouter()
@@ -213,9 +213,7 @@ async def get_source_chat_session(
         ) = await get_verified_source_session(source_id, session_id)
 
         # Get session state from LangGraph to retrieve messages
-        # Use sync get_state() in a thread since SqliteSaver doesn't support async
-        thread_state = await asyncio.to_thread(
-            source_chat_graph.get_state,
+        thread_state = await source_chat_graph.aget_state(
             config=RunnableConfig(configurable={"thread_id": full_session_id}),
         )
 
@@ -354,9 +352,7 @@ async def stream_source_chat_response(
     """Stream the source chat response as Server-Sent Events."""
     try:
         # Get current state
-        # Use sync get_state() in a thread since SqliteSaver doesn't support async
-        current_state = await asyncio.to_thread(
-            source_chat_graph.get_state,
+        current_state = await source_chat_graph.aget_state(
             config=RunnableConfig(configurable={"thread_id": session_id}),
         )
 
@@ -375,14 +371,11 @@ async def stream_source_chat_response(
         user_event = {"type": "user_message", "content": message, "timestamp": None}
         yield f"data: {json.dumps(user_event)}\n\n"
 
-        # Run the synchronous LangGraph invoke in a thread so it doesn't block the
-        # event loop. While blocked, even the already-yielded SSE events can't
-        # flush and every other request stalls until the LLM finishes. Mirrors the
-        # get_state() calls above.
-        # invoke_chat_turn also drops the question from the checkpoint when the
+        # The node and the checkpointer are async, so the turn is awaited on
+        # this event loop; other requests keep flowing while the model answers.
+        # ainvoke_chat_turn also drops the question from the checkpoint when the
         # turn fails, so a retry doesn't add it twice.
-        result = await asyncio.to_thread(
-            invoke_chat_turn,
+        result = await ainvoke_chat_turn(
             source_chat_graph,
             state_values,
             RunnableConfig(

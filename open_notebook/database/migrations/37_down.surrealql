@@ -1,7 +1,15 @@
 -- Rollback of migration 37
 
-REMOVE EVENT IF EXISTS citation_verification_cleanup ON TABLE chat_session;
+REMOVE EVENT IF EXISTS quiz_attempt_artifact_cleanup ON TABLE generated_artifact;
 
-REMOVE INDEX IF EXISTS idx_citation_verification_session ON TABLE citation_verification;
+REMOVE EVENT IF EXISTS quiz_attempt_cleanup ON TABLE notebook;
 
-REMOVE TABLE IF EXISTS citation_verification;
+REMOVE EVENT IF EXISTS flashcard_review_cleanup ON TABLE notebook;
+
+REMOVE EVENT IF EXISTS flashcard_cleanup ON TABLE notebook;
+
+REMOVE TABLE IF EXISTS quiz_attempt;
+
+REMOVE TABLE IF EXISTS flashcard_review;
+
+REMOVE TABLE IF EXISTS flashcard;

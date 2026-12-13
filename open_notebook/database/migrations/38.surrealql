@@ -1,19 +1,34 @@
--- Migration 38: artifact types and generated artifacts
+-- Migration 38: chat history moves into SurrealDB (ADR-018)
 --
--- An artifact type is a declarative, user-editable definition (prompt, output
--- format, JSON Schema, renderer id). A generated artifact is one output of a
--- type for a notebook. The table is generated_artifact because `artifact` is
--- already the note -> notebook edge. Built-in types are seeded by the
--- application the first time the types are listed.
+-- LangGraph checkpoints for the notebook-chat and source-chat graphs used to
+-- live in a separate SQLite file (data/sqlite-db/checkpoints.sqlite). These two
+-- tables hold them instead, written by SurrealCheckpointSaver
+-- (open_notebook/utils/checkpointing.py).
+--
+-- `checkpoint` and `value` are the serializer's bytes, base64-encoded, with the
+-- serializer's type tag beside them. `metadata` is a JSON document as text.
+-- Record ids are derived from the natural key, so a repeated write replaces the
+-- row instead of adding one.
 
-DEFINE TABLE IF NOT EXISTS artifact_type SCHEMALESS;
+DEFINE TABLE IF NOT EXISTS chat_checkpoint SCHEMAFULL;
+DEFINE FIELD IF NOT EXISTS thread_id ON TABLE chat_checkpoint TYPE string;
+DEFINE FIELD IF NOT EXISTS checkpoint_ns ON TABLE chat_checkpoint TYPE string DEFAULT '';
+DEFINE FIELD IF NOT EXISTS checkpoint_id ON TABLE chat_checkpoint TYPE string;
+DEFINE FIELD IF NOT EXISTS parent_checkpoint_id ON TABLE chat_checkpoint TYPE option<string>;
+DEFINE FIELD IF NOT EXISTS type ON TABLE chat_checkpoint TYPE string;
+DEFINE FIELD IF NOT EXISTS checkpoint ON TABLE chat_checkpoint TYPE string;
+DEFINE FIELD IF NOT EXISTS metadata ON TABLE chat_checkpoint TYPE string DEFAULT '{}';
+DEFINE FIELD IF NOT EXISTS created ON TABLE chat_checkpoint TYPE datetime DEFAULT time::now();
+DEFINE INDEX IF NOT EXISTS idx_chat_checkpoint_key ON TABLE chat_checkpoint FIELDS thread_id, checkpoint_ns, checkpoint_id UNIQUE;
 
-DEFINE INDEX IF NOT EXISTS idx_artifact_type_name ON TABLE artifact_type FIELDS name UNIQUE;
-
-DEFINE TABLE IF NOT EXISTS generated_artifact SCHEMALESS;
-
-DEFINE INDEX IF NOT EXISTS idx_generated_artifact_notebook ON TABLE generated_artifact FIELDS notebook;
-
-DEFINE EVENT IF NOT EXISTS generated_artifact_cleanup ON TABLE notebook WHEN $event = "DELETE" THEN (
-    DELETE generated_artifact WHERE notebook = $before.id
-);
+DEFINE TABLE IF NOT EXISTS chat_checkpoint_write SCHEMAFULL;
+DEFINE FIELD IF NOT EXISTS thread_id ON TABLE chat_checkpoint_write TYPE string;
+DEFINE FIELD IF NOT EXISTS checkpoint_ns ON TABLE chat_checkpoint_write TYPE string DEFAULT '';
+DEFINE FIELD IF NOT EXISTS checkpoint_id ON TABLE chat_checkpoint_write TYPE string;
+DEFINE FIELD IF NOT EXISTS task_id ON TABLE chat_checkpoint_write TYPE string;
+DEFINE FIELD IF NOT EXISTS task_path ON TABLE chat_checkpoint_write TYPE string DEFAULT '';
+DEFINE FIELD IF NOT EXISTS idx ON TABLE chat_checkpoint_write TYPE int;
+DEFINE FIELD IF NOT EXISTS channel ON TABLE chat_checkpoint_write TYPE string;
+DEFINE FIELD IF NOT EXISTS type ON TABLE chat_checkpoint_write TYPE option<string>;
+DEFINE FIELD IF NOT EXISTS value ON TABLE chat_checkpoint_write TYPE option<string>;
+DEFINE INDEX IF NOT EXISTS idx_chat_checkpoint_write_key ON TABLE chat_checkpoint_write FIELDS thread_id, checkpoint_ns, checkpoint_id, task_id, idx UNIQUE;

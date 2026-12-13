@@ -1,0 +1,19 @@
+-- Migration 36: artifact types and generated artifacts
+--
+-- An artifact type is a declarative, user-editable definition (prompt, output
+-- format, JSON Schema, renderer id). A generated artifact is one output of a
+-- type for a notebook. The table is generated_artifact because `artifact` is
+-- already the note -> notebook edge. Built-in types are seeded by the
+-- application the first time the types are listed.
+
+DEFINE TABLE IF NOT EXISTS artifact_type SCHEMALESS;
+
+DEFINE INDEX IF NOT EXISTS idx_artifact_type_name ON TABLE artifact_type FIELDS name UNIQUE;
+
+DEFINE TABLE IF NOT EXISTS generated_artifact SCHEMALESS;
+
+DEFINE INDEX IF NOT EXISTS idx_generated_artifact_notebook ON TABLE generated_artifact FIELDS notebook;
+
+DEFINE EVENT IF NOT EXISTS generated_artifact_cleanup ON TABLE notebook WHEN $event = "DELETE" THEN (
+    DELETE generated_artifact WHERE notebook = $before.id
+);

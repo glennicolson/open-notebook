@@ -13,6 +13,15 @@ vi.mock('./NotebookDeleteDialog', () => ({
   NotebookDeleteDialog: () => null,
 }))
 
+// Tags, export and merge have their own tests and need a QueryClient.
+vi.mock('@/components/notebooks/NotebookExtraActions', () => ({
+  NotebookExtraActionsMenu: () => null,
+}))
+
+vi.mock('@/components/tags/TagChips', () => ({
+  ItemTagChips: () => null,
+}))
+
 const notebook: NotebookResponse = {
   id: 'notebook:n1',
   name: 'My notebook',

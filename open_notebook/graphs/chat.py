@@ -1,4 +1,3 @@
-import sqlite3
 from typing import Annotated, Optional
 
 from ai_prompter import Prompter
@@ -9,11 +8,10 @@ from langgraph.graph.message import add_messages
 from typing_extensions import TypedDict
 
 from open_notebook.ai.provision import provision_langchain_model
-from open_notebook.config import LANGGRAPH_CHECKPOINT_FILE
 from open_notebook.domain.notebook import Notebook
 from open_notebook.exceptions import IncompleteGenerationError, OpenNotebookError
 from open_notebook.utils import clean_thinking_content
-from open_notebook.utils.checkpointing import HybridSqliteSaver
+from open_notebook.utils.checkpointing import chat_checkpointer
 from open_notebook.utils.error_classifier import classify_error
 from open_notebook.utils.text_utils import extract_text_content
 
@@ -85,11 +83,8 @@ async def call_model_with_messages(state: ThreadState, config: RunnableConfig) -
         raise error_class(user_message) from e
 
 
-conn = sqlite3.connect(
-    LANGGRAPH_CHECKPOINT_FILE,
-    check_same_thread=False,
-)
-memory = HybridSqliteSaver(conn)
+# Chat history lives in SurrealDB (ADR-018); the saver is async-only.
+memory = chat_checkpointer
 
 agent_state = StateGraph(ThreadState)
 agent_state.add_node(NODE_NAME, call_model_with_messages)

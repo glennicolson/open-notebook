@@ -7,6 +7,8 @@ import { Badge } from '@/components/ui/badge'
 import { Archive, ArchiveRestore, Trash2 } from 'lucide-react'
 import { useUpdateNotebook } from '@/lib/hooks/use-notebooks'
 import { NotebookDeleteDialog } from './NotebookDeleteDialog'
+import { NotebookExtraActionsMenu } from '@/components/notebooks/NotebookExtraActions'
+import { ItemTagChips } from '@/components/tags/TagChips'
 import { formatDistanceToNow } from 'date-fns'
 import { getDateLocale } from '@/lib/utils/date-locale'
 import { InlineEdit } from '@/components/common/InlineEdit'
@@ -68,6 +70,7 @@ export function NotebookHeader({ notebook }: NotebookHeaderProps) {
               )}
             </div>
             <div className="flex gap-2">
+              <NotebookExtraActionsMenu notebook={notebook} />
               <Button
                 variant="outline"
                 size="sm"
@@ -99,6 +102,8 @@ export function NotebookHeader({ notebook }: NotebookHeaderProps) {
 
           {/* Signature: one short flat fern underline — one hue, no show */}
           <div aria-hidden className="h-[3px] w-14 rounded-[1px] bg-fern" />
+
+          <ItemTagChips itemId={notebook.id} type="notebook" />
 
           <InlineEdit
             id="notebook-description"

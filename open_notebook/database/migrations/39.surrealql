@@ -1,35 +1,30 @@
--- Migration 39: study mode (flashcards, review log, quiz attempts)
+-- Migration 39: tags and collections
 --
--- A flashcard carries its own FSRS memory state (stability, difficulty, due).
--- flashcard_review is the append-only review log behind daily stats and
--- streaks; it outlives a deleted card so study history stays intact.
+-- `tag` is a named label; `tagged` links a notebook, source or note to a tag
+-- (many-to-many). `collection` is a named group of notebooks; `in_collection`
+-- links a notebook to it. Both edge tables carry a unique (in, out) index so a
+-- repeated link is rejected instead of duplicated.
 
-DEFINE TABLE IF NOT EXISTS flashcard SCHEMALESS;
+DEFINE TABLE IF NOT EXISTS tag SCHEMAFULL;
+DEFINE FIELD IF NOT EXISTS name ON TABLE tag TYPE string;
+DEFINE FIELD IF NOT EXISTS color ON TABLE tag TYPE option<string>;
+DEFINE FIELD IF NOT EXISTS created ON tag DEFAULT time::now() VALUE $before OR time::now();
+DEFINE FIELD IF NOT EXISTS updated ON tag DEFAULT time::now() VALUE time::now();
+DEFINE INDEX IF NOT EXISTS idx_tag_name ON TABLE tag FIELDS name UNIQUE;
 
-DEFINE INDEX IF NOT EXISTS idx_flashcard_notebook ON TABLE flashcard FIELDS notebook;
+DEFINE TABLE IF NOT EXISTS tagged
+TYPE RELATION
+FROM notebook|source|note TO tag;
+DEFINE INDEX IF NOT EXISTS idx_tagged_unique ON TABLE tagged FIELDS in, out UNIQUE;
 
-DEFINE INDEX IF NOT EXISTS idx_flashcard_artifact ON TABLE flashcard FIELDS artifact;
+DEFINE TABLE IF NOT EXISTS collection SCHEMAFULL;
+DEFINE FIELD IF NOT EXISTS name ON TABLE collection TYPE string;
+DEFINE FIELD IF NOT EXISTS description ON TABLE collection TYPE option<string>;
+DEFINE FIELD IF NOT EXISTS created ON collection DEFAULT time::now() VALUE $before OR time::now();
+DEFINE FIELD IF NOT EXISTS updated ON collection DEFAULT time::now() VALUE time::now();
+DEFINE INDEX IF NOT EXISTS idx_collection_name ON TABLE collection FIELDS name UNIQUE;
 
-DEFINE TABLE IF NOT EXISTS flashcard_review SCHEMALESS;
-
-DEFINE INDEX IF NOT EXISTS idx_flashcard_review_day ON TABLE flashcard_review FIELDS day;
-
-DEFINE TABLE IF NOT EXISTS quiz_attempt SCHEMALESS;
-
-DEFINE INDEX IF NOT EXISTS idx_quiz_attempt_artifact ON TABLE quiz_attempt FIELDS artifact;
-
-DEFINE EVENT IF NOT EXISTS flashcard_cleanup ON TABLE notebook WHEN $event = "DELETE" THEN (
-    DELETE flashcard WHERE notebook = $before.id
-);
-
-DEFINE EVENT IF NOT EXISTS flashcard_review_cleanup ON TABLE notebook WHEN $event = "DELETE" THEN (
-    DELETE flashcard_review WHERE notebook = $before.id
-);
-
-DEFINE EVENT IF NOT EXISTS quiz_attempt_cleanup ON TABLE notebook WHEN $event = "DELETE" THEN (
-    DELETE quiz_attempt WHERE notebook = $before.id
-);
-
-DEFINE EVENT IF NOT EXISTS quiz_attempt_artifact_cleanup ON TABLE generated_artifact WHEN $event = "DELETE" THEN (
-    DELETE quiz_attempt WHERE artifact = $before.id
-);
+DEFINE TABLE IF NOT EXISTS in_collection
+TYPE RELATION
+FROM notebook TO collection;
+DEFINE INDEX IF NOT EXISTS idx_in_collection_unique ON TABLE in_collection FIELDS in, out UNIQUE;

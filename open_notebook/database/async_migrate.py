@@ -126,15 +126,12 @@ class AsyncMigrationManager:
             AsyncMigration.from_file("open_notebook/database/migrations/28.surrealql"),
             AsyncMigration.from_file("open_notebook/database/migrations/29.surrealql"),
             AsyncMigration.from_file("open_notebook/database/migrations/30.surrealql"),
-            # 30 and 31 are reserved for a parallel change; versions are
-            # positional, so 32 must be listed after them once they land.
+            AsyncMigration.from_file("open_notebook/database/migrations/31.surrealql"),
             AsyncMigration.from_file("open_notebook/database/migrations/32.surrealql"),
-            # 30-39 are reserved for work that lands alongside this.
-            AsyncMigration.from_file("open_notebook/database/migrations/40.surrealql"),
-            AsyncMigration.from_file("open_notebook/database/migrations/41.surrealql"),
-            AsyncMigration.from_file("open_notebook/database/migrations/42.surrealql"),
-            # Stream D (citations, artifacts, study): files are numbered 37-39
-            # because 30-36 are reserved for migrations landing alongside.
+            AsyncMigration.from_file("open_notebook/database/migrations/33.surrealql"),
+            AsyncMigration.from_file("open_notebook/database/migrations/34.surrealql"),
+            AsyncMigration.from_file("open_notebook/database/migrations/35.surrealql"),
+            AsyncMigration.from_file("open_notebook/database/migrations/36.surrealql"),
             AsyncMigration.from_file("open_notebook/database/migrations/37.surrealql"),
             AsyncMigration.from_file("open_notebook/database/migrations/38.surrealql"),
             AsyncMigration.from_file("open_notebook/database/migrations/39.surrealql"),
@@ -231,16 +228,22 @@ class AsyncMigrationManager:
                 "open_notebook/database/migrations/30_down.surrealql"
             ),
             AsyncMigration.from_file(
+                "open_notebook/database/migrations/31_down.surrealql"
+            ),
+            AsyncMigration.from_file(
                 "open_notebook/database/migrations/32_down.surrealql"
             ),
             AsyncMigration.from_file(
-                "open_notebook/database/migrations/40_down.surrealql"
+                "open_notebook/database/migrations/33_down.surrealql"
             ),
             AsyncMigration.from_file(
-                "open_notebook/database/migrations/41_down.surrealql"
+                "open_notebook/database/migrations/34_down.surrealql"
             ),
             AsyncMigration.from_file(
-                "open_notebook/database/migrations/42_down.surrealql"
+                "open_notebook/database/migrations/35_down.surrealql"
+            ),
+            AsyncMigration.from_file(
+                "open_notebook/database/migrations/36_down.surrealql"
             ),
             AsyncMigration.from_file(
                 "open_notebook/database/migrations/37_down.surrealql"

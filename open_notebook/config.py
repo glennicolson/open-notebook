@@ -4,7 +4,10 @@ from typing import MutableMapping
 # ROOT DATA FOLDER
 DATA_FOLDER = "./data"
 
-# LANGGRAPH CHECKPOINT FILE
+# LEGACY LANGGRAPH CHECKPOINT FILE
+# Chat history lives in SurrealDB since ADR-018. This path is only read by the
+# one-time import (open_notebook/utils/checkpoint_migration.py), which renames
+# the file to `checkpoints.sqlite.migrated` once its threads are copied.
 sqlite_folder = f"{DATA_FOLDER}/sqlite-db"
 os.makedirs(sqlite_folder, exist_ok=True)
 LANGGRAPH_CHECKPOINT_FILE = f"{sqlite_folder}/checkpoints.sqlite"

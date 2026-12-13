@@ -1,6 +1,6 @@
 # ADR-015: Chat turns stream from inside the graph, over an async bridge to the SQLite checkpointer
 
-- **Status**: Accepted
+- **Status**: Accepted; the SQLite checkpointer bridge is superseded by [ADR-018](ADR-018-chat-history-in-surrealdb.md)
 - **Date**: 2026-11
 - **Related**: #1412, #1639, #1332, [architecture.md](../architecture.md)
 

@@ -226,9 +226,7 @@ async def get_session(session_id: str):
         full_session_id, session = await get_session_or_404(session_id)
 
         # Get session state from LangGraph to retrieve messages
-        # Use sync get_state() in a thread since SqliteSaver doesn't support async
-        thread_state = await asyncio.to_thread(
-            chat_graph.get_state,
+        thread_state = await chat_graph.aget_state(
             config=RunnableConfig(configurable={"thread_id": full_session_id}),
         )
 
@@ -367,9 +365,7 @@ async def execute_chat(request: ExecuteChatRequest):
         # snapshot the thread before this one's answer is checkpointed.
         async with serialized_turn(full_session_id):
             # Get current state
-            # Use sync get_state() in a thread since SqliteSaver doesn't support async
-            current_state = await asyncio.to_thread(
-                chat_graph.get_state,
+            current_state = await chat_graph.aget_state(
                 config=RunnableConfig(configurable={"thread_id": full_session_id}),
             )
 
@@ -387,10 +383,8 @@ async def execute_chat(request: ExecuteChatRequest):
             user_message = HumanMessage(content=request.message, id=str(uuid4()))
             state_values["messages"].append(user_message)
 
-            # Execute the chat graph. The node is async, so the run goes through
-            # `ainvoke`; the graph's HybridSqliteSaver bridges the checkpoint
-            # writes to the sync connection on a worker thread, so the event loop
-            # is not blocked by them.
+            # Execute the chat graph. The node and the checkpointer are async,
+            # so the run goes through `ainvoke`.
             # ainvoke_chat_turn also drops the question from the checkpoint when
             # the turn fails, so a retry doesn't add it twice.
             result = await ainvoke_chat_turn(
@@ -477,8 +471,7 @@ async def _stream_execute_chat(
                 yield sse_keepalive()
 
         # Snapshot the thread before appending the new question.
-        current_state = await asyncio.to_thread(
-            chat_graph.get_state,
+        current_state = await chat_graph.aget_state(
             config=RunnableConfig(configurable={"thread_id": thread_id}),
         )
 

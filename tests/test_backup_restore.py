@@ -1,0 +1,639 @@
+"""Backup and restore: archive safety, manifest checks, the restore decisions.
+
+The database is mocked at the service's own seams (`export_database`,
+`import_database`, `table_counts`, ...); the archive code runs for real on
+temporary folders.
+"""
+
+import io
+import json
+import os
+import tarfile
+from typing import Any, Dict, List
+from unittest.mock import AsyncMock
+
+import pytest
+from fastapi.testclient import TestClient
+
+from open_notebook.backup import archive, service
+from open_notebook.exceptions import (
+    ConflictError,
+    DatabaseOperationError,
+    InvalidInputError,
+    NotFoundError,
+)
+
+GOOD_NAME = "open-notebook-backup-20261213T143000Z.tar.gz"
+
+
+# --- fixtures -----------------------------------------------------------------
+
+
+@pytest.fixture
+def data(tmp_path, monkeypatch) -> Dict[str, str]:
+    """A data folder with uploads, podcast audio and an empty backups folder."""
+    roots = {
+        "uploads": tmp_path / "data" / "uploads",
+        "podcasts": tmp_path / "data" / "podcasts",
+        "sqlite": tmp_path / "data" / "sqlite-db",
+        "backups": tmp_path / "data" / "backups",
+    }
+    for root in roots.values():
+        root.mkdir(parents=True)
+    (roots["uploads"] / "paper.pdf").write_bytes(b"%PDF-1.4 the paper")
+    (roots["podcasts"] / "episodes" / "ep1").mkdir(parents=True)
+    (roots["podcasts"] / "episodes" / "ep1" / "ep1.mp3").write_bytes(b"ID3 audio")
+    monkeypatch.setattr(service, "UPLOADS_FOLDER", str(roots["uploads"]))
+    monkeypatch.setattr(service, "PODCASTS_FOLDER", str(roots["podcasts"]))
+    monkeypatch.setattr(service, "_SQLITE_FOLDER", str(roots["sqlite"]))
+    monkeypatch.setattr(
+        service,
+        "LANGGRAPH_CHECKPOINT_FILE",
+        str(roots["sqlite"] / "checkpoints.sqlite"),
+    )
+    monkeypatch.setattr(service, "BACKUPS_FOLDER", str(roots["backups"]))
+    return {k: str(v) for k, v in roots.items()}
+
+
+class FakeDatabase:
+    """Stands in for SurrealDB: an 'export' is a JSON dump of table counts."""
+
+    def __init__(self, tables: Dict[str, int], schema: int = 31) -> None:
+        self.tables = dict(tables)
+        self.schema = schema
+        self.calls: List[str] = []
+        self.fail_import_of: Any = None
+
+    async def export_database(self, target_path: str) -> None:
+        self.calls.append("export")
+        with open(target_path, "w") as f:
+            json.dump({"tables": self.tables, "schema": self.schema}, f)
+
+    async def import_database(self, export_path: str) -> None:
+        self.calls.append("import")
+        with open(export_path) as f:
+            dump = json.load(f)
+        if self.fail_import_of is not None and dump["tables"] == self.fail_import_of:
+            raise DatabaseOperationError("Database import failed: boom")
+        self.tables, self.schema = dict(dump["tables"]), dump["schema"]
+
+    async def reset(self) -> None:
+        self.calls.append("reset")
+        self.tables, self.schema = {}, 0
+
+    async def table_counts(self) -> Dict[str, int]:
+        return dict(self.tables)
+
+    async def schema_version(self) -> int:
+        return self.schema
+
+
+@pytest.fixture
+def db(monkeypatch) -> FakeDatabase:
+    fake = FakeDatabase({"notebook": 2, "source": 3, "note": 1, "credential": 1})
+    monkeypatch.setattr(service, "export_database", fake.export_database)
+    monkeypatch.setattr(service, "import_database", fake.import_database)
+    monkeypatch.setattr(service, "_reset_database", fake.reset)
+    monkeypatch.setattr(service, "table_counts", fake.table_counts)
+    monkeypatch.setattr(service, "schema_version", fake.schema_version)
+    monkeypatch.setattr(service, "known_schema_version", lambda: 31)
+    monkeypatch.setattr(service, "surreal_version", AsyncMock(return_value="2.7.0"))
+    monkeypatch.setattr(service, "_relink_uploads", AsyncMock(return_value=0))
+    monkeypatch.setattr(service, "_fail_interrupted_jobs", AsyncMock(return_value=0))
+    monkeypatch.setattr(
+        service, "_credentials_readable", AsyncMock(return_value=(1, True))
+    )
+
+    class _Migrations:
+        async def run_migration_up(self) -> None:
+            fake.calls.append("migrate")
+            fake.schema = max(fake.schema, 31)
+
+    import open_notebook.database.async_migrate as migrate
+
+    monkeypatch.setattr(migrate, "AsyncMigrationManager", _Migrations)
+    return fake
+
+
+def _tar_with(path: str, members: List[tarfile.TarInfo], payload: bytes = b"x"):
+    with tarfile.open(path, "w:gz") as tar:
+        for member in members:
+            if member.isfile():
+                member.size = len(payload)
+                tar.addfile(member, io.BytesIO(payload))
+            else:
+                tar.addfile(member)
+
+
+# --- creating -----------------------------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_backup_holds_export_files_and_a_manifest_that_leads(data, db):
+    info = await service.create_backup(label="Before Upgrade!")
+
+    assert service.is_backup_name(info.name) and info.name.endswith(
+        "-before-upgrade.tar.gz"
+    )
+    path = os.path.join(data["backups"], info.name)
+    with tarfile.open(path) as tar:
+        names = tar.getnames()
+    assert names[0] == "manifest.json"
+    assert set(names[1:]) == {
+        "database/export.surql",
+        "files/uploads/paper.pdf",
+        "files/podcasts/episodes/ep1/ep1.mp3",
+    }
+
+    manifest = archive.read_manifest(path)
+    assert manifest["format"] == "open-notebook-backup"
+    assert manifest["schema_version"] == 31 and manifest["app_version"]
+    assert manifest["created_at"]
+    assert manifest["counts"]["notebooks"] == 2 and manifest["counts"]["files"] == 2
+    assert manifest["database"]["tables"]["source"] == 3
+    assert archive.verify_against_manifest(path, manifest) is None
+    # Nothing is left behind in the backups folder but the archive.
+    assert os.listdir(data["backups"]) == [info.name]
+
+
+@pytest.mark.asyncio
+async def test_manifest_says_the_same_encryption_key_is_needed(data, db):
+    info = await service.create_backup()
+    manifest = archive.read_manifest(os.path.join(data["backups"], info.name))
+
+    encryption = manifest["encryption"]
+    assert encryption["requires_same_encryption_key"] is True
+    assert encryption["credential_count"] == 1
+    assert "OPEN_NOTEBOOK_ENCRYPTION_KEY" in encryption["note"]
+
+
+@pytest.mark.asyncio
+async def test_links_in_the_data_folder_are_not_followed_into_the_backup(data, db):
+    secret = os.path.join(os.path.dirname(data["uploads"]), "secret.txt")
+    with open(secret, "w") as f:
+        f.write("outside the uploads folder")
+    os.symlink(secret, os.path.join(data["uploads"], "innocent.txt"))
+
+    info = await service.create_backup()
+
+    path = os.path.join(data["backups"], info.name)
+    with tarfile.open(path) as tar:
+        assert "files/uploads/innocent.txt" not in tar.getnames()
+    assert any("innocent.txt" in s for s in archive.read_manifest(path)["skipped"])
+
+
+@pytest.mark.asyncio
+async def test_a_legacy_checkpoint_file_is_included_while_it_exists(data, db):
+    with open(os.path.join(data["sqlite"], "checkpoints.sqlite.migrated"), "wb") as f:
+        f.write(b"SQLite format 3\x00")
+
+    info = await service.create_backup()
+
+    manifest = archive.read_manifest(os.path.join(data["backups"], info.name))
+    assert manifest["chat_history"] == {
+        "store": "surrealdb",
+        "legacy_sqlite_included": True,
+    }
+
+
+# --- names, listing -----------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "../../etc/passwd",
+        "..%2f..%2fetc%2fpasswd",
+        "/etc/passwd",
+        "open-notebook-backup-20261213T143000Z.tar.gz/../../x",
+        "open-notebook-backup-20261213T143000Z.tar.gz\x00.txt",
+        "open-notebook-backup-../x.tar.gz",
+        "something-else.tar.gz",
+        "",
+    ],
+)
+def test_backup_names_that_are_not_ours_are_rejected(data, name):
+    with pytest.raises(InvalidInputError):
+        service.resolve_backup_path(name)
+
+
+def test_a_well_formed_name_must_exist_and_must_not_be_a_link(data, tmp_path):
+    with pytest.raises(NotFoundError):
+        service.resolve_backup_path(GOOD_NAME)
+
+    outside = tmp_path / "outside.tar.gz"
+    outside.write_bytes(b"not in the backups folder")
+    os.symlink(outside, os.path.join(data["backups"], GOOD_NAME))
+    with pytest.raises(InvalidInputError):
+        service.resolve_backup_path(GOOD_NAME)
+
+
+@pytest.mark.asyncio
+async def test_listing_reports_unreadable_archives_instead_of_failing(data, db):
+    good = await service.create_backup()
+    with open(os.path.join(data["backups"], GOOD_NAME), "wb") as f:
+        f.write(b"this is not a tar file")
+    with open(os.path.join(data["backups"], "notes.txt"), "w") as f:
+        f.write("ignored: not a backup name")
+
+    listed = {b.name: b for b in service.list_backups()}
+
+    assert set(listed) == {good.name, GOOD_NAME}
+    assert listed[good.name].valid and listed[good.name].counts["sources"] == 3
+    assert not listed[GOOD_NAME].valid and listed[GOOD_NAME].error
+
+
+# --- archive safety -----------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "name",
+    ["../escape.txt", "files/../../escape.txt", "/abs/escape.txt", "a/./../../b"],
+)
+def test_extraction_rejects_path_traversal(tmp_path, name):
+    evil = str(tmp_path / "evil.tar.gz")
+    _tar_with(evil, [tarfile.TarInfo(name)])
+    destination = tmp_path / "restore"
+
+    with pytest.raises(InvalidInputError):
+        archive.extract_archive(evil, str(destination))
+
+    assert not (tmp_path / "escape.txt").exists()
+    assert not list(destination.rglob("*")) if destination.exists() else True
+
+
+@pytest.mark.parametrize("kind", [tarfile.SYMTYPE, tarfile.LNKTYPE, tarfile.FIFOTYPE])
+def test_extraction_rejects_links_and_special_files(tmp_path, kind):
+    member = tarfile.TarInfo("files/uploads/link")
+    member.type = kind
+    member.linkname = "/etc/passwd"
+    evil = str(tmp_path / "evil.tar.gz")
+    _tar_with(evil, [member])
+
+    with pytest.raises(InvalidInputError):
+        archive.extract_archive(evil, str(tmp_path / "restore"))
+    with pytest.raises(InvalidInputError):
+        list(archive.iter_members(evil))
+
+
+def test_extraction_does_not_write_through_a_planted_link(tmp_path):
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    destination = tmp_path / "restore"
+    (destination / "files").mkdir(parents=True)
+    os.symlink(outside, destination / "files" / "uploads")
+    planted = str(tmp_path / "planted.tar.gz")
+    _tar_with(planted, [tarfile.TarInfo("files/uploads/a.txt")])
+
+    with pytest.raises(InvalidInputError):
+        archive.extract_archive(planted, str(destination))
+
+    assert list(outside.iterdir()) == []
+
+
+def test_is_contained_is_not_fooled_by_a_sibling_with_the_same_prefix(tmp_path):
+    root = tmp_path / "uploads"
+    root.mkdir()
+    (tmp_path / "uploads_evil").mkdir()
+
+    assert archive.is_contained(str(root), str(root / "a.txt"))
+    assert archive.is_contained(str(root), str(root))
+    assert not archive.is_contained(str(root), str(tmp_path / "uploads_evil" / "a.txt"))
+    assert not archive.is_contained(str(root), str(root / ".." / "x"))
+
+
+# --- restoring ----------------------------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_round_trip_puts_database_and_files_back(data, db):
+    info = await service.create_backup()
+    path = os.path.join(data["backups"], info.name)
+    os.remove(os.path.join(data["uploads"], "paper.pdf"))
+    db.tables = {}  # an empty database: no force needed
+
+    result = await service.restore_backup(path)
+
+    assert db.tables == {"notebook": 2, "source": 3, "note": 1, "credential": 1}
+    with open(os.path.join(data["uploads"], "paper.pdf"), "rb") as f:
+        assert f.read() == b"%PDF-1.4 the paper"
+    assert result.files_restored == 2 and result.safety_backup is None
+    # The worker has to reconnect after the database was replaced.
+    assert any("Restart Open Notebook" in w for w in result.warnings)
+    assert result.records_restored == 7
+    # The previous state is exported before anything is replaced.
+    assert db.calls[-4:] == ["export", "reset", "import", "migrate"]
+
+
+@pytest.mark.asyncio
+async def test_a_database_in_use_is_not_replaced_without_force(data, db):
+    info = await service.create_backup()
+    path = os.path.join(data["backups"], info.name)
+    db.calls.clear()
+
+    with pytest.raises(ConflictError, match="not empty"):
+        await service.restore_backup(path)
+
+    assert db.calls == []  # nothing was exported, reset or imported
+    assert db.tables["notebook"] == 2
+
+
+@pytest.mark.asyncio
+async def test_force_backs_up_the_current_state_first(data, db):
+    info = await service.create_backup()
+    path = os.path.join(data["backups"], info.name)
+    db.tables = {"notebook": 9, "source": 9}
+
+    result = await service.restore_backup(path, force=True)
+
+    assert db.tables["notebook"] == 2
+    assert result.safety_backup and result.safety_backup.endswith("-pre-restore.tar.gz")
+    saved = archive.read_manifest(os.path.join(data["backups"], result.safety_backup))
+    assert saved["database"]["tables"] == {"notebook": 9, "source": 9}
+
+
+@pytest.mark.asyncio
+async def test_a_failed_import_puts_the_previous_database_back(data, db):
+    info = await service.create_backup()
+    path = os.path.join(data["backups"], info.name)
+    db.tables = {"notebook": 9}
+    db.fail_import_of = {"notebook": 2, "source": 3, "note": 1, "credential": 1}
+
+    with pytest.raises(DatabaseOperationError, match="previous database was put back"):
+        await service.restore_backup(path, force=True)
+
+    assert db.tables == {"notebook": 9}
+    # No file was restored once the database step failed.
+    assert db.calls[-4:] == ["reset", "import", "reset", "import"]
+
+
+@pytest.mark.asyncio
+async def test_a_backup_from_a_newer_schema_is_refused(data, db, monkeypatch):
+    db.schema = 40
+    info = await service.create_backup()
+    path = os.path.join(data["backups"], info.name)
+    db.tables, db.schema = {}, 31
+    db.calls.clear()
+
+    with pytest.raises(InvalidInputError, match="newer database schema"):
+        await service.restore_backup(path, force=True)
+
+    assert db.calls == []
+
+
+@pytest.mark.asyncio
+async def test_an_older_backup_is_migrated_forward(data, db):
+    db.schema = 20
+    info = await service.create_backup()
+    path = os.path.join(data["backups"], info.name)
+    db.tables, db.schema = {}, 31
+
+    result = await service.restore_backup(path)
+
+    assert "migrate" in db.calls
+    assert result.schema_version_after == 31
+
+
+@pytest.mark.asyncio
+async def test_an_altered_archive_is_refused_before_the_database_is_touched(data, db):
+    info = await service.create_backup()
+    path = os.path.join(data["backups"], info.name)
+    manifest = archive.read_manifest(path)
+    tampered = os.path.join(data["backups"], "tampered.tar.gz")
+    with tarfile.open(path) as source, tarfile.open(tampered, "w:gz") as target:
+        for member in source:
+            payload = source.extractfile(member).read()  # type: ignore[union-attr]
+            if member.name == "files/uploads/paper.pdf":
+                payload = b"%PDF-1.4 something else"
+                member.size = len(payload)
+            target.addfile(member, io.BytesIO(payload))
+    db.tables = {}
+    db.calls.clear()
+
+    assert archive.verify_against_manifest(tampered, manifest) == (
+        "checksum mismatch: files/uploads/paper.pdf"
+    )
+    with pytest.raises(InvalidInputError, match="damaged or was altered"):
+        await service.restore_backup(tampered)
+    assert db.calls == []
+
+
+@pytest.mark.asyncio
+async def test_a_file_that_is_not_a_backup_is_refused(data, db, tmp_path):
+    not_ours = str(tmp_path / "other.tar.gz")
+    member = tarfile.TarInfo("manifest.json")
+    _tar_with(not_ours, [member], payload=b'{"format": "something-else"}')
+    garbage = tmp_path / "garbage.tar.gz"
+    garbage.write_bytes(b"\x00\x01 not gzip")
+
+    with pytest.raises(InvalidInputError, match="not an Open Notebook backup"):
+        await service.restore_backup(not_ours)
+    with pytest.raises(InvalidInputError, match="Not a readable backup"):
+        await service.restore_backup(str(garbage))
+
+
+@pytest.mark.asyncio
+async def test_restore_warns_when_credentials_cannot_be_decrypted(
+    data, db, monkeypatch
+):
+    info = await service.create_backup()
+    db.tables = {}
+    monkeypatch.setattr(
+        service, "_credentials_readable", AsyncMock(return_value=(1, False))
+    )
+
+    result = await service.restore_backup(os.path.join(data["backups"], info.name))
+
+    assert result.credentials_readable is False
+    assert any("OPEN_NOTEBOOK_ENCRYPTION_KEY" in w for w in result.warnings)
+
+
+# --- talking to SurrealDB -----------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "url,expected",
+    [
+        ("ws://surrealdb:8000/rpc", "http://surrealdb:8000"),
+        ("wss://db.example.com/rpc", "https://db.example.com"),
+        ("http://127.0.0.1:8023", "http://127.0.0.1:8023"),
+    ],
+)
+def test_http_origin_is_derived_from_the_database_url(monkeypatch, url, expected):
+    monkeypatch.setenv("SURREAL_URL", url)
+    assert service.surreal_http_base() == expected
+
+
+def test_an_embedded_database_url_cannot_be_backed_up_over_http(monkeypatch):
+    from open_notebook.exceptions import ConfigurationError
+
+    monkeypatch.setenv("SURREAL_URL", "mem://")
+    with pytest.raises(ConfigurationError):
+        service.surreal_http_base()
+
+
+class _Response:
+    def __init__(self, statements):
+        self.status_code = 200
+        self._statements = statements
+        self.text = json.dumps(statements)
+
+    def json(self):
+        return self._statements
+
+
+class _Client:
+    def __init__(self, statements):
+        self.statements = statements
+
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, *exc):
+        return False
+
+    async def post(self, url, **kwargs):
+        async for _ in kwargs["content"]:
+            pass
+        return _Response(self.statements)
+
+
+@pytest.mark.asyncio
+async def test_import_ignores_only_the_redundant_field_definitions(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setenv("SURREAL_URL", "ws://db:8000/rpc")
+    export = tmp_path / "export.surql"
+    export.write_text("OPTION IMPORT;")
+    redundant = [
+        {"status": "OK", "result": None},
+        {"status": "ERR", "result": "The field 'in' already exists"},
+        {"status": "ERR", "result": "The field 'embedding[*]' already exists"},
+    ]
+    monkeypatch.setattr(service, "_http_client", lambda: _Client(redundant))
+    await service.import_database(str(export))
+
+    real = redundant + [
+        {"status": "ERR", "result": "Database record `note:1` already exists"}
+    ]
+    monkeypatch.setattr(service, "_http_client", lambda: _Client(real))
+    with pytest.raises(DatabaseOperationError, match="note:1"):
+        await service.import_database(str(export))
+
+
+# --- API ----------------------------------------------------------------------
+
+
+@pytest.fixture
+def client():
+    from api.main import app
+
+    return TestClient(app)
+
+
+def test_post_backup_submits_a_background_job(client, monkeypatch):
+    from api.command_service import CommandService
+
+    submit = AsyncMock(return_value="command:abc")
+    monkeypatch.setattr(CommandService, "submit_command_job", submit)
+
+    response = client.post("/api/backup", json={"label": "nightly"})
+
+    assert response.status_code == 200
+    assert response.json() == {"job_id": "command:abc", "status": "submitted"}
+    submit.assert_awaited_once_with(
+        "open_notebook", "create_backup", {"label": "nightly"}
+    )
+
+
+def test_list_download_and_delete(client, data):
+    path = os.path.join(data["backups"], GOOD_NAME)
+    archive.write_archive(
+        path,
+        {
+            "format": "open-notebook-backup",
+            "format_version": 1,
+            "created_at": "2026-12-13T14:30:00+00:00",
+            "schema_version": 31,
+            "counts": {"notebooks": 4},
+            "files": [],
+        },
+        [],
+    )
+
+    listed = client.get("/api/backup").json()
+    assert [b["name"] for b in listed] == [GOOD_NAME]
+    assert listed[0]["counts"] == {"notebooks": 4} and listed[0]["valid"] is True
+
+    download = client.get(f"/api/backup/{GOOD_NAME}/download")
+    assert download.status_code == 200
+    with open(path, "rb") as f:
+        assert download.content == f.read()
+
+    assert client.delete(f"/api/backup/{GOOD_NAME}").status_code == 200
+    assert not os.path.exists(path)
+    assert client.get(f"/api/backup/{GOOD_NAME}/download").status_code == 404
+
+
+@pytest.mark.parametrize(
+    "name", ["..%2F..%2Fetc%2Fpasswd", "passwd", "open-notebook-backup-x.tar.gz"]
+)
+def test_download_refuses_names_outside_the_pattern(client, data, name):
+    assert client.get(f"/api/backup/{name}/download").status_code in (400, 404)
+    assert client.delete(f"/api/backup/{name}").status_code in (400, 404)
+
+
+def test_restore_needs_exactly_one_of_file_and_backup_name(client, data):
+    assert client.post("/api/restore", data={"force": "true"}).status_code == 400
+    both = client.post(
+        "/api/restore",
+        data={"backup_name": GOOD_NAME},
+        files={"file": ("b.tar.gz", b"x", "application/gzip")},
+    )
+    assert both.status_code == 400
+
+
+def test_restore_of_a_non_empty_database_is_a_conflict(client, data, db):
+    import asyncio
+
+    info = asyncio.run(service.create_backup())
+
+    refused = client.post("/api/restore", data={"backup_name": info.name})
+    assert refused.status_code == 409 and "not empty" in refused.json()["detail"]
+
+    forced = client.post(
+        "/api/restore", data={"backup_name": info.name, "force": "true"}
+    )
+    assert forced.status_code == 200
+    assert forced.json()["safety_backup"].endswith("-pre-restore.tar.gz")
+
+
+def test_restore_from_an_upload_stages_nothing_permanently(client, data, db):
+    import asyncio
+
+    info = asyncio.run(service.create_backup())
+    source = os.path.join(data["backups"], info.name)
+    with open(source, "rb") as f:
+        payload = f.read()
+    os.remove(source)
+    db.tables = {}
+
+    response = client.post(
+        "/api/restore",
+        files={"file": ("../../evil name.tar.gz", payload, "application/gzip")},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["backup_name"] == "evil name.tar.gz"
+    assert db.tables["source"] == 3
+    assert os.listdir(data["backups"]) == []  # the staged upload is gone
+
+
+def test_restore_rejects_an_upload_that_is_not_a_backup(client, data, db):
+    response = client.post(
+        "/api/restore",
+        files={"file": ("x.tar.gz", b"definitely not gzip", "application/gzip")},
+    )
+
+    assert response.status_code == 400
+    assert os.listdir(data["backups"]) == []

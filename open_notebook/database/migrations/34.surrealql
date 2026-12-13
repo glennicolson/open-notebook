@@ -1,4 +1,4 @@
--- Migration 42: living notebooks and source discovery
+-- Migration 34: living notebooks and source discovery
 --
 -- schedule       one row per recurring job. The scheduler loop claims a due
 --                row with a compare-and-set on claim_seq, so two processes

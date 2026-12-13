@@ -835,6 +835,24 @@ class ChatSession(ObjectModel):
             raise InvalidInputError("Source ID must be provided")
         return await self.relate("refers_to", source_id)
 
+    async def delete(self) -> bool:
+        """Delete the session and its message history (ADR-018).
+
+        Messages are LangGraph checkpoints keyed by the session id. Removing
+        them is best-effort: the session record is already gone, and a leftover
+        thread is unreachable rather than harmful.
+        """
+        thread_id = self.id
+        deleted = await super().delete()
+        if thread_id:
+            try:
+                from open_notebook.utils.checkpointing import delete_chat_thread
+
+                await delete_chat_thread(str(thread_id))
+            except Exception as e:
+                logger.warning(f"Could not delete chat history of {thread_id}: {e}")
+        return deleted
+
 
 async def resolve_notebook_scope(notebook_ids: List[str]) -> List[str]:
     """Validate a notebook scope before it reaches text_search / vector_search.

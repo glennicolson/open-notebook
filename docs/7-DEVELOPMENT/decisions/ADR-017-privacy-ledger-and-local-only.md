@@ -20,7 +20,7 @@ The same choke points are where usage (tokens, latency, errors) can be measured,
 - The switch is `local_only_mode` on the content-settings record, read from the database at each async choke point because the API and the worker are separate processes. `OPEN_NOTEBOOK_LOCAL_ONLY` in the environment wins and locks the UI toggle.
 - content-core extraction is governed in `observability/extraction.py`, called from the source graph right before `extract_content`: `auto` becomes a direct fetch, a hosted URL engine or a remote Docling vision endpoint is refused. LangSmith tracing to a non-local endpoint is switched off in the process.
 - **Fetching the URL the user added is allowed in local-only mode.** That request is what the user asked for. It is recorded in the ledger as external.
-- One table, `usage_event` (migration 32), holds one row per call with both the usage fields and the egress fields. It never holds content: sizes and a 16-hex-character SHA-256 prefix only. Rows are written by a background thread from a queue (`observability/recorder.py`); a failed write is dropped and logged at debug. Retention defaults to 90 days and is pruned hourly by the writer.
+- One table, `usage_event` (migration 31), holds one row per call with both the usage fields and the egress fields. It never holds content: sizes and a 16-hex-character SHA-256 prefix only. Rows are written by a background thread from a queue (`observability/recorder.py`); a failed write is dropped and logged at debug. Retention defaults to 90 days and is pruned hourly by the writer.
 - Prometheus metrics are hand-written text at `GET /metrics`, off unless `OPEN_NOTEBOOK_METRICS_ENABLED` is set.
 
 ## Alternatives considered

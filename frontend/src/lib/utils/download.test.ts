@@ -1,17 +1,44 @@
 import { describe, expect, it } from 'vitest'
+import { filenameFromContentDisposition, formatBytes, safeFilename } from './download'
 
-import { filenameFromDisposition } from './download'
-
-describe('filenameFromDisposition', () => {
-  it('reads plain and encoded file names', () => {
-    expect(filenameFromDisposition('attachment; filename="deck.apkg"')).toBe('deck.apkg')
-    expect(filenameFromDisposition('attachment; filename=cards.csv')).toBe('cards.csv')
-    expect(filenameFromDisposition("attachment; filename=\"x.md\"; filename*=UTF-8''r%C3%A9sum%C3%A9.md")).toBe('résumé.md')
-    expect(filenameFromDisposition("attachment; filename*=UTF-8''%E0%A4%A")).toBe('%E0%A4%A')
+describe('filenameFromContentDisposition', () => {
+  it('reads a quoted file name', () => {
+    expect(filenameFromContentDisposition('attachment; filename="My notebook.zip"')).toBe('My notebook.zip')
   })
 
-  it('returns null without a name', () => {
-    expect(filenameFromDisposition(undefined)).toBeNull()
-    expect(filenameFromDisposition('inline')).toBeNull()
+  it('reads a bare file name', () => {
+    expect(filenameFromContentDisposition('attachment; filename=notebook.zip')).toBe('notebook.zip')
+  })
+
+  it('prefers the encoded form, which carries non-ASCII names', () => {
+    expect(
+      filenameFromContentDisposition(
+        `attachment; filename="notebook.zip"; filename*=UTF-8''Caf%C3%A9%20notes.zip`
+      )
+    ).toBe('Café notes.zip')
+  })
+
+  it('returns null when there is no usable header', () => {
+    expect(filenameFromContentDisposition(undefined)).toBeNull()
+    expect(filenameFromContentDisposition('attachment')).toBeNull()
+  })
+})
+
+describe('safeFilename', () => {
+  it('replaces characters file systems reject', () => {
+    expect(safeFilename('Q1/Q2: plans?')).toBe('Q1_Q2_ plans_')
+  })
+
+  it('falls back when nothing usable is left', () => {
+    expect(safeFilename('   ', 'notebook')).toBe('notebook')
+  })
+})
+
+describe('formatBytes', () => {
+  it('formats sizes with a unit', () => {
+    expect(formatBytes(0)).toBe('0 B')
+    expect(formatBytes(512)).toBe('512 B')
+    expect(formatBytes(1536)).toBe('1.5 KB')
+    expect(formatBytes(5 * 1024 * 1024)).toBe('5.0 MB')
   })
 })

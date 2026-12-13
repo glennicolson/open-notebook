@@ -1,9 +1,4 @@
--- Rollback of migration 38
-
-REMOVE EVENT IF EXISTS generated_artifact_cleanup ON TABLE notebook;
-
-REMOVE TABLE IF EXISTS generated_artifact;
-
-REMOVE TABLE IF EXISTS artifact_type;
-
-DELETE open_notebook:artifact_seed;
+-- Rollback of migration 34. Chat history written since the migration is lost;
+-- the pre-migration SQLite file (checkpoints.sqlite.migrated) is untouched.
+REMOVE TABLE IF EXISTS chat_checkpoint_write;
+REMOVE TABLE IF EXISTS chat_checkpoint;

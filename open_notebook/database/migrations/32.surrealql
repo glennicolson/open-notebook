@@ -1,35 +1,24 @@
--- Migration 32: usage / privacy-ledger events (ADR-017)
+-- Migration 32: private podcast feeds
+-- A podcast app cannot send the app password, so a feed is reached through a
+-- long random token in its URL. Only the SHA-256 of the token is stored;
+-- token_hint keeps the last four characters so the UI can say which link is
+-- active. scope is "all" or a notebook record id and is unique: one feed for
+-- everything plus one per notebook.
 --
--- One row per model call (LLM, embedding, text-to-speech, speech-to-text) and
--- per outbound content-processing request (URL fetch, remote extraction
--- engine). The same row carries the usage fields (tokens, latency, outcome)
--- and the egress fields (destination host, local or not, size sent).
---
--- The content itself is never stored: only its length, its byte size and a
--- short hash. Rows older than the retention setting are pruned by the writer.
+-- episode.notebook records which notebook an episode was generated from, so
+-- the per-notebook feed can list it. Episodes created before this migration
+-- have none and appear in the "all" feed only.
 
-DEFINE TABLE IF NOT EXISTS usage_event SCHEMAFULL;
+DEFINE TABLE IF NOT EXISTS podcast_feed SCHEMAFULL;
+DEFINE FIELD IF NOT EXISTS scope ON TABLE podcast_feed TYPE string;
+DEFINE FIELD IF NOT EXISTS notebook ON TABLE podcast_feed TYPE option<record<notebook>>;
+DEFINE FIELD IF NOT EXISTS token_hash ON TABLE podcast_feed TYPE string;
+DEFINE FIELD IF NOT EXISTS token_hint ON TABLE podcast_feed TYPE string;
+DEFINE FIELD IF NOT EXISTS last_accessed ON TABLE podcast_feed TYPE option<datetime>;
+DEFINE FIELD IF NOT EXISTS created ON TABLE podcast_feed TYPE datetime DEFAULT time::now();
+DEFINE FIELD IF NOT EXISTS updated ON TABLE podcast_feed TYPE datetime DEFAULT time::now();
+DEFINE INDEX IF NOT EXISTS idx_podcast_feed_scope ON TABLE podcast_feed COLUMNS scope UNIQUE;
+DEFINE INDEX IF NOT EXISTS idx_podcast_feed_token_hash ON TABLE podcast_feed COLUMNS token_hash UNIQUE;
 
-DEFINE FIELD IF NOT EXISTS created ON TABLE usage_event TYPE datetime DEFAULT time::now();
-DEFINE FIELD IF NOT EXISTS kind ON TABLE usage_event TYPE string;
-DEFINE FIELD IF NOT EXISTS feature ON TABLE usage_event TYPE string;
-DEFINE FIELD IF NOT EXISTS provider ON TABLE usage_event TYPE string;
-DEFINE FIELD IF NOT EXISTS model ON TABLE usage_event TYPE string DEFAULT '';
-DEFINE FIELD IF NOT EXISTS input_tokens ON TABLE usage_event TYPE int DEFAULT 0;
-DEFINE FIELD IF NOT EXISTS output_tokens ON TABLE usage_event TYPE int DEFAULT 0;
-DEFINE FIELD IF NOT EXISTS tokens_estimated ON TABLE usage_event TYPE bool DEFAULT false;
-DEFINE FIELD IF NOT EXISTS latency_ms ON TABLE usage_event TYPE number DEFAULT 0;
-DEFINE FIELD IF NOT EXISTS success ON TABLE usage_event TYPE bool DEFAULT true;
-DEFINE FIELD IF NOT EXISTS blocked ON TABLE usage_event TYPE bool DEFAULT false;
-DEFINE FIELD IF NOT EXISTS error_class ON TABLE usage_event TYPE option<string>;
-DEFINE FIELD IF NOT EXISTS dest_host ON TABLE usage_event TYPE string;
-DEFINE FIELD IF NOT EXISTS dest_is_local ON TABLE usage_event TYPE bool;
-DEFINE FIELD IF NOT EXISTS egress ON TABLE usage_event TYPE bool DEFAULT true;
-DEFINE FIELD IF NOT EXISTS chars_sent ON TABLE usage_event TYPE int DEFAULT 0;
-DEFINE FIELD IF NOT EXISTS bytes_sent ON TABLE usage_event TYPE int DEFAULT 0;
-DEFINE FIELD IF NOT EXISTS content_hash ON TABLE usage_event TYPE option<string>;
-DEFINE FIELD IF NOT EXISTS notebook_id ON TABLE usage_event TYPE option<string>;
-DEFINE FIELD IF NOT EXISTS source_id ON TABLE usage_event TYPE option<string>;
-DEFINE FIELD IF NOT EXISTS note_id ON TABLE usage_event TYPE option<string>;
-
-DEFINE INDEX IF NOT EXISTS idx_usage_event_created ON TABLE usage_event COLUMNS created;
+DEFINE FIELD IF NOT EXISTS notebook ON TABLE episode TYPE option<record<notebook>>;
+DEFINE INDEX IF NOT EXISTS idx_episode_notebook ON TABLE episode COLUMNS notebook;

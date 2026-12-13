@@ -1,15 +1,6 @@
--- Rollback of migration 39
-
-REMOVE EVENT IF EXISTS quiz_attempt_artifact_cleanup ON TABLE generated_artifact;
-
-REMOVE EVENT IF EXISTS quiz_attempt_cleanup ON TABLE notebook;
-
-REMOVE EVENT IF EXISTS flashcard_review_cleanup ON TABLE notebook;
-
-REMOVE EVENT IF EXISTS flashcard_cleanup ON TABLE notebook;
-
-REMOVE TABLE IF EXISTS quiz_attempt;
-
-REMOVE TABLE IF EXISTS flashcard_review;
-
-REMOVE TABLE IF EXISTS flashcard;
+-- Rollback of migration 39: tags and collections (labels only; no notebook,
+-- source or note is removed).
+REMOVE TABLE IF EXISTS in_collection;
+REMOVE TABLE IF EXISTS collection;
+REMOVE TABLE IF EXISTS tagged;
+REMOVE TABLE IF EXISTS tag;

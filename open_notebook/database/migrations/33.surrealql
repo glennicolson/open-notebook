@@ -1,4 +1,4 @@
--- Migration 41: built-in podcast formats
+-- Migration 33: built-in podcast formats
 -- episode_profile.format names a fixed instruction block
 -- (prompts/podcast/formats/<format>.jinja) that is applied to the briefing:
 -- narration, paper_walkthrough, daily_briefing or debate. NONE keeps the

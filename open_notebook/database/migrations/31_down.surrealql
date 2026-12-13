@@ -1,0 +1,3 @@
+-- Migration 31 rollback: drop the usage / privacy-ledger events.
+
+REMOVE TABLE IF EXISTS usage_event;

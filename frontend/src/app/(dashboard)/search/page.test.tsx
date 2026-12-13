@@ -72,6 +72,12 @@ vi.mock('@/lib/hooks/use-modal-manager', () => ({
   useModalManager: vi.fn(),
 }))
 
+// No tags exist in these tests, so the result tag filter stays hidden.
+vi.mock('@/lib/hooks/use-tags', () => ({
+  useTags: () => ({ data: [] }),
+  useTagAssignments: () => ({ data: {} }),
+}))
+
 const mockUseSearch = vi.mocked(useSearch)
 const mockUseModalManager = vi.mocked(useModalManager)
 const mockUseModelDefaults = vi.mocked(useModelDefaults)

@@ -88,7 +88,7 @@ Providers that need several config fields (like `azure`, `vertex`, `openai_compa
 | 4 | Frontend | API module → hook → component. |
 | 5 | `tests/` | Test nodes with a mocked model (`patch` `provision_langchain_model`). |
 
-**Nodes are `async def`** (`ask.py`, `source.py`, `transformation.py`, `prompt.py`). Only the two checkpointed chat graphs (`chat.py`, `source_chat.py`) use sync nodes with an `asyncio.new_event_loop()` workaround, because their `SqliteSaver` checkpointer is synchronous. Don't copy that pattern into a graph without a checkpointer.
+**Nodes are `async def`**, in every graph. A graph that needs persisted state compiles with `chat_checkpointer` (`open_notebook/utils/checkpointing.py`), which is async-only: call `ainvoke` / `astream` / `aget_state` / `aupdate_state` ([ADR-018](decisions/ADR-018-chat-history-in-surrealdb.md)).
 
 ---
 

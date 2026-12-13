@@ -347,8 +347,12 @@ class TestRunDiscovery:
         assert result["candidates"][0]["query"] == "topic"
 
     @pytest.mark.asyncio
-    async def test_a_failing_provider_becomes_a_warning_not_a_failure(self, fakes):
+    async def test_a_failing_provider_becomes_a_warning_not_a_failure(
+        self, fakes, monkeypatch
+    ):
         good, bad = fakes
+        # Titles come from the database; this test must not need one.
+        monkeypatch.setattr(service, "notebook_titles", AsyncMock(return_value=[]))
         progress: list = []
 
         async def report(update):

@@ -1,4 +1,4 @@
--- Migration 41 rollback: remove the episode format field.
+-- Migration 33 rollback: remove the episode format field.
 -- The seeded profiles are kept: they may have been edited since, and without
 -- the field they are ordinary profiles that still generate.
 

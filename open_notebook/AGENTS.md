@@ -30,7 +30,7 @@ Normative rules for working on the Python backend. Architecture and design ratio
 
 ## Graphs (`open_notebook/graphs/`)
 
-- Nodes are `async def` (`ask.py`, `source.py`, `transformation.py`, `prompt.py`, `chat.py`). The notebook-chat graph runs on `HybridSqliteSaver` (`open_notebook/utils/checkpointing.py`), which bridges the async run path to the sync SQLite connection; the source-chat graph still uses a sync node with the `asyncio.new_event_loop()` / ThreadPool workaround — fragile; don't copy it into new graphs.
+- Nodes are `async def`, all of them. Both chat graphs checkpoint through `SurrealCheckpointSaver` (`open_notebook/utils/checkpointing.py`, [ADR-018](../docs/7-DEVELOPMENT/decisions/ADR-018-chat-history-in-surrealdb.md)), which is async-only: use `graph.ainvoke` / `astream` / `aget_state` / `aupdate_state`. The sync calls (`get_state`, `invoke`, `update_state`) raise `NotImplementedError`.
 - Every node wraps LLM calls with `classify_error()`:
   ```python
   except Exception as e:
@@ -38,7 +38,7 @@ Normative rules for working on the Python backend. Architecture and design ratio
       raise exc_class(message) from e
   ```
 - Strip extended-thinking output with `clean_thinking_content()` before using model responses.
-- Chat checkpoints (SqliteSaver) live at `./data/sqlite-db/checkpoints.sqlite` — `LANGGRAPH_CHECKPOINT_FILE` in `open_notebook/config.py` is a constant, not an env var.
+- Chat checkpoints live in SurrealDB (`chat_checkpoint`, `chat_checkpoint_write`); the newest 10 per thread are kept. `LANGGRAPH_CHECKPOINT_FILE` in `open_notebook/config.py` now only names the legacy SQLite file that `import_legacy_chat_history()` imports once at API startup and renames to `*.migrated`.
 
 ## Domain (`open_notebook/domain/`)
 

@@ -12,6 +12,7 @@ import { CreateNotebookDialog } from '@/components/notebooks/CreateNotebookDialo
 import { Input } from '@/components/ui/input'
 import { useTranslation } from '@/lib/hooks/use-translation'
 import { useNotebookViewStore } from '@/lib/stores/notebook-view-store'
+import { useNotebookOrganization } from '@/components/notebooks/NotebookOrganization'
 
 export default function NotebooksPage() {
   const { t } = useTranslation()
@@ -48,8 +49,19 @@ export default function NotebooksPage() {
     )
   }, [archivedNotebooks, normalizedQuery])
 
+  // Tag and collection filters, collections management and notebook import
+  const organization = useNotebookOrganization()
+  const visibleActive = useMemo(
+    () => filteredActive?.filter(organization.matches),
+    [filteredActive, organization.matches]
+  )
+  const visibleArchived = useMemo(
+    () => filteredArchived?.filter(organization.matches),
+    [filteredArchived, organization.matches]
+  )
+
   const hasArchived = (archivedNotebooks?.length ?? 0) > 0
-  const isSearching = normalizedQuery.length > 0
+  const isSearching = normalizedQuery.length > 0 || organization.isFiltering
 
   return (
     <AppShell>
@@ -101,12 +113,14 @@ export default function NotebooksPage() {
             </Button>
           </div>
         </div>
-        
+
+        {organization.filters}
+
         <div className="space-y-8">
           {!isSearching && <RecentlyViewed />}
 
           <NotebookList 
-            notebooks={filteredActive} 
+            notebooks={visibleActive}
             isLoading={isLoading}
             title={t('notebooks.activeNotebooks')}
             emptyTitle={isSearching ? t('common.noMatches') : undefined}
@@ -117,7 +131,7 @@ export default function NotebooksPage() {
           
           {hasArchived && (
             <NotebookList 
-              notebooks={filteredArchived} 
+              notebooks={visibleArchived}
               isLoading={false}
               title={t('notebooks.archivedNotebooks')}
               collapsible
@@ -133,6 +147,7 @@ export default function NotebooksPage() {
         open={createDialogOpen}
         onOpenChange={setCreateDialogOpen}
       />
+      {organization.dialogs}
     </AppShell>
   )
 }

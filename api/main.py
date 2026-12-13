@@ -65,8 +65,12 @@ from api.routers import (
     transformations,
     usage,
 )
+from api.routers import backup as backup_router
 from api.routers import commands as commands_router
 from api.routers import health as health_router
+from api.routers import library_chat as library_chat_router
+from api.routers import organization as organization_router
+from api.routers import portability as portability_router
 from open_notebook.database.async_migrate import AsyncMigrationManager
 from open_notebook.exceptions import (
     AuthenticationError,
@@ -277,6 +281,12 @@ async def lifespan(app: FastAPI):
         logger.exception(e)
         # Fail fast - don't start the API with an outdated database schema
         raise RuntimeError(f"Failed to run database migrations: {str(e)}") from e
+
+    # One-time, idempotent import of pre-ADR-018 chat history (SQLite file)
+    # into SurrealDB. Never raises; the file is renamed, not deleted.
+    from open_notebook.utils.checkpoint_migration import import_legacy_chat_history
+
+    await import_legacy_chat_history()
 
     logger.success("API initialization completed successfully")
 
@@ -527,6 +537,10 @@ install_metrics(app)
 app.include_router(citations.router, prefix="/api", tags=["citations"])
 app.include_router(artifacts.router, prefix="/api", tags=["artifacts"])
 app.include_router(study.router, prefix="/api", tags=["study"])
+app.include_router(backup_router.router, prefix="/api", tags=["backup"])
+app.include_router(library_chat_router.router, prefix="/api", tags=["library-chat"])
+app.include_router(organization_router.router, prefix="/api", tags=["organization"])
+app.include_router(portability_router.router, prefix="/api", tags=["portability"])
 
 
 @app.get("/")

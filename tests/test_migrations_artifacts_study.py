@@ -1,4 +1,4 @@
-"""Migrations 37-39 (citations, artifacts, study) apply and roll back cleanly."""
+"""Migrations 35-37 (citations, artifacts, study) apply and roll back cleanly."""
 
 from typing import Any
 
@@ -20,7 +20,7 @@ TABLES = {
 @pytest.mark.asyncio
 async def test_up_then_down_leaves_no_trace():
     manager = AsyncMigrationManager()
-    names = [migration.sql for migration in manager.up_migrations[-3:]]
+    names = [migration.sql for migration in manager.up_migrations[34:37]]
     assert "citation_verification" in names[0]
     assert "generated_artifact" in names[1] and "flashcard" in names[2]
     assert len(manager.up_migrations) == len(manager.down_migrations)
@@ -40,7 +40,7 @@ async def test_up_then_down_leaves_no_trace():
         } <= set(events)
 
         # Applying twice is harmless (IF NOT EXISTS everywhere).
-        for migration in manager.up_migrations[-3:]:
+        for migration in manager.up_migrations[34:37]:
             await db.query(migration.sql)
 
         for migration in reversed(manager.down_migrations[-3:]):

@@ -105,7 +105,7 @@ def test_episode_profile_accepts_known_formats_only():
 
 
 class TestSeedMigration:
-    sql = (MIGRATIONS / "41.surrealql").read_text()
+    sql = (MIGRATIONS / "33.surrealql").read_text()
 
     def test_seeds_use_insert_ignore_so_user_profiles_survive(self):
         assert "INSERT IGNORE INTO episode_profile" in self.sql
@@ -123,16 +123,16 @@ class TestSeedMigration:
     def test_field_is_optional_and_rollback_keeps_the_profiles(self):
         assert "DEFINE FIELD IF NOT EXISTS format ON TABLE episode_profile" in self.sql
         assert "option<string>" in self.sql
-        down = (MIGRATIONS / "41_down.surrealql").read_text()
+        down = (MIGRATIONS / "33_down.surrealql").read_text()
         statements = re.sub(r"^--.*$", "", down, flags=re.M)
         assert "REMOVE FIELD IF EXISTS format" in statements
         assert "DELETE" not in statements
 
-    def test_migrations_40_to_42_are_registered_up_and_down(self):
+    def test_feed_and_format_migrations_are_registered_up_and_down(self):
         from open_notebook.database.async_migrate import AsyncMigrationManager
 
         manager = AsyncMigrationManager()
         assert len(manager.up_migrations) == len(manager.down_migrations)
-        for number in (40, 41, 42):
+        for number in (32, 33, 34):
             assert (MIGRATIONS / f"{number}.surrealql").is_file()
             assert (MIGRATIONS / f"{number}_down.surrealql").is_file()

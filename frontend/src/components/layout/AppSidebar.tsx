@@ -45,6 +45,7 @@ import {
   ShieldCheck,
   GraduationCap,
   Shapes,
+  MessagesSquare,
 } from 'lucide-react'
 
 const getNavigation = (t: TFunction) => [
@@ -60,6 +61,7 @@ const getNavigation = (t: TFunction) => [
       { name: t('navigation.notebooks'), href: '/notebooks', icon: Book, iconClass: 'text-teal' },
       { name: t('navigation.askAndSearch'), href: '/search', icon: Search, iconClass: undefined },
       { name: t('study.navTitle'), href: '/study', icon: GraduationCap, iconClass: undefined },
+      { name: t('libraryChat.navLabel'), href: '/library-chat', icon: MessagesSquare, iconClass: 'text-teal' },
     ],
   },
   {

@@ -1,3 +1,6 @@
--- Migration 32 rollback: drop the usage / privacy-ledger events.
+-- Migration 32 rollback: remove private podcast feeds
 
-REMOVE TABLE IF EXISTS usage_event;
+REMOVE INDEX IF EXISTS idx_episode_notebook ON TABLE episode;
+UPDATE episode UNSET notebook;
+REMOVE FIELD IF EXISTS notebook ON TABLE episode;
+REMOVE TABLE IF EXISTS podcast_feed;
