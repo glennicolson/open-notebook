@@ -1,0 +1,101 @@
+-- Migration 41: built-in podcast formats
+-- episode_profile.format names a fixed instruction block
+-- (prompts/podcast/formats/<format>.jinja) that is applied to the briefing:
+-- narration, paper_walkthrough, daily_briefing or debate. NONE keeps the
+-- free-form conversation every existing profile produces.
+--
+-- Seeds one episode profile per format and the two speaker profiles they use.
+-- INSERT IGNORE skips a name that already exists (both tables have a unique
+-- index on name), so a profile the user created or customized under one of
+-- these names is left exactly as it is.
+--
+-- The seeded profiles copy their models from a profile that already has them,
+-- so they work at once on a configured install. On a fresh install there is
+-- nothing to copy and they show as "needs setup", like the original seeds.
+
+DEFINE FIELD IF NOT EXISTS format ON TABLE episode_profile TYPE option<string>;
+
+LET $voice = (SELECT VALUE voice_model FROM speaker_profile WHERE voice_model != NONE LIMIT 1)[0];
+LET $outline = (SELECT VALUE outline_llm FROM episode_profile WHERE outline_llm != NONE LIMIT 1)[0];
+LET $transcript = (SELECT VALUE transcript_llm FROM episode_profile WHERE transcript_llm != NONE LIMIT 1)[0];
+
+INSERT IGNORE INTO speaker_profile [
+    {
+        name: "solo_narrator",
+        description: "One narrator for read-throughs, paper walkthroughs and briefings",
+        voice_model: $voice,
+        speakers: [
+            {
+                name: "Morgan Ellis",
+                voice_id: "nova",
+                backstory: "Audio editor and science writer who turns dense written material into clear spoken narration.",
+                personality: "Calm, precise and unhurried. Explains one idea at a time and never editorializes."
+            }
+        ]
+    },
+    {
+        name: "debate_duo",
+        description: "Two debaters who take opposing sides of a motion",
+        voice_model: $voice,
+        speakers: [
+            {
+                name: "Priya Nair",
+                voice_id: "alloy",
+                backstory: "Former competitive debater and policy analyst. Builds a case from evidence and states its strongest form.",
+                personality: "Confident and structured. Makes the affirmative case and presses on weak points without getting personal."
+            },
+            {
+                name: "Daniel Okafor",
+                voice_id: "echo",
+                backstory: "Investigative journalist trained to doubt conclusions and look for what the evidence leaves out.",
+                personality: "Skeptical and direct. Makes the opposing case, asks for the evidence, and concedes only what is shown."
+            }
+        ]
+    }
+];
+
+LET $narrator = (SELECT VALUE id FROM speaker_profile WHERE name = "solo_narrator" LIMIT 1)[0];
+LET $debaters = (SELECT VALUE id FROM speaker_profile WHERE name = "debate_duo" LIMIT 1)[0];
+
+INSERT IGNORE INTO episode_profile [
+    {
+        name: "narrated_summary",
+        description: "Single narrator reads through the material and summarizes it",
+        format: "narration",
+        speaker_config: $narrator,
+        outline_llm: $outline,
+        transcript_llm: $transcript,
+        default_briefing: "Narrate the provided content for someone who cannot read it right now. Keep its order and its argument, and close with the main points.",
+        num_segments: 4
+    },
+    {
+        name: "paper_walkthrough",
+        description: "Structured walkthrough of a paper: problem, method, results, limits",
+        format: "paper_walkthrough",
+        speaker_config: $narrator,
+        outline_llm: $outline,
+        transcript_llm: $transcript,
+        default_briefing: "Walk the listener through this paper so they could explain it to a colleague afterwards.",
+        num_segments: 4
+    },
+    {
+        name: "daily_briefing",
+        description: "Short briefing (3-5 minutes) on what is new",
+        format: "daily_briefing",
+        speaker_config: $narrator,
+        outline_llm: $outline,
+        transcript_llm: $transcript,
+        default_briefing: "Brief the listener on the new material in this notebook.",
+        num_segments: 3
+    },
+    {
+        name: "debate",
+        description: "Two speakers argue opposing sides of a motion drawn from the content",
+        format: "debate",
+        speaker_config: $debaters,
+        outline_llm: $outline,
+        transcript_llm: $transcript,
+        default_briefing: "Stage a debate about the central claim of the provided content.",
+        num_segments: 5
+    }
+];

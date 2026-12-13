@@ -1,3 +1,4 @@
+import re
 import secrets
 from typing import Optional
 
@@ -18,9 +19,18 @@ class PasswordAuthMiddleware(BaseHTTPMiddleware):
     """
 
     def __init__(
-        self, app: ASGIApp, excluded_paths: Optional[list[str]] = None
+        self,
+        app: ASGIApp,
+        excluded_paths: Optional[list[str]] = None,
+        excluded_path_patterns: Optional[list[str]] = None,
     ) -> None:
         super().__init__(app)
+        # Routes that carry their own credential in the path (private podcast
+        # feeds). Each pattern must match the WHOLE path, and only GET/HEAD
+        # are exempt, so nothing else can ride on the exemption.
+        self.excluded_path_patterns = [
+            re.compile(pattern) for pattern in (excluded_path_patterns or [])
+        ]
         self.password = get_secret_from_env("OPEN_NOTEBOOK_PASSWORD")
         self.excluded_paths: list[str] = excluded_paths or [
             "/",
@@ -39,6 +49,12 @@ class PasswordAuthMiddleware(BaseHTTPMiddleware):
 
         # Skip authentication for excluded paths
         if request.url.path in self.excluded_paths:
+            return await call_next(request)
+
+        if request.method in ("GET", "HEAD") and any(
+            pattern.fullmatch(request.url.path)
+            for pattern in self.excluded_path_patterns
+        ):
             return await call_next(request)
 
         # Skip authentication for CORS preflight requests (OPTIONS)

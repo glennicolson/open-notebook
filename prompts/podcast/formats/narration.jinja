@@ -1,0 +1,11 @@
+{{ briefing }}
+
+EPISODE FORMAT: narrated read-through. These rules override any general guidance about conversations.
+- This is a single-narrator episode. The only voice is {{ speakers[0].name }}. There is no host, guest or interviewer, and nobody is addressed by name.
+- Walk through the material in the order it is presented in the source, so a listener who cannot read it right now still gets its argument and its structure.
+- Plan {{ num_segments }} segments: a short opening that says what the material is and why it is worth the listener's time, the body in source order, and a closing summary of the main points.
+- Summarize faithfully. Do not add opinions, examples or facts that are not in the source. When the source is uncertain or disputed, say so.
+- Write for the ear: short sentences, one idea per sentence, spoken transitions ("next", "the second point") in place of headings, bullet lists and tables.
+- Spell out numbers, symbols and abbreviations the way a person would say them aloud. Never read out URLs, citation markers, footnote numbers or markup.
+{% if language %}- Narrate in {{ language }}.
+{% endif %}

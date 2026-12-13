@@ -10,6 +10,7 @@ from open_notebook.ai.models import DefaultModels
 from open_notebook.config import PODCASTS_FOLDER
 from open_notebook.database.repository import ensure_record_id, repo_query
 from open_notebook.podcasts.audio_paths import to_relative_audio_path
+from open_notebook.podcasts.formats import render_format_briefing
 from open_notebook.podcasts.models import (
     EpisodeProfile,
     PodcastEpisode,
@@ -132,6 +133,9 @@ class PodcastGenerationInput(CommandInput):
     episode_name: str
     content: str
     briefing_suffix: Optional[str] = None
+    # Notebook the content came from, when there is exactly one. Stored on
+    # the episode so the notebook's private podcast feed can list it.
+    notebook_id: Optional[str] = None
 
 
 class PodcastGenerationOutput(CommandOutput):
@@ -198,6 +202,7 @@ async def generate_podcast_command(
             briefing += f"\n\nAdditional instructions: {input_data.briefing_suffix}"
 
         episode = PodcastEpisode(
+            notebook=input_data.notebook_id or None,
             name=input_data.episode_name,
             episode_profile=full_model_dump(episode_profile.model_dump()),
             speaker_profile=full_model_dump(speaker_profile.model_dump()),
@@ -211,6 +216,21 @@ async def generate_podcast_command(
             outline=None,
         )
         await episode.save()
+
+        # Built-in formats (narration, paper walkthrough, daily briefing,
+        # debate) wrap the briefing in fixed instructions. Done after the
+        # episode exists so a format the speaker profile can't carry (a
+        # debate with one speaker) shows up as a failed episode.
+        if episode_profile.format:
+            briefing = render_format_briefing(
+                episode_profile.format,
+                briefing,
+                speaker_profile.speakers,
+                episode_profile.num_segments,
+                episode_profile.language,
+            )
+            episode.briefing = briefing
+            await episode.save()
 
         # 2. Validate that model registry fields are populated
         if not episode_profile.outline_llm:

@@ -1,4 +1,4 @@
-from typing import Dict, List, Optional
+from typing import Dict, List, Literal, Optional
 
 from fastapi import APIRouter, HTTPException
 from loguru import logger
@@ -32,6 +32,7 @@ class EpisodeProfileResponse(BaseModel):
     default_briefing: str
     num_segments: int
     max_tokens: Optional[int] = None
+    format: Optional[str] = None
 
 
 async def _speaker_names_by_id() -> Dict[str, str]:
@@ -66,6 +67,7 @@ def _profile_to_response(
         default_briefing=profile.default_briefing,
         num_segments=profile.num_segments,
         max_tokens=profile.max_tokens,
+        format=profile.format,
     )
 
 
@@ -161,6 +163,15 @@ class EpisodeProfileCreate(BaseModel):
         None,
         description="Max output tokens for outline/transcript generation",
     )
+    format: Optional[
+        Literal["narration", "paper_walkthrough", "daily_briefing", "debate"]
+    ] = Field(
+        None,
+        description=(
+            "Built-in episode format (open_notebook/podcasts/formats.py). "
+            "Omit for a free-form conversation."
+        ),
+    )
 
 
 @router.post("/episode-profiles", response_model=EpisodeProfileResponse)
@@ -180,6 +191,7 @@ async def create_episode_profile(profile_data: EpisodeProfileCreate):
             default_briefing=profile_data.default_briefing,
             num_segments=profile_data.num_segments,
             max_tokens=profile_data.max_tokens,
+            format=profile_data.format,
         )
 
         await profile.save()
@@ -285,6 +297,7 @@ async def duplicate_episode_profile(profile_id: str):
             default_briefing=original.default_briefing,
             num_segments=original.num_segments,
             max_tokens=original.max_tokens,
+            format=original.format,
         )
 
         await duplicate.save()

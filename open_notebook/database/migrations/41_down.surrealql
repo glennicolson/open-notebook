@@ -1,0 +1,6 @@
+-- Migration 41 rollback: remove the episode format field.
+-- The seeded profiles are kept: they may have been edited since, and without
+-- the field they are ordinary profiles that still generate.
+
+UPDATE episode_profile UNSET format;
+REMOVE FIELD IF EXISTS format ON TABLE episode_profile;
