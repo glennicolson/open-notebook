@@ -35,4 +35,12 @@ export const QUERY_KEYS = {
   episodeProfiles: ['podcasts', 'episode-profiles'] as const,
   speakerProfiles: ['podcasts', 'speaker-profiles'] as const,
   languages: ['languages'] as const,
+  podcastFeeds: ['podcasts', 'feeds'] as const,
+  watcherOptions: ['watchers', 'options'] as const,
+  watchers: (notebookId: string) => ['watchers', notebookId] as const,
+  briefing: (notebookId: string) => ['briefing', notebookId] as const,
+  discoveryProviders: ['discovery', 'providers'] as const,
+  discoverySettings: ['discovery', 'settings'] as const,
+  discoveryRuns: (notebookId: string) => ['discovery', 'runs', notebookId] as const,
+  discoveryRun: (runId: string) => ['discovery', 'run', runId] as const,
 }

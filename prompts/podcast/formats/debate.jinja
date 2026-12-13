@@ -1,0 +1,15 @@
+{{ briefing }}
+
+EPISODE FORMAT: debate. These rules override any general guidance about conversations.
+- Derive one clear, debatable motion from the content and state it in the opening segment.
+- Positions are assigned and fixed for the whole episode:
+  - {{ speakers[0].name }} argues FOR the motion.
+  - {{ speakers[1].name }} argues AGAINST the motion.
+{% for speaker in speakers[2:] %}  - {{ speaker.name }} moderates: introduces the motion, keeps time, asks each side to answer the other's strongest point, and never takes a side.
+{% endfor %}- Neither debater changes position, concedes the motion, or ends up agreeing with the other side. Each may grant a single specific point when the evidence in the content requires it, and must then say why the motion still stands or falls.
+- Plan {{ num_segments }} segments in this order: the motion and each side's opening statement, the case for, the case against, direct rebuttals where each side answers the other's best argument, and closing statements. Do not declare a winner: the last word is the listener's to weigh.
+- Every argument rests on the provided content. Each side uses the evidence that supports it and says what the other side's evidence leaves out. Neither side invents facts, studies or quotations.
+- Give both sides comparable speaking time and their strongest honest case. The side the speaker personally finds weaker still gets a real argument, not a strawman.
+- Keep it civil and specific: speakers answer arguments, not each other's character.
+{% if language %}- Hold the debate in {{ language }}.
+{% endif %}

@@ -108,6 +108,7 @@ With Docker Compose, the shipped compose file reads `OPEN_NOTEBOOK_ENCRYPTION_KE
 | `FRONTEND_BIND_HOST` | `0.0.0.0` | Container | Interface the Next.js server binds to inside the container. Replaces `HOSTNAME`, which runtimes such as Podman overwrite |
 | `NEXT_ALLOWED_DEV_ORIGINS` | none | Frontend (dev server only) | Comma-separated hostnames allowed to reach `npm run dev` from another machine (LAN IP, custom hostname) |
 | `OPEN_NOTEBOOK_MAX_UPLOAD_SIZE_MB` | `100` | API | Largest request body the API accepts. Larger requests get `413 Request body exceeds the maximum allowed upload size`. By default the browser uploads straight to the API (port 5055), so this is the app's only limit. When `API_URL` points at the frontend's own URL, uploads go through the Next.js `/api/*` forwarding instead, which is capped at 100 MB in the build. A reverse proxy's own limit (nginx `client_max_body_size`) also applies |
+| `OPEN_NOTEBOOK_PUBLIC_URL` | request host | API | Public address of this instance, for example `https://notebook.example.com`. Used to build [private podcast feed](../3-USER-GUIDE/podcast-feed.md) links. When unset, links use the host of the request that creates them |
 
 ### Outbound proxy
 
@@ -157,6 +158,9 @@ NO_PROXY=localhost,127.0.0.1,host.docker.internal,surrealdb,.local
 | `OPEN_NOTEBOOK_WORKER_MAX_TASKS` | `5` | Container / `make worker-start` | Jobs the worker runs at once. Set `1` for a local model on a single GPU. Passed to the worker as `--max-tasks` at launch |
 | `OPEN_NOTEBOOK_WORKER_HEARTBEAT` | on in the worker | Worker | The worker records that it is alive every 15 seconds so the app can warn when jobs wait with no worker (`GET /api/health/detailed`). `false` turns the heartbeat off (the app then always reports the worker as not running). `true` forces it on for a worker started under another program name than `surreal-commands-worker` |
 | `TTS_BATCH_SIZE` | `5` | Worker | Text-to-speech requests sent in parallel per podcast. Lower it (for example `1` or `2`) for rate-limited or single-threaded TTS servers |
+| `OPEN_NOTEBOOK_SCHEDULER` | `worker` | Worker, API | Where the scheduler for [feeds and briefings](../3-USER-GUIDE/feeds-and-briefings.md) runs: `worker`, `api` or `off` |
+| `OPEN_NOTEBOOK_SCHEDULER_INTERVAL` | `30` | Worker, API | Seconds between checks for due feeds and briefings (minimum 5) |
+| `OPEN_NOTEBOOK_WATCH_DIRS` | none | API, Worker | Comma-separated folders that folder feeds may read. Unset turns folder feeds off |
 | `SURREAL_COMMANDS_RETRY_ENABLED` | `false` | Worker | Turns on the job queue's global retry policy. See the note below |
 | `SURREAL_COMMANDS_RETRY_MAX_ATTEMPTS` | `3` | Worker | Global policy: attempts, including the first |
 | `SURREAL_COMMANDS_RETRY_WAIT_STRATEGY` | `exponential` | Worker | Global policy: `exponential`, `exponential_jitter`, `fixed` or `random` |

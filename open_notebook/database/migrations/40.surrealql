@@ -1,0 +1,24 @@
+-- Migration 40: private podcast feeds
+-- A podcast app cannot send the app password, so a feed is reached through a
+-- long random token in its URL. Only the SHA-256 of the token is stored;
+-- token_hint keeps the last four characters so the UI can say which link is
+-- active. scope is "all" or a notebook record id and is unique: one feed for
+-- everything plus one per notebook.
+--
+-- episode.notebook records which notebook an episode was generated from, so
+-- the per-notebook feed can list it. Episodes created before this migration
+-- have none and appear in the "all" feed only.
+
+DEFINE TABLE IF NOT EXISTS podcast_feed SCHEMAFULL;
+DEFINE FIELD IF NOT EXISTS scope ON TABLE podcast_feed TYPE string;
+DEFINE FIELD IF NOT EXISTS notebook ON TABLE podcast_feed TYPE option<record<notebook>>;
+DEFINE FIELD IF NOT EXISTS token_hash ON TABLE podcast_feed TYPE string;
+DEFINE FIELD IF NOT EXISTS token_hint ON TABLE podcast_feed TYPE string;
+DEFINE FIELD IF NOT EXISTS last_accessed ON TABLE podcast_feed TYPE option<datetime>;
+DEFINE FIELD IF NOT EXISTS created ON TABLE podcast_feed TYPE datetime DEFAULT time::now();
+DEFINE FIELD IF NOT EXISTS updated ON TABLE podcast_feed TYPE datetime DEFAULT time::now();
+DEFINE INDEX IF NOT EXISTS idx_podcast_feed_scope ON TABLE podcast_feed COLUMNS scope UNIQUE;
+DEFINE INDEX IF NOT EXISTS idx_podcast_feed_token_hash ON TABLE podcast_feed COLUMNS token_hash UNIQUE;
+
+DEFINE FIELD IF NOT EXISTS notebook ON TABLE episode TYPE option<record<notebook>>;
+DEFINE INDEX IF NOT EXISTS idx_episode_notebook ON TABLE episode COLUMNS notebook;

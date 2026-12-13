@@ -1,0 +1,18 @@
+# Minimal SearXNG settings for Open Notebook. Everything not set here keeps
+# SearXNG's defaults.
+use_default_settings: true
+
+server:
+  # Change this to a long random string before starting the container,
+  # for example the output of: openssl rand -hex 32
+  secret_key: "change-me-before-first-start"
+  # The rate limiter needs a Valkey/Redis service. This instance is only
+  # reachable from this machine, so it is left off.
+  limiter: false
+
+search:
+  # Open Notebook reads the JSON output. Without "json" here SearXNG answers
+  # 403 Forbidden to every request from Open Notebook.
+  formats:
+    - html
+    - json

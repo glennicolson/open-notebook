@@ -61,5 +61,6 @@ What this makes easier, what it makes harder, what to watch. (bullets)
 | [ADR-018](ADR-018-safe-by-default-install.md) | Safe-by-default install: localhost ports and no saves under the example key | Accepted |
 | [ADR-019](ADR-019-non-root-container.md) | The Docker image runs as an unprivileged user, dropping root in the entrypoint | Accepted |
 | [ADR-017](ADR-017-privacy-ledger-and-local-only.md) | Model calls are recorded and local-only mode is enforced at the model factory | Accepted |
+| [ADR-020](ADR-020-scheduler-loop-in-the-worker.md) | Recurring jobs: a small scheduler loop in the worker, driven by a `schedule` table | Accepted |
 | [PDR-001](PDR-001-single-user-first.md) | Single-user first; don't preclude multi-user | Accepted |
 | [PDR-002](PDR-002-provider-agnostic-core.md) | Provider-agnostic core by default | Accepted |

@@ -1,0 +1,26 @@
+# SearXNG for Open Notebook's "Discover sources".
+#
+# SearXNG is a self-hosted metasearch engine. Open Notebook queries its JSON
+# API, which a default SearXNG installation does not enable: the settings
+# file next to this one (searxng/settings.yml) turns it on.
+#
+# Usage:
+#   1. Change secret_key in searxng/settings.yml.
+#   2. docker compose -f docker-compose-searxng.yml up -d
+#   3. In Open Notebook: Settings -> Source discovery -> SearXNG address:
+#        http://localhost:8888      (Open Notebook runs on this machine)
+#        http://searxng:8080        (Open Notebook runs in a container on the
+#                                    same Docker network as this service)
+#
+# The port is published on 127.0.0.1 only. SearXNG has no login: do not
+# publish it on a public interface.
+
+services:
+  searxng:
+    image: searxng/searxng:latest
+    container_name: searxng
+    ports:
+      - "127.0.0.1:8888:8080"
+    volumes:
+      - ./searxng/settings.yml:/etc/searxng/settings.yml:ro
+    restart: unless-stopped

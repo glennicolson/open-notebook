@@ -50,6 +50,21 @@ Click **Create profile** (or **Edit**) and fill in:
 
 Profiles can also be **Duplicated** and **Deleted**. A speaker profile that an episode profile uses can't be deleted until you change that episode profile.
 
+### Built-in formats
+
+Besides the two-host conversation, Open Notebook ships four episode profiles with a fixed format. Pick one in the **Episode profile** list when you generate an episode:
+
+| Episode profile | Format | Speakers |
+|-----------------|--------|----------|
+| `narrated_summary` | One narrator reads through the material and closes with the main points | 1 |
+| `paper_walkthrough` | A paper explained in order: problem, method, results, limits | 1 or more |
+| `daily_briefing` | A 3 to 5 minute briefing on what is new. Used by [scheduled briefings](feeds-and-briefings.md#briefings) | 1 or more |
+| `debate` | Two speakers argue opposing sides of a motion drawn from the content | 2 or more |
+
+They come with two speaker profiles, `solo_narrator` and `debate_duo`. Before first use, open each in **Podcasts → Templates** and check its voices and models. The voices are OpenAI voice names (`nova`, `alloy`, `echo`); change them if your text-to-speech provider uses other names. The models are copied from your existing profiles and are empty when you have none yet.
+
+The format's instructions are added to the profile's briefing when the episode is generated; your own briefing text and "additional instructions" still apply. A format with a speaker rule (one narrator, at least two debaters) refuses a speaker profile that doesn't fit and says why. To use a format in your own profile, **Duplicate** one of the built-in profiles and edit the copy.
+
 ---
 
 ## Generate an Episode

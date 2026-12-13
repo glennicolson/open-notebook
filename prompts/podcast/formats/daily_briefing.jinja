@@ -1,0 +1,13 @@
+{{ briefing }}
+
+EPISODE FORMAT: short daily briefing. These rules override any general guidance about conversations.
+- {% if speakers|length == 1 %}One presenter, {{ speakers[0].name }}, speaks throughout{% else %}{{ speakers|map(attribute='name')|join(' and ') }} share the briefing in short alternating turns{% endif %}.
+- Target length: three to five minutes of speech, about 450 to 750 words in total. Every segment is "short". Stop when the material is covered; never pad.
+- Plan {{ num_segments }} segments: a one-sentence opening that says what is new and how many items there are, then the items, then a single closing line.
+- Lead with the most important item. For each item give, in this order: what it is, the one or two facts worth remembering, and why it matters to this notebook. Then move on.
+- Cover only what is in the provided content. If there is a single new item, the briefing is about that item alone and is shorter.
+- No small talk, no recap of earlier briefings, no teasers, no sign-off beyond the closing line.
+- Name each source by its title the first time it comes up, so the listener can find it in the notebook afterwards.
+- Write for the ear: short sentences, numbers rounded the way a person would say them, no URLs, no citation markers, no markup.
+{% if language %}- Deliver the briefing in {{ language }}.
+{% endif %}

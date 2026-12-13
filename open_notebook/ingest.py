@@ -1,0 +1,101 @@
+"""Add a source outside a web request (watchers, source discovery).
+
+Does what ``POST /api/sources`` does on its async path: create the source
+record, link it to the notebook, and queue the normal ``process_source`` job
+with the transformations marked "apply by default". Nothing here extracts or
+embeds content itself; the regular pipeline does.
+"""
+
+import asyncio
+from typing import Any, Dict, List, Optional
+
+from loguru import logger
+
+from open_notebook.database.repository import ensure_record_id, repo_query
+from open_notebook.domain.content_settings import ContentSettings
+from open_notebook.domain.notebook import PLACEHOLDER_SOURCE_TITLE, Asset, Source
+from open_notebook.exceptions import InvalidInputError
+from open_notebook.utils.url_validation import validate_url
+
+
+async def default_transformation_ids() -> List[str]:
+    rows = await repo_query(
+        "SELECT VALUE id FROM transformation WHERE apply_default = true"
+    )
+    return [str(row) for row in rows]
+
+
+async def _content_settings() -> ContentSettings:
+    return await ContentSettings.get_instance()  # type: ignore[return-value]
+
+
+async def ingest_source(
+    notebook_id: str,
+    *,
+    url: Optional[str] = None,
+    file_path: Optional[str] = None,
+    content: Optional[str] = None,
+    title: Optional[str] = None,
+) -> str:
+    """Create a source in a notebook and queue its processing. Returns its id.
+
+    Exactly one of ``url``, ``file_path`` (already inside the uploads folder)
+    or ``content`` must be given.
+    """
+    given = [value for value in (url, file_path, content) if value]
+    if len(given) != 1:
+        raise InvalidInputError("Provide exactly one of url, file_path or content")
+
+    settings = await _content_settings()
+    content_state: Dict[str, Any] = {}
+    asset: Optional[Asset] = None
+    if url:
+        try:
+            await validate_url(url, "source")
+        except ValueError as e:
+            raise InvalidInputError(str(e)) from e
+        content_state["url"] = url
+        asset = Asset(url=url)
+    elif file_path:
+        content_state["file_path"] = file_path
+        content_state["delete_source"] = settings.auto_delete_files == "yes"
+        asset = Asset(file_path=file_path)
+    else:
+        content_state["content"] = content
+
+    source = Source(
+        title=(title or "").strip() or PLACEHOLDER_SOURCE_TITLE,
+        topics=[],
+        asset=asset,
+    )
+    await source.save()
+    try:
+        await source.add_to_notebook(notebook_id)
+
+        from surreal_commands import submit_command
+
+        import commands.source_commands  # noqa: F401  (registers process_source)
+        from commands.source_commands import SourceProcessingInput
+
+        command_input = SourceProcessingInput(
+            source_id=str(source.id),
+            content_state=content_state,
+            notebook_ids=[notebook_id],
+            transformations=await default_transformation_ids(),
+            embed=settings.default_embedding_option != "never",
+        )
+        command_id = await asyncio.to_thread(
+            submit_command,
+            "open_notebook",
+            "process_source",
+            command_input.model_dump(),
+        )
+        source.command = ensure_record_id(str(command_id))
+        await source.save()
+    except Exception:
+        try:
+            await source.delete()
+        except Exception as cleanup_error:  # pragma: no cover - best effort
+            logger.debug(f"Could not remove half-created source: {cleanup_error}")
+        raise
+    return str(source.id)

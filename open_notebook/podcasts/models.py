@@ -57,6 +57,7 @@ class EpisodeProfile(ObjectModel):
         "transcript_llm",
         "language",
         "max_tokens",
+        "format",
     }
 
     name: str = Field(..., description="Unique profile name")
@@ -87,6 +88,28 @@ class EpisodeProfile(ObjectModel):
         None,
         description="Max output tokens for outline/transcript generation (passed through to podcast_creator)",
     )
+
+    format: Optional[str] = Field(
+        None,
+        description=(
+            "Built-in episode format (see open_notebook/podcasts/formats.py). "
+            "None is the default free-form conversation."
+        ),
+    )
+
+    @field_validator("format")
+    @classmethod
+    def validate_format(cls, v):
+        from open_notebook.podcasts.formats import PODCAST_FORMATS
+
+        if v in (None, ""):
+            return None
+        if v not in PODCAST_FORMATS:
+            raise ValueError(
+                f"Unknown podcast format '{v}'. Known formats: "
+                + ", ".join(sorted(PODCAST_FORMATS))
+            )
+        return v
 
     @field_validator("num_segments")
     @classmethod
@@ -261,6 +284,13 @@ class PodcastEpisode(ObjectModel):
     command: Optional[Union[str, RecordID]] = Field(
         default=None, description="Link to surreal-commands job"
     )
+    notebook: Optional[str] = Field(
+        default=None,
+        description=(
+            "Notebook the episode was generated from, when there is exactly "
+            "one. Decides which per-notebook podcast feed lists the episode."
+        ),
+    )
 
     model_config = ConfigDict(arbitrary_types_allowed=True)
 
@@ -349,5 +379,7 @@ class PodcastEpisode(ObjectModel):
         # Ensure command field is RecordID format if not None
         if data.get("command") is not None:
             data["command"] = ensure_record_id(data["command"])
+        if data.get("notebook"):
+            data["notebook"] = ensure_record_id(data["notebook"])
 
         return data

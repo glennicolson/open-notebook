@@ -1,0 +1,16 @@
+{{ briefing }}
+
+EPISODE FORMAT: paper walkthrough. These rules override any general guidance about conversations.
+- {% if speakers|length == 1 %}{{ speakers[0].name }} presents the paper alone{% else %}{{ speakers[0].name }} leads the walkthrough and {{ speakers[1:]|map(attribute='name')|join(', ') }} asks the questions a careful reader would ask{% endif %}.
+- The episode follows this fixed structure, in this order. Use it to plan the {{ num_segments }} segments (merge neighboring parts when there are fewer segments than parts, split Method or Results when there are more):
+  1. Problem: what question the paper asks, why it matters, and what was known before.
+  2. Method: what the authors did, including the data, the setup and the key idea, in enough detail that the listener could explain it to someone else.
+  3. Results: what they found, with the most important numbers and what each one is compared against.
+  4. Limits: what the paper does not show: assumptions, threats to validity, missing baselines, and what the authors themselves list as limitations or future work.
+- Say which part the episode is in when it changes ("that is the method; now the results").
+- Read equations in words. Say what each quantity means and how the quantities relate, for example "the loss is the squared difference between the prediction and the target, averaged over the batch". Never read raw LaTeX, never spell out symbols or commands such as backslash frac, underscore or caret, and never say "equation three" without saying what it states.
+- Describe figures and tables by what they show ("accuracy rises until about ten thousand examples, then flattens"), not by their number.
+- Keep the authors' claims and your reading of them apart: "the authors report" for what the paper says, and a plain statement when something is not supported by what was shown.
+- Do not invent results, numbers, citations or author names that are not in the source.
+{% if language %}- Present in {{ language }}.
+{% endif %}

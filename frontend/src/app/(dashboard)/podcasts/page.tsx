@@ -1,13 +1,15 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { AlertTriangle } from 'lucide-react'
+import { AlertTriangle, Rss } from 'lucide-react'
 
 import { AppShell } from '@/components/layout/AppShell'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { EpisodesTab } from '@/components/podcasts/EpisodesTab'
 import { TemplatesTab } from '@/components/podcasts/TemplatesTab'
+import { SubscribeFeedDialog } from '@/components/podcasts/SubscribeFeedDialog'
+import { Button } from '@/components/ui/button'
 import { Mic, LayoutTemplate } from 'lucide-react'
 import { useTranslation } from '@/lib/hooks/use-translation'
 import { useEpisodeProfiles, useSpeakerProfiles } from '@/lib/hooks/use-podcasts'
@@ -16,6 +18,7 @@ import { needsModelSetup } from '@/lib/types/podcasts'
 export default function PodcastsPage() {
   const { t } = useTranslation()
   const [activeTab, setActiveTab] = useState<'episodes' | 'templates'>('episodes')
+  const [subscribeOpen, setSubscribeOpen] = useState(false)
 
   const { episodeProfiles } = useEpisodeProfiles()
   const { speakerProfiles } = useSpeakerProfiles(episodeProfiles)
@@ -28,11 +31,17 @@ export default function PodcastsPage() {
     <AppShell>
       <div className="flex-1 overflow-y-auto">
         <div className="px-6 py-6 space-y-6">
-          <header className="space-y-1">
-            <h1 className="font-display text-2xl font-bold tracking-tight">{t('podcasts.listTitle')}</h1>
-            <p className="text-muted-foreground">
-              {t('podcasts.listDesc')}
-            </p>
+          <header className="flex flex-wrap items-start justify-between gap-4">
+            <div className="space-y-1">
+              <h1 className="font-display text-2xl font-bold tracking-tight">{t('podcasts.listTitle')}</h1>
+              <p className="text-muted-foreground">
+                {t('podcasts.listDesc')}
+              </p>
+            </div>
+            <Button variant="outline" onClick={() => setSubscribeOpen(true)}>
+              <Rss className="h-4 w-4 mr-2" />
+              {t('podcastFeed.open')}
+            </Button>
           </header>
 
           {hasUnconfiguredProfiles ? (
@@ -74,6 +83,7 @@ export default function PodcastsPage() {
           </Tabs>
         </div>
       </div>
+      <SubscribeFeedDialog open={subscribeOpen} onOpenChange={setSubscribeOpen} />
     </AppShell>
   )
 }

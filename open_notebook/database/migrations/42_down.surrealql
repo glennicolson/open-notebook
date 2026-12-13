@@ -1,0 +1,7 @@
+-- Migration 42 rollback: remove living notebooks and source discovery
+
+REMOVE TABLE IF EXISTS discovery_run;
+REMOVE TABLE IF EXISTS briefing;
+REMOVE TABLE IF EXISTS watcher_item;
+REMOVE TABLE IF EXISTS watcher;
+REMOVE TABLE IF EXISTS schedule;
