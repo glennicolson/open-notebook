@@ -23,7 +23,12 @@ from loguru import logger
 
 from open_notebook.exceptions import ConfigurationError, DatabaseOperationError
 
-from .destinations import Destination, classify_host, classify_host_blocking
+from .destinations import (
+    Destination,
+    classify_host,
+    classify_host_blocking,
+    host_from_url,
+)
 
 LOCAL_ONLY_ENV = "OPEN_NOTEBOOK_LOCAL_ONLY"
 SETTINGS_RECORD_ID = "open_notebook:content_settings"
@@ -33,6 +38,10 @@ _ON_VALUES = frozenset({"1", "true", "yes", "on"})
 
 # Last value read from the database in this process. None until the first read.
 _stored_value: Optional[bool] = None
+
+LANGSMITH_DEFAULT_ENDPOINT = "https://api.smith.langchain.com"
+# Whether this process turned LangSmith tracing off because of local-only mode.
+_tracing_suppressed = False
 
 
 class LocalOnlyError(ConfigurationError):
@@ -90,6 +99,55 @@ async def _load_stored_setting() -> bool:
     return False
 
 
+def _langsmith_endpoint() -> str:
+    for name in ("LANGSMITH_ENDPOINT", "LANGCHAIN_ENDPOINT"):
+        value = os.environ.get(name, "").strip()
+        if value:
+            return value
+    return LANGSMITH_DEFAULT_ENDPOINT
+
+
+async def _apply_tracing_policy(local_only: bool) -> None:
+    """Keep LangSmith tracing from sending prompts off the machine.
+
+    Tracing uploads every prompt and response to the LangSmith endpoint from
+    inside LangChain, past the model guards. While local-only mode is on and
+    that endpoint is not local, tracing is switched off in this process; it
+    comes back when the mode is turned off.
+    """
+    global _tracing_suppressed
+    if not local_only and not _tracing_suppressed:
+        return
+    try:
+        import langsmith
+        from langsmith import utils as langsmith_utils
+    except ImportError:  # pragma: no cover - langsmith ships with langchain
+        return
+    if not local_only:
+        langsmith.configure(enabled=None)
+        _tracing_suppressed = False
+        return
+    if _tracing_suppressed or not langsmith_utils.tracing_is_enabled():
+        return
+    endpoint = _langsmith_endpoint()
+    host = host_from_url(endpoint) or endpoint
+    if await classify_host(host):
+        return
+    try:
+        langsmith.configure(enabled=False)
+    except Exception as e:
+        raise LocalOnlyError(
+            "Local-only mode is on and LangSmith tracing, which would send "
+            f"prompts to '{host}', could not be turned off "
+            f"({type(e).__name__}). Unset LANGSMITH_TRACING and restart."
+        ) from e
+    _tracing_suppressed = True
+    logger.warning(
+        f"Local-only mode is on: LangSmith tracing to '{host}' is switched off "
+        "in this process. Unset LANGSMITH_TRACING to remove this warning."
+    )
+
+
 async def refresh_local_only() -> bool:
     """Return whether local-only mode is on, reading the stored setting.
 
@@ -98,6 +156,7 @@ async def refresh_local_only() -> bool:
     """
     global _stored_value
     if local_only_forced_by_env():
+        await _apply_tracing_policy(True)
         return True
     try:
         _stored_value = await _load_stored_setting()
@@ -107,6 +166,7 @@ async def refresh_local_only() -> bool:
             "Could not verify the local-only setting, so the request was not "
             "sent. Check the database connection and try again."
         ) from e
+    await _apply_tracing_policy(_stored_value)
     return _stored_value
 
 
@@ -123,8 +183,13 @@ def remember_stored_value(value: bool) -> None:
 
 def reset_cached_state() -> None:
     """Forget the stored value. For tests."""
-    global _stored_value
+    global _stored_value, _tracing_suppressed
     _stored_value = None
+    if _tracing_suppressed:
+        import langsmith
+
+        langsmith.configure(enabled=None)
+        _tracing_suppressed = False
 
 
 def blocked_error(what: str, host: str) -> LocalOnlyError:

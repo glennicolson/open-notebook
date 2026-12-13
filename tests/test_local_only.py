@@ -584,3 +584,82 @@ async def test_model_connection_test_reports_the_refusal(local_only_on):
     assert success is False
     assert "Local-only mode is on" in message
     assert "api.openai.com" in message
+
+
+@pytest.mark.asyncio
+async def test_credential_test_reads_the_stored_setting_first(stored_local_only_on):
+    """A fresh process has no cached setting: the credential test must read
+    it before building a model, or a cloud provider would be contacted."""
+    from api import credentials_service
+
+    local_only.reset_cached_state()
+    credential = SimpleNamespace(
+        provider="openai", to_esperanto_config=lambda: {"api_key": "k"}
+    )
+    with patch.object(
+        credentials_service.Credential, "get", new=AsyncMock(return_value=credential)
+    ):
+        result = await credentials_service.test_credential("credential:1")
+    assert result["success"] is False
+    assert "Local-only mode is on" in result["message"]
+    assert "api.openai.com" in result["message"]
+
+
+# --- LangSmith tracing ---------------------------------------------------
+
+
+@pytest.fixture
+def langsmith_tracing_on(monkeypatch):
+    from langsmith import utils as langsmith_utils
+
+    monkeypatch.setenv("LANGSMITH_TRACING", "true")
+    monkeypatch.delenv("LANGSMITH_ENDPOINT", raising=False)
+    monkeypatch.delenv("LANGCHAIN_ENDPOINT", raising=False)
+    langsmith_utils.get_env_var.cache_clear()  # type: ignore[attr-defined]
+    assert langsmith_utils.tracing_is_enabled() is True
+    yield langsmith_utils
+    local_only.reset_cached_state()
+    monkeypatch.undo()
+    langsmith_utils.get_env_var.cache_clear()  # type: ignore[attr-defined]
+
+
+@pytest.mark.asyncio
+async def test_local_only_switches_off_remote_langsmith_tracing(
+    stored_local_only_on, langsmith_tracing_on
+):
+    """Tracing uploads prompts from inside LangChain, past the model guards."""
+    assert await local_only.refresh_local_only() is True
+    assert langsmith_tracing_on.tracing_is_enabled() is False
+
+
+@pytest.mark.asyncio
+async def test_tracing_comes_back_when_local_only_is_turned_off(
+    monkeypatch, langsmith_tracing_on
+):
+    stored = {"value": True}
+
+    async def _stored() -> bool:
+        return stored["value"]
+
+    monkeypatch.setattr(local_only, "_load_stored_setting", _stored)
+    await local_only.refresh_local_only()
+    assert langsmith_tracing_on.tracing_is_enabled() is False
+
+    stored["value"] = False
+    assert await local_only.refresh_local_only() is False
+    assert langsmith_tracing_on.tracing_is_enabled() is True
+
+
+@pytest.mark.asyncio
+async def test_self_hosted_langsmith_on_a_local_address_keeps_tracing(
+    local_only_on, langsmith_tracing_on, monkeypatch
+):
+    monkeypatch.setenv("LANGSMITH_ENDPOINT", "http://127.0.0.1:1984")
+    assert await local_only.refresh_local_only() is True
+    assert langsmith_tracing_on.tracing_is_enabled() is True
+
+
+@pytest.mark.asyncio
+async def test_tracing_is_untouched_when_local_only_is_off(langsmith_tracing_on):
+    assert await local_only.refresh_local_only() is False
+    assert langsmith_tracing_on.tracing_is_enabled() is True

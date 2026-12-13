@@ -333,6 +333,10 @@ async def test_credential(credential_id: str) -> dict:
         from esperanto.factory import AIFactory
 
         from open_notebook.ai.connection_tester import TEST_MODELS
+        from open_notebook.observability.esperanto_hook import prepare_model_egress
+
+        # Read the local-only setting before the factory guard relies on it.
+        await prepare_model_egress(config)
 
         if provider not in TEST_MODELS:
             return {
