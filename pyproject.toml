@@ -46,6 +46,11 @@ dependencies = [
     "numpy>=2.4.1",
     "pycountry>=26.2.16",
     "babel>=2.18.0",
+    # Artifact payload validation and the slide-deck (.pptx) export. Both were
+    # already installed as dependencies of other packages; they are declared
+    # here because open_notebook/artifacts imports them directly.
+    "jsonschema>=4.23,<5",
+    "python-pptx>=1.0.2,<2",
 ]
 
 [tool.setuptools]
