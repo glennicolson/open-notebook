@@ -267,6 +267,12 @@ async def lifespan(app: FastAPI):
         # Fail fast - don't start the API with an outdated database schema
         raise RuntimeError(f"Failed to run database migrations: {str(e)}") from e
 
+    # One-time, idempotent import of pre-ADR-018 chat history (SQLite file)
+    # into SurrealDB. Never raises; the file is renamed, not deleted.
+    from open_notebook.utils.checkpoint_migration import import_legacy_chat_history
+
+    await import_legacy_chat_history()
+
     logger.success("API initialization completed successfully")
 
     # Yield control to the application

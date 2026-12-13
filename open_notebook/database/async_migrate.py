@@ -125,6 +125,10 @@ class AsyncMigrationManager:
             AsyncMigration.from_file("open_notebook/database/migrations/27.surrealql"),
             AsyncMigration.from_file("open_notebook/database/migrations/28.surrealql"),
             AsyncMigration.from_file("open_notebook/database/migrations/29.surrealql"),
+            # 30-33 are reserved for parallel work streams; the runner is
+            # positional, so these apply as the next versions until those land.
+            AsyncMigration.from_file("open_notebook/database/migrations/34.surrealql"),
+            AsyncMigration.from_file("open_notebook/database/migrations/35.surrealql"),
         ]
         self.down_migrations = [
             AsyncMigration.from_file(
@@ -213,6 +217,12 @@ class AsyncMigrationManager:
             ),
             AsyncMigration.from_file(
                 "open_notebook/database/migrations/29_down.surrealql"
+            ),
+            AsyncMigration.from_file(
+                "open_notebook/database/migrations/34_down.surrealql"
+            ),
+            AsyncMigration.from_file(
+                "open_notebook/database/migrations/35_down.surrealql"
             ),
         ]
         self.runner = AsyncMigrationRunner(

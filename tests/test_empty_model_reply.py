@@ -75,8 +75,9 @@ async def test_notebook_chat_node_keeps_reply_after_tagless_preamble():
     assert result["messages"].content == "hello"
 
 
+@pytest.mark.asyncio
 @pytest.mark.parametrize("reply", EMPTY_REPLIES)
-def test_source_chat_node_rejects_empty_reply(reply):
+async def test_source_chat_node_rejects_empty_reply(reply):
     from open_notebook.graphs.source_chat import call_model_with_source_context
 
     state = {"source_id": "source:1", "messages": [HumanMessage(content="hi")]}
@@ -91,7 +92,7 @@ def test_source_chat_node_rejects_empty_reply(reply):
         ),
     ):
         with pytest.raises(IncompleteGenerationError, match="empty response"):
-            call_model_with_source_context(state, {"configurable": {}})  # type: ignore[arg-type]
+            await call_model_with_source_context(state, {"configurable": {}})  # type: ignore[arg-type]
 
 
 @pytest.mark.asyncio
@@ -213,7 +214,8 @@ def test_notebook_chat_failed_turn_is_rolled_back_and_retry_is_clean():
     ]
 
 
-def test_discard_unanswered_message_keeps_earlier_turns():
+@pytest.mark.asyncio
+async def test_discard_unanswered_message_keeps_earlier_turns():
     from open_notebook.utils.graph_utils import discard_unanswered_message
 
     graph = _toy_graph(["first answer", ""])
@@ -225,12 +227,13 @@ def test_discard_unanswered_message_keeps_earlier_turns():
         graph.invoke({"messages": [pending]}, config)
     assert _history(graph, "t")[-1] == ("human", "q2")
 
-    discard_unanswered_message(graph, "t", pending)
+    await discard_unanswered_message(graph, "t", pending)
 
     assert _history(graph, "t") == [("human", "q1"), ("ai", "first answer")]
 
 
-def test_discard_unanswered_message_ignores_unknown_ids():
+@pytest.mark.asyncio
+async def test_discard_unanswered_message_ignores_unknown_ids():
     from open_notebook.utils.graph_utils import discard_unanswered_message
 
     graph = _toy_graph(["first answer"])
@@ -238,6 +241,6 @@ def test_discard_unanswered_message_ignores_unknown_ids():
     graph.invoke({"messages": [HumanMessage(content="q1", id="h1")]}, config)
 
     # Never reached the checkpoint (e.g. get_state failed before invoke).
-    discard_unanswered_message(graph, "t", HumanMessage(content="x", id="nope"))
+    await discard_unanswered_message(graph, "t", HumanMessage(content="x", id="nope"))
 
     assert _history(graph, "t") == [("human", "q1"), ("ai", "first answer")]

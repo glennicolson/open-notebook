@@ -29,7 +29,7 @@ SurrealDB ───────── :8000 ◄───────────
 - **API** (`api/`): FastAPI. On startup it waits for SurrealDB and runs pending migrations. It serves CRUD, chat and Ask synchronously (chat and Ask call LangGraph directly) and hands long-running work to the worker.
 - **Worker** (`commands/`): [surreal-commands](https://github.com/lfnovo/surreal-commands) reads jobs from SurrealDB and runs the functions registered with `@command`. Without it, source processing, embeddings and podcasts never run ([ADR-004](decisions/ADR-004-background-workers.md)).
 - **SurrealDB** (v2): documents, graph edges, full-text (BM25) and vector search in one database ([ADR-001](decisions/ADR-001-surrealdb.md)).
-- **Chat history** is not in SurrealDB: LangGraph's `SqliteSaver` keeps it in `./data/sqlite-db/checkpoints.sqlite` (`LANGGRAPH_CHECKPOINT_FILE` in `open_notebook/config.py`, a constant). Uploads go to `./data/uploads/` and podcast audio to `./data/podcasts/`.
+- **Chat history** is in SurrealDB too: LangGraph checkpoints written by `SurrealCheckpointSaver` (`open_notebook/utils/checkpointing.py`, [ADR-018](decisions/ADR-018-chat-history-in-surrealdb.md)). An older install's `./data/sqlite-db/checkpoints.sqlite` is imported once at startup and kept as `checkpoints.sqlite.migrated`. Uploads go to `./data/uploads/` and podcast audio to `./data/podcasts/`.
 
 The Docker image runs the API, worker and frontend under supervisord (`supervisord.conf`); the `-single` image also runs SurrealDB.
 
@@ -61,7 +61,8 @@ Defined by the migrations in `open_notebook/database/migrations/` (read them for
 | `source_embedding` | One chunk of a source: `source`, `order`, `content`, `embedding` |
 | `source_insight` | Transformation output for a source: `source`, `insight_type`, `content`, `embedding` |
 | `note` | Title, content, `note_type`, `embedding` |
-| `chat_session` | Session metadata only; messages live in the SQLite checkpoint, keyed by session id |
+| `chat_session` | Session metadata; messages live in `chat_checkpoint`, keyed by session id |
+| `chat_checkpoint`, `chat_checkpoint_write` | LangGraph checkpoints and pending writes of the chat graphs (the newest 10 per thread are kept) |
 | `transformation` | Prompt-based transformations: `name`, `title`, `prompt`, `apply_default`, optional `model_id` |
 | `model` | A configured model: `provider`, `name`, `type`, optional `credential` link |
 | `credential` | Provider credentials, API key encrypted ([credentials.md](credentials.md)) |
@@ -82,12 +83,12 @@ Search is two SurrealDB functions, `fn::text_search` (BM25 over titles, full tex
 |---|---|---|
 | `source.py` | `process_source` command | `content_process` (content-core extraction) → `save_source` → `transform_content` (one branch per requested transformation). Embedding is a separate `embed_source` job |
 | `transformation.py` | `run_transformation` command, `POST /api/transformations/execute` | One node: apply a transformation prompt to a source |
-| `chat.py` | `api/routers/chat.py` | One node, checkpointed in SQLite (notebook chat); `/api/chat/execute/stream` streams it as SSE |
-| `source_chat.py` | `api/routers/source_chat.py` | One node, checkpointed in SQLite, streamed as SSE |
+| `chat.py` | `api/routers/chat.py` | One node, checkpointed in SurrealDB (notebook chat); `/api/chat/execute/stream` streams it as SSE |
+| `source_chat.py` | `api/routers/source_chat.py` | One node, checkpointed in SurrealDB, sent as SSE |
 | `ask.py` | `POST /api/search/ask` | Search strategy → one answer per search (parallel) → final answer, streamed as SSE |
 | `prompt.py` | `api/routers/notes.py` | One node: generate a note title |
 
-The notebook-chat node is `async def` over `HybridSqliteSaver`, a `SqliteSaver` subclass that delegates async calls to the sync connection, so the streaming endpoint can consume the graph. The source-chat graph still uses a sync node with a new event loop because its checkpointer is synchronous ([ADR-015](decisions/ADR-015-graph-streamed-chat-turns.md)).
+Both chat nodes are `async def` over `SurrealCheckpointSaver`, an async-only checkpointer, so the streaming endpoint can consume the graph ([ADR-015](decisions/ADR-015-graph-streamed-chat-turns.md), [ADR-018](decisions/ADR-018-chat-history-in-surrealdb.md)). Use `aget_state` / `ainvoke` / `aupdate_state`; the sync calls raise.
 
 ## How a model call happens
 

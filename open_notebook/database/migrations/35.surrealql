@@ -1,0 +1,30 @@
+-- Migration 35: tags and collections
+--
+-- `tag` is a named label; `tagged` links a notebook, source or note to a tag
+-- (many-to-many). `collection` is a named group of notebooks; `in_collection`
+-- links a notebook to it. Both edge tables carry a unique (in, out) index so a
+-- repeated link is rejected instead of duplicated.
+
+DEFINE TABLE IF NOT EXISTS tag SCHEMAFULL;
+DEFINE FIELD IF NOT EXISTS name ON TABLE tag TYPE string;
+DEFINE FIELD IF NOT EXISTS color ON TABLE tag TYPE option<string>;
+DEFINE FIELD IF NOT EXISTS created ON tag DEFAULT time::now() VALUE $before OR time::now();
+DEFINE FIELD IF NOT EXISTS updated ON tag DEFAULT time::now() VALUE time::now();
+DEFINE INDEX IF NOT EXISTS idx_tag_name ON TABLE tag FIELDS name UNIQUE;
+
+DEFINE TABLE IF NOT EXISTS tagged
+TYPE RELATION
+FROM notebook|source|note TO tag;
+DEFINE INDEX IF NOT EXISTS idx_tagged_unique ON TABLE tagged FIELDS in, out UNIQUE;
+
+DEFINE TABLE IF NOT EXISTS collection SCHEMAFULL;
+DEFINE FIELD IF NOT EXISTS name ON TABLE collection TYPE string;
+DEFINE FIELD IF NOT EXISTS description ON TABLE collection TYPE option<string>;
+DEFINE FIELD IF NOT EXISTS created ON collection DEFAULT time::now() VALUE $before OR time::now();
+DEFINE FIELD IF NOT EXISTS updated ON collection DEFAULT time::now() VALUE time::now();
+DEFINE INDEX IF NOT EXISTS idx_collection_name ON TABLE collection FIELDS name UNIQUE;
+
+DEFINE TABLE IF NOT EXISTS in_collection
+TYPE RELATION
+FROM notebook TO collection;
+DEFINE INDEX IF NOT EXISTS idx_in_collection_unique ON TABLE in_collection FIELDS in, out UNIQUE;

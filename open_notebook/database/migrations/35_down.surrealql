@@ -1,0 +1,6 @@
+-- Rollback of migration 35: tags and collections (labels only; no notebook,
+-- source or note is removed).
+REMOVE TABLE IF EXISTS in_collection;
+REMOVE TABLE IF EXISTS collection;
+REMOVE TABLE IF EXISTS tagged;
+REMOVE TABLE IF EXISTS tag;
