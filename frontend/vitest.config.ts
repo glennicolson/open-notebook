@@ -21,8 +21,18 @@ export default defineConfig({
     },
     coverage: {
       provider: 'v8',
-      reporter: ['text', 'json', 'html']
+      reporter: ['text', 'json', 'html'],
       // Note: reportsDirectory is NOT specified - vitest uses its default location
+      // Coverage floor: `npm run test:coverage` (what CI runs) fails below
+      // these. Set a little under the measured values; raise them as coverage
+      // grows, don't lower them to get a change in
+      // (docs/7-DEVELOPMENT/testing.md#coverage-floors).
+      thresholds: {
+        statements: 56,
+        branches: 55,
+        functions: 45,
+        lines: 56
+      }
     }
   }
 })
