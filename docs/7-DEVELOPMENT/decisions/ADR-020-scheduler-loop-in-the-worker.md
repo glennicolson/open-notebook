@@ -22,7 +22,7 @@ Requirements: no new service to deploy, survive restarts, tolerate two processes
 - **Work stays a command.** The loop only decides when. It submits `run_watcher` or `run_briefing`, which run as ordinary jobs. Both use `max_attempts: 1`, like podcast generation, because a retry could add the same items or write the same briefing twice; the next tick is the retry. Watchers also de-duplicate per item (`watcher_item`, unique on watcher and external id), so an overlap adds nothing twice.
 - **Where it runs.** `OPEN_NOTEBOOK_SCHEDULER` chooses: `worker` (default) starts the loop in a daemon thread when the worker process imports `commands`; `api` starts it as a task in the API's lifespan; `off` disables it, leaving "Run now" as the only trigger. `OPEN_NOTEBOOK_SCHEDULER_INTERVAL` sets the tick in seconds (default 30, minimum 5).
 
-The worker gets a thread with its own event loop because surreal-commands owns the worker's loop and offers no startup hook. Database calls open one connection each ([ADR-003](ADR-003-streamlit-to-nextjs.md)), so the two loops share nothing.
+The worker gets a thread with its own event loop because surreal-commands owns the worker's loop and offers no startup hook. Every `repo_*` call opens and closes its own database connection, so the two loops share nothing.
 
 ## Alternatives considered
 

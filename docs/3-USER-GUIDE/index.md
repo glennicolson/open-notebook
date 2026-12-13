@@ -29,6 +29,8 @@ What each feature needs:
 | [Interface Overview](interface-overview.md) | The sidebar, the notebook page, the source view, keyboard shortcuts |
 | [API Configuration](api-configuration.md) | Connecting AI providers, syncing models, default model assignments |
 | [Adding Sources](adding-sources.md) | The Add Source wizard, file types, processing status, failures |
+| [Discover Sources](discover-sources.md) | Searching the web and academic catalogs for sources, SearXNG setup, research reports |
+| [Feeds and Briefings](feeds-and-briefings.md) | RSS, folder and Zotero feeds that add sources on their own, scheduled briefings |
 | [Content Processing Engines](content-processing-engines.md) | How files and URLs are extracted (Docling, Firecrawl, Jina, Crawl4AI, OCR) |
 | [Transformations](transformations.md) | Generating insights from sources, built-in and custom transformations |
 | [Chat Effectively](chat-effectively.md) | Notebook chat, context levels, sessions, model choice, source chat |
@@ -36,6 +38,7 @@ What each feature needs:
 | [Working with Notes](working-with-notes.md) | Writing notes and saving AI answers |
 | [Search and Ask](search.md) | Text and vector search, and Ask across your knowledge base |
 | [Creating Podcasts](creating-podcasts.md) | Generating episodes, episode and speaker profiles |
+| [Subscribe in a Podcast App](podcast-feed.md) | The private podcast feed, replacing and turning off its link |
 
 ---
 
