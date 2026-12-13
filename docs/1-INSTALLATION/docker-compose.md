@@ -47,7 +47,7 @@ openssl rand -hex 32                                   # macOS, Linux
 OPEN_NOTEBOOK_ENCRYPTION_KEY=<generated-key>
 ```
 
-Editing the `OPEN_NOTEBOOK_ENCRYPTION_KEY` line in `docker-compose.yml` is a valid alternative. When neither is set, the file falls back to `change-me-to-a-secret-string`. Replace that placeholder.
+Editing the `OPEN_NOTEBOOK_ENCRYPTION_KEY` line in `docker-compose.yml` is a valid alternative. When neither is set, the file falls back to `change-me-to-a-secret-string`. That value is public, so Open Notebook refuses to save provider credentials while it is in use (**Manage → Models** tells you so): set your own key before you add a provider. Credentials that an older install already saved under the placeholder can still be read.
 
 Open Notebook uses this key to encrypt the provider API keys it stores.
 
@@ -55,12 +55,21 @@ Open Notebook uses this key to encrypt the provider API keys it stores.
 
 ## Step 3: Decide who can reach it
 
-The shipped file publishes ports `8502` (UI) and `5055` (API) on **all network interfaces**, and authentication is off until you set a password. If other people or devices can reach this machine (shared network, server, VPS), do one of these **before starting**:
+The shipped file publishes ports `8502` (UI) and `5055` (API) on **this machine only** (`127.0.0.1`), and authentication is off until you set a password. That is the right setup for one person on their own computer: nothing else on the network can reach the app.
 
-- **Keep it on this machine only:** in `docker-compose.yml`, change the two port lines of the `open_notebook` service to `"127.0.0.1:8502:8502"` and `"127.0.0.1:5055:5055"`.
-- **Require a password:** set `OPEN_NOTEBOOK_PASSWORD` in the same `.env` file, to a different generated value. Adding it on the `open_notebook` service in `docker-compose.yml` is a valid alternative. Leave it unset to leave authentication off.
+- **Keep it on this machine only:** nothing to do.
+- **Use it from other devices** (phone, another computer, a server you reach over the network): set a password first, then publish the ports. Both go in the same `.env` file:
 
-See [Access from another machine](#access-from-another-machine) if you do want to use it from other devices.
+  ```text
+  OPEN_NOTEBOOK_PASSWORD=<a different generated value>
+  OPEN_NOTEBOOK_BIND_ADDRESS=0.0.0.0
+  ```
+
+  `0.0.0.0` means every network interface; use one address (for example `192.168.1.50`) to publish on that interface only. Without a password, anyone who can reach the ports can use the app and its stored provider keys.
+
+> **Upgrading?** Compose files downloaded before this change published both ports on all interfaces. If you replace your `docker-compose.yml` with the current one and used the app from another device, add `OPEN_NOTEBOOK_BIND_ADDRESS=0.0.0.0` to `.env` to keep that working.
+
+See [Access from another machine](#access-from-another-machine) for the details.
 
 ## Step 4: Start Open Notebook
 
@@ -179,10 +188,20 @@ An all-in-one image also exists but is deprecated. See [Single Container](single
 
 ## Access from another machine
 
+The shipped compose file publishes ports `8502` and `5055` on `127.0.0.1` only, so the first step is to publish them on the network: set `OPEN_NOTEBOOK_BIND_ADDRESS=0.0.0.0` (or one interface address) in the `.env` file next to `docker-compose.yml` and run `docker compose up -d`. The two port lines read that variable:
+
+```yaml
+    ports:
+      - "${OPEN_NOTEBOOK_BIND_ADDRESS:-127.0.0.1}:8502:8502"  # Web UI
+      - "${OPEN_NOTEBOOK_BIND_ADDRESS:-127.0.0.1}:5055:5055"  # REST API
+```
+
 By default the browser loads the UI from port `8502` and then calls the API directly on port `5055` of the same host name. So for access from another machine, either:
 
 - make **both** ports `8502` and `5055` reachable, or
 - set `API_URL` to the address you open the UI with (for example `- API_URL=http://192.168.1.50:8502`). The browser then sends API calls through the UI server, and only port `8502` needs to be reachable.
+
+Behind a reverse proxy on the same host, leave the ports on `127.0.0.1`: the proxy reaches them there.
 
 Authentication is off unless you set `OPEN_NOTEBOOK_PASSWORD`, so set it whenever the ports are reachable from other machines (see [Step 3](#step-3-decide-who-can-reach-it)). For HTTPS and domains, see [Reverse Proxy](../5-CONFIGURATION/reverse-proxy.md) and [Security](../5-CONFIGURATION/security.md).
 

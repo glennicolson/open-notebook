@@ -77,8 +77,8 @@ body:
           open_notebook:
             image: lfnovo/open_notebook:v1-latest-single
             ports:
-              - "8502:8502"
-              - "5055:5055"
+              - "${OPEN_NOTEBOOK_BIND_ADDRESS:-127.0.0.1}:8502:8502"
+              - "${OPEN_NOTEBOOK_BIND_ADDRESS:-127.0.0.1}:5055:5055"
             environment:
               - OPENAI_API_KEY=sk-***REDACTED***
             ...

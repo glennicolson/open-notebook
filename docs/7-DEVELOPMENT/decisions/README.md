@@ -58,5 +58,6 @@ What this makes easier, what it makes harder, what to watch. (bullets)
 | [ADR-015](ADR-015-graph-streamed-chat-turns.md) | Chat turns stream from inside the graph, over an async bridge to the SQLite checkpointer | Accepted |
 | [ADR-016](ADR-016-citation-rendering-remark-plugin.md) | Citations render through one remark plugin, not per-surface string pre-processing | Accepted |
 | [ADR-017](ADR-017-login-sessions.md) | Login sessions instead of the password as bearer token | Accepted |
+| [ADR-018](ADR-018-safe-by-default-install.md) | Safe-by-default install: localhost ports and no saves under the example key | Accepted |
 | [PDR-001](PDR-001-single-user-first.md) | Single-user first; don't preclude multi-user | Accepted |
 | [PDR-002](PDR-002-provider-agnostic-core.md) | Provider-agnostic core by default | Accepted |

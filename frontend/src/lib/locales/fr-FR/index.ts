@@ -205,6 +205,10 @@ export const frFR = {
   authSession: {
     tooManyAttempts: "Trop de tentatives de connexion échouées. Réessayez dans {{seconds}} s.",
   },
+  credentialSafety: {
+    placeholderKeyRefused: "Non enregistré : cette instance utilise encore la clé de chiffrement publique d'exemple. Définissez OPEN_NOTEBOOK_ENCRYPTION_KEY avec une valeur privée (par exemple avec openssl rand -hex 32), redémarrez Open Notebook, puis enregistrez à nouveau.",
+    savingDisabled: "L'enregistrement des identifiants de fournisseur est désactivé tant que vous n'avez pas défini de clé privée.",
+  },
   navigation: {
     collect: "Collecter",
     process: "Traiter",

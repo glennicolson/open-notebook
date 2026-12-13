@@ -90,7 +90,7 @@ services:
       - OPEN_NOTEBOOK_PASSWORD=<generated-password>
       # plus the SURREAL_* variables from the shipped file
     ports:
-      - "127.0.0.1:8502:8502"   # local access only; nginx uses the compose network
+      - "127.0.0.1:8502:8502"   # local access only (the shipped default); nginx uses the compose network
     volumes:
       - ./notebook_data:/app/data
 

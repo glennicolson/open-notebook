@@ -205,6 +205,10 @@ export const itIT = {
   authSession: {
     tooManyAttempts: "Troppi tentativi di accesso non riusciti. Riprova tra {{seconds}} s.",
   },
+  credentialSafety: {
+    placeholderKeyRefused: "Non salvato: questa istanza usa ancora la chiave di crittografia pubblica di esempio. Imposta OPEN_NOTEBOOK_ENCRYPTION_KEY su un valore privato (ad esempio con openssl rand -hex 32), riavvia Open Notebook e salva di nuovo.",
+    savingDisabled: "Il salvataggio delle credenziali dei provider è disattivato finché non imposti una chiave privata.",
+  },
   navigation: {
     collect: "Raccogli",
     process: "Elabora",

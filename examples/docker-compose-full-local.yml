@@ -75,8 +75,13 @@ services:
   open_notebook:
     image: lfnovo/open_notebook:v1-latest
     ports:
-      - "8502:8502"
-      - "5055:5055"
+      # Published on this machine only (127.0.0.1) by default. To reach the
+      # UI and API from other devices, set OPEN_NOTEBOOK_BIND_ADDRESS=0.0.0.0
+      # (or one specific interface address) in a .env file next to this file,
+      # and set OPEN_NOTEBOOK_PASSWORD first: without a password, anyone who
+      # can reach these ports can use the app and its stored provider keys.
+      - "${OPEN_NOTEBOOK_BIND_ADDRESS:-127.0.0.1}:8502:8502"
+      - "${OPEN_NOTEBOOK_BIND_ADDRESS:-127.0.0.1}:5055:5055"
     environment:
       # Encryption key and password. Put a generated key in a .env file next
       # to this file (see .env.example). The fallback below is the public

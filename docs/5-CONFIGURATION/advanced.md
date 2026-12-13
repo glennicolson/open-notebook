@@ -57,8 +57,8 @@ Change the host side of the mapping:
 services:
   open_notebook:
     ports:
-      - "8001:8502"   # UI now at http://localhost:8001
-      - "5055:5055"
+      - "${OPEN_NOTEBOOK_BIND_ADDRESS:-127.0.0.1}:8001:8502"   # UI now at http://localhost:8001
+      - "${OPEN_NOTEBOOK_BIND_ADDRESS:-127.0.0.1}:5055:5055"
 ```
 
 The API address is still auto-detected as `<host>:5055`, so nothing else changes.
@@ -69,8 +69,8 @@ The API address is still auto-detected as `<host>:5055`, so nothing else changes
 services:
   open_notebook:
     ports:
-      - "8502:8502"
-      - "5056:5055"   # API published on 5056
+      - "${OPEN_NOTEBOOK_BIND_ADDRESS:-127.0.0.1}:8502:8502"
+      - "${OPEN_NOTEBOOK_BIND_ADDRESS:-127.0.0.1}:5056:5055"   # API published on 5056
     environment:
       - API_URL=http://localhost:5056   # the address the browser uses
 ```

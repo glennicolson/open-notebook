@@ -160,7 +160,7 @@ With `CORS_ORIGINS` unset, the default depends on `OPEN_NOTEBOOK_PASSWORD`. With
 
 `OPEN_NOTEBOOK_ENCRYPTION_KEY` is used to encrypt API keys stored in SurrealDB. In production:
 
-- Set a strong, unique, high-entropy key (not a short word, a reused password, or the `change-me-to-a-secret-string` placeholder from the example compose file). The key is stretched with PBKDF2-HMAC-SHA256 (600k iterations), which slows brute force but cannot save a guessable passphrase — entropy is the actual security.
+- Set a strong, unique, high-entropy key (not a short word or a reused password). The `change-me-to-a-secret-string` placeholder from the example compose file is rejected on save: `Credential.save()` raises `ConfigurationError` through `require_private_encryption_key()` ([ADR-018](decisions/ADR-018-safe-by-default-install.md)); new code that stores a secret must go through it. The key is stretched with PBKDF2-HMAC-SHA256 (600k iterations), which slows brute force but cannot save a guessable passphrase — entropy is the actual security.
 - Use Docker secrets via `OPEN_NOTEBOOK_ENCRYPTION_KEY_FILE` when possible
 - Never log or expose this value
 - After upgrading, run the one-shot `POST /api/credentials/migrate-encryption` pass to rewrite pre-existing keys into the versioned format. Back up the database first: the new format is forward-breaking — versions predating the migration cannot read it (see CHANGELOG).

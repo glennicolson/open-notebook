@@ -205,6 +205,10 @@ export const bnIN = {
   authSession: {
     tooManyAttempts: "অনেকবার সাইন ইন ব্যর্থ হয়েছে। {{seconds}} সেকেন্ড পরে আবার চেষ্টা করুন।",
   },
+  credentialSafety: {
+    placeholderKeyRefused: "সংরক্ষণ করা হয়নি: এই ইনস্ট্যান্স এখনও সর্বজনীন উদাহরণ এনক্রিপশন কী ব্যবহার করছে। OPEN_NOTEBOOK_ENCRYPTION_KEY-তে একটি ব্যক্তিগত মান সেট করুন (যেমন openssl rand -hex 32 থেকে), Open Notebook রিস্টার্ট করুন, তারপর আবার সংরক্ষণ করুন।",
+    savingDisabled: "আপনি একটি ব্যক্তিগত কী সেট না করা পর্যন্ত প্রোভাইডার ক্রেডেনশিয়াল সংরক্ষণ বন্ধ থাকবে।",
+  },
   navigation: {
     collect: "সংগ্রহ",
     process: "প্রক্রিয়া",

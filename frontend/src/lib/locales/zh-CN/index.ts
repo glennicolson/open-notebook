@@ -205,6 +205,10 @@ export const zhCN = {
   authSession: {
     tooManyAttempts: "登录失败次数过多。请在 {{seconds}} 秒后重试。",
   },
+  credentialSafety: {
+    placeholderKeyRefused: "未保存:此实例仍在使用公开的示例加密密钥。请将 OPEN_NOTEBOOK_ENCRYPTION_KEY 设置为私有值(例如使用 openssl rand -hex 32 生成),重启 Open Notebook 后再次保存。",
+    savingDisabled: "在设置私有密钥之前,无法保存提供商凭据。",
+  },
   navigation: {
     collect: "采集",
     process: "处理",

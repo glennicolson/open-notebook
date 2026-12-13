@@ -27,8 +27,23 @@ from typing import Optional
 from cryptography.fernet import Fernet, InvalidToken
 from loguru import logger
 
+from open_notebook.exceptions import ConfigurationError
+
 # Public placeholder shipped in the example Compose configuration.
 DEFAULT_ENCRYPTION_KEY = "change-me-to-a-secret-string"
+
+# Shown when a credential save is refused because the key is the placeholder.
+# The frontend maps the first sentence to a translated message
+# (ERROR_MAP in frontend/src/lib/utils/error-handler.ts); keep them in step.
+PLACEHOLDER_KEY_MESSAGE = (
+    "OPEN_NOTEBOOK_ENCRYPTION_KEY is still the public example value "
+    f"({DEFAULT_ENCRYPTION_KEY}), so a credential saved now could be decrypted "
+    "by anyone. Generate a private key (for example: openssl rand -hex 32), "
+    "set OPEN_NOTEBOOK_ENCRYPTION_KEY to it (with Docker Compose: in the .env "
+    "file next to docker-compose.yml), restart with `docker compose up -d`, "
+    "then save again. Credentials already stored with the example key must "
+    "be re-created after the change."
+)
 
 
 def get_secret_from_env(var_name: str) -> Optional[str]:
@@ -90,6 +105,26 @@ def _get_or_create_encryption_key() -> str:
         "Set this environment variable to any secret string to enable "
         "encrypted storage of API keys in the database."
     )
+
+
+def is_placeholder_encryption_key() -> bool:
+    """Whether the configured key is the public example value."""
+    return get_secret_from_env("OPEN_NOTEBOOK_ENCRYPTION_KEY") == DEFAULT_ENCRYPTION_KEY
+
+
+def require_private_encryption_key() -> None:
+    """
+    Refuse to store a new secret under the public example key.
+
+    Called on every credential save. Reading stays possible, so an install
+    that already stored credentials under the placeholder can still use and
+    list them while the operator moves to a private key.
+
+    Raises:
+        ConfigurationError: If OPEN_NOTEBOOK_ENCRYPTION_KEY is the placeholder.
+    """
+    if is_placeholder_encryption_key():
+        raise ConfigurationError(PLACEHOLDER_KEY_MESSAGE)
 
 
 # Lazy-loaded encryption key: initialized on first use, not at import time.

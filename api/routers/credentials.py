@@ -31,6 +31,7 @@ from api.credentials_service import (
     get_provider_status,
     register_models,
     require_encryption_key,
+    require_private_encryption_key,
     validate_url,
 )
 from api.credentials_service import (
@@ -172,6 +173,8 @@ async def create_credential(request: CreateCredentialRequest):
         require_encryption_key()
     except ValueError as e:
         raise _handle_value_error(e)
+    # Typed ConfigurationError (422): explains how to set a private key.
+    require_private_encryption_key()
 
     # Validate all URL fields
     for url_field in [
@@ -241,6 +244,8 @@ async def update_credential(credential_id: str, request: UpdateCredentialRequest
         require_encryption_key()
     except ValueError as e:
         raise _handle_value_error(e)
+    # Typed ConfigurationError (422): explains how to set a private key.
+    require_private_encryption_key()
 
     # Validate all URL fields being updated
     for url_field in [

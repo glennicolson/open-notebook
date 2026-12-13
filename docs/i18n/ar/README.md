@@ -137,7 +137,7 @@ curl -o docker-compose.yml https://raw.githubusercontent.com/lfnovo/open-noteboo
 
 إلى قيمة سرية طويلة وعشوائية تولّدها بنفسك (مثلًا باستخدام `openssl rand -hex 32`؛ أو [خيارات أخرى](../../1-INSTALLATION/docker-compose.md#step-2-set-your-encryption-key)). يُشفِّر هذا المفتاح مفاتيح API التي تخزّنها، فاحتفظ به.
 
-> **شبكة مشتركة أو خادم؟** يُنشَر منفذا واجهة المستخدم (`8502`) وواجهة API (`5055`) على جميع واجهات الشبكة، ولا توجد كلمة مرور افتراضيًا. إذا كان بإمكان أجهزة أخرى الوصول إلى هذا الجهاز، فقبل التشغيل غيّر سطرَي المنفذين هذين إلى `"127.0.0.1:8502:8502"` و`"127.0.0.1:5055:5055"`، أو أضف <code dir="ltr">- OPEN_NOTEBOOK_PASSWORD=your-password</code> إلى كتلة <code dir="ltr">environment:</code>.
+> **تريد استخدامه من جهاز آخر؟** يُنشَر منفذا واجهة المستخدم (`8502`) وواجهة API (`5055`) افتراضيًا على هذا الجهاز فقط (`127.0.0.1`)، ولا توجد كلمة مرور افتراضيًا. لفتحهما على الشبكة، عيّن قبل التشغيل في ملف <code dir="ltr">.env</code> المجاور لملف <code dir="ltr">docker-compose.yml</code> القيمة <code dir="ltr">OPEN_NOTEBOOK_PASSWORD</code> أولًا ثم <code dir="ltr">OPEN_NOTEBOOK_BIND_ADDRESS=0.0.0.0</code>. التفاصيل: [Access from another machine](../../1-INSTALLATION/docker-compose.md#access-from-another-machine).
 
 ### الخطوة 3: شغّل الخدمات
 

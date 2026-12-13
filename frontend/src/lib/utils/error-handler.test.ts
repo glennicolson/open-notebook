@@ -13,6 +13,17 @@ describe('getApiErrorMessage', () => {
     }
   )
 
+  // Credential saves refused under the public example encryption key: the
+  // API message starts with a fixed sentence and continues with instructions.
+  it('maps the placeholder-encryption-key refusal to its translated message', () => {
+    const detail =
+      'OPEN_NOTEBOOK_ENCRYPTION_KEY is still the public example value ' +
+      '(change-me-to-a-secret-string), so a credential saved now could be decrypted by anyone.'
+    expect(getApiErrorMessage(detail, t, 'common.error')).toBe(
+      't:credentialSafety.placeholderKeyRefused'
+    )
+  })
+
   it('falls back to the given key when there is no server detail', () => {
     // SourceDetailContent passes '' for a network error with no response.
     expect(getApiErrorMessage('', t, 'common.error')).toBe('t:common.error')

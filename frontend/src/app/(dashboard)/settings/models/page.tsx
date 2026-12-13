@@ -131,6 +131,7 @@ export default function ApiKeysPage() {
                 </button>
               </AlertTitle>
               <AlertDescription className="text-warn">
+                {t('credentialSafety.savingDisabled')}{' '}
                 {t('securityWarnings.defaultKeyDescription')}{' '}
                 <a
                   href="https://github.com/lfnovo/open-notebook/blob/main/docs/5-CONFIGURATION/security.md"

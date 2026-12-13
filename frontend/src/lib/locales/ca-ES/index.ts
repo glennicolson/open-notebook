@@ -205,6 +205,10 @@ export const caES = {
   authSession: {
     tooManyAttempts: "Massa intents d'inici de sessió fallits. Torna-ho a provar d'aquí a {{seconds}} s.",
   },
+  credentialSafety: {
+    placeholderKeyRefused: "No s'ha desat: aquesta instància encara fa servir la clau de xifratge pública d'exemple. Defineix OPEN_NOTEBOOK_ENCRYPTION_KEY amb un valor privat (per exemple amb openssl rand -hex 32), reinicia Open Notebook i torna a desar.",
+    savingDisabled: "No es poden desar credencials de proveïdors fins que defineixis una clau privada.",
+  },
   navigation: {
     collect: "Recull",
     process: "Processa",

@@ -32,7 +32,7 @@ Don't copy an example value from any guide, including this one.
 
 - **The key has no default.** Without it you can't save credentials: **Manage → Models** shows "Encryption key not configured" and the API logs `OPEN_NOTEBOOK_ENCRYPTION_KEY not set. API key encryption will fail until this is configured.`
 - **Use a generated value.** Any string is accepted, but PBKDF2 only slows down guessing; it can't save a short, common or published passphrase.
-- **Replace the placeholder.** The shipped `docker-compose.yml` sets `change-me-to-a-secret-string`. That value is public. While it is in use the API logs a warning at startup and **Manage → Models** shows a banner.
+- **Replace the placeholder.** The shipped `docker-compose.yml` falls back to `change-me-to-a-secret-string` when no key is set. That value is public, so while it is in use the API **refuses to save provider credentials** (create, edit and the environment-variable migration answer `422` with instructions, shown in the UI), logs a warning at startup, and **Manage → Models** shows a banner. Credentials saved under the placeholder by an older version can still be read and used; after you set a private key they show **Decryption Error** and must be re-created.
 - **Don't change it once credentials are saved.** Keys encrypted with the old value can't be decrypted with the new one. Each affected credential shows **Decryption Error** in Manage → Models; delete and re-create it. There is no key-rotation command.
 - **Keep it apart from your backups.** A database backup plus the key gives access to every stored provider key.
 
@@ -185,14 +185,15 @@ Full API documentation: `http://localhost:5055/docs` on your instance, or [API R
 ### Network exposure
 
 - **Don't publish SurrealDB.** The shipped compose file binds it to `127.0.0.1:8000`. It uses `root`/`root` unless you set `SURREAL_USER` and `SURREAL_PASSWORD` (in `.env`, which the compose file passes to both services).
-- **Put a reverse proxy with HTTPS in front** and bind the app ports to localhost so only the proxy can reach them. The session token travels in a header on every request and the password in the login request, so plain HTTP exposes both. See [Reverse Proxy](reverse-proxy.md).
+- **The app ports are published on `127.0.0.1` by default.** The shipped compose file and the examples under `examples/` read `OPEN_NOTEBOOK_BIND_ADDRESS` (default `127.0.0.1`) for ports 8502 and 5055. Set it to `0.0.0.0` or one interface address only after setting a password. A compose file downloaded before this default existed publishes on all interfaces: check its `ports:` lines.
+- **Put a reverse proxy with HTTPS in front** and keep the app ports on localhost so only the proxy can reach them. The session token travels in a header on every request and the password in the login request, so plain HTTP exposes both. See [Reverse Proxy](reverse-proxy.md).
 
 ```yaml
 services:
   open_notebook:
     ports:
-      - "127.0.0.1:8502:8502"
-      - "127.0.0.1:5055:5055"
+      - "${OPEN_NOTEBOOK_BIND_ADDRESS:-127.0.0.1}:8502:8502"   # the shipped default
+      - "${OPEN_NOTEBOOK_BIND_ADDRESS:-127.0.0.1}:5055:5055"
 ```
 
 ```bash

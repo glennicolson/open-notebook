@@ -20,9 +20,9 @@ curl -o docker-compose.yml https://raw.githubusercontent.com/lfnovo/open-noteboo
 
 (On Windows PowerShell, use `curl.exe`.)
 
-Create a `.env` file next to `docker-compose.yml` and set `OPEN_NOTEBOOK_ENCRYPTION_KEY` to a long random secret you generate yourself, for example with `openssl rand -hex 32` (Windows: see [Set your encryption key](../1-INSTALLATION/docker-compose.md#step-2-set-your-encryption-key)). The shipped compose file reads it from `.env`. Editing that line in `docker-compose.yml` is a valid alternative. Don't reuse an example value. When neither is set, the file falls back to `change-me-to-a-secret-string`.
+Create a `.env` file next to `docker-compose.yml` and set `OPEN_NOTEBOOK_ENCRYPTION_KEY` to a long random secret you generate yourself, for example with `openssl rand -hex 32` (Windows: see [Set your encryption key](../1-INSTALLATION/docker-compose.md#step-2-set-your-encryption-key)). The shipped compose file reads it from `.env`. Editing that line in `docker-compose.yml` is a valid alternative. Don't reuse an example value. When neither is set, the file falls back to `change-me-to-a-secret-string`, and Open Notebook refuses to save provider configurations until you set your own key.
 
-> **Shared network or server?** The shipped file publishes the UI (`8502`) and API (`5055`) on all network interfaces, and there is no password by default. If other devices can reach this machine, do one of these before starting: change the two `open_notebook` port lines to `"127.0.0.1:8502:8502"` and `"127.0.0.1:5055:5055"`, or set `OPEN_NOTEBOOK_PASSWORD` in the same `.env` file.
+> **Want to use it from another device?** The shipped file publishes the UI (`8502`) and API (`5055`) on this machine only (`127.0.0.1`), and there is no password by default. To open it up, set `OPEN_NOTEBOOK_PASSWORD` and then `OPEN_NOTEBOOK_BIND_ADDRESS=0.0.0.0` in the same `.env` file before starting. See [Access from another machine](../1-INSTALLATION/docker-compose.md#access-from-another-machine).
 
 ## Step 2: Add the Ollama service (1 min)
 

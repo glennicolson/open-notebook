@@ -22,7 +22,7 @@ The browser sets both `Origin` and `Host`, so a page on another site normally ca
 
 - **Require a password**: rejected; it breaks first-run on a laptop, the main use case.
 - **Localhost-only default**: rejected; it breaks the default UI opened from another machine (see Context).
-- **Bind the default compose ports to `127.0.0.1`**: not adopted here. It protects against the network, not against web pages in the user's browser, and it breaks LAN and VPS installs that reach port 8502 today.
+- **Bind the default compose ports to `127.0.0.1`**: not adopted here (adopted later, as a separate protection against the network, in [ADR-018](ADR-018-safe-by-default-install.md)). It protects against the network, not against web pages in the user's browser, and it breaks LAN and VPS installs that reach port 8502 today.
 - **Keep `*` and only document it**: rejected; the cross-site read needs no misconfiguration at all.
 
 ## Consequences

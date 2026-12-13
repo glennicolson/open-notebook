@@ -120,7 +120,7 @@ Bu, bu depodaki resmî [docker-compose.yml](../../../docker-compose.yml) dosyas�
 ```
 kendi oluşturduğunuz uzun ve rastgele bir gizli değerle değiştirin (örneğin `openssl rand -hex 32` ile; [diğer seçenekler](../../1-INSTALLATION/docker-compose.md#step-2-set-your-encryption-key)). Bu anahtar, kaydettiğiniz API anahtarlarını şifreler; onu saklayın.
 
-> **Paylaşılan ağ veya sunucu mu?** Arayüz (`8502`) ve API (`5055`) tüm ağ arayüzlerinde yayınlanır ve varsayılan olarak parola yoktur. Başka cihazlar bu makineye erişebiliyorsa, başlatmadan önce bu iki port satırını `"127.0.0.1:8502:8502"` ve `"127.0.0.1:5055:5055"` olarak değiştirin ya da `environment:` bloğuna `- OPEN_NOTEBOOK_PASSWORD=your-password` ekleyin.
+> **Başka bir cihazdan mı kullanmak istiyorsunuz?** Arayüz (`8502`) ve API (`5055`) varsayılan olarak yalnızca bu makinede (`127.0.0.1`) yayınlanır ve parola yoktur. Ağa açmak için, başlatmadan önce `docker-compose.yml` dosyasının yanındaki `.env` dosyasında önce `OPEN_NOTEBOOK_PASSWORD`, ardından `OPEN_NOTEBOOK_BIND_ADDRESS=0.0.0.0` değerini ayarlayın. Ayrıntılar: [Access from another machine](../../1-INSTALLATION/docker-compose.md#access-from-another-machine).
 
 ### Adım 3: Servisleri başlatın
 ```bash

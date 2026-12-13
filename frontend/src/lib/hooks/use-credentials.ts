@@ -9,7 +9,7 @@ import {
 } from '@/lib/api/credentials'
 import { useToast } from '@/lib/hooks/use-toast'
 import { useTranslation } from '@/lib/hooks/use-translation'
-import { getApiErrorKey } from '@/lib/utils/error-handler'
+import { getApiErrorKey, getApiErrorMessage } from '@/lib/utils/error-handler'
 import { MODEL_QUERY_KEYS } from '@/lib/hooks/use-models'
 
 export const CREDENTIAL_QUERY_KEYS = {
@@ -94,7 +94,9 @@ export function useCreateCredential() {
     onError: (error: unknown) => {
       toast({
         title: t('common.error'),
-        description: getApiErrorKey(error, t('common.error')),
+        // Shows the API's own explanation (e.g. the refusal to save under the
+        // public example encryption key) instead of a generic error.
+        description: getApiErrorMessage(error, t, 'common.error'),
         variant: 'destructive',
       })
     },
@@ -128,7 +130,9 @@ export function useUpdateCredential() {
     onError: (error: unknown) => {
       toast({
         title: t('common.error'),
-        description: getApiErrorKey(error, t('common.error')),
+        // Shows the API's own explanation (e.g. the refusal to save under the
+        // public example encryption key) instead of a generic error.
+        description: getApiErrorMessage(error, t, 'common.error'),
         variant: 'destructive',
       })
     },
@@ -325,7 +329,9 @@ export function useMigrateFromEnv() {
     onError: (error: unknown) => {
       toast({
         title: t('common.error'),
-        description: getApiErrorKey(error, t('common.error')),
+        // Shows the API's own explanation (e.g. the refusal to save under the
+        // public example encryption key) instead of a generic error.
+        description: getApiErrorMessage(error, t, 'common.error'),
         variant: 'destructive',
       })
     },
@@ -378,7 +384,9 @@ export function useMigrateFromProviderConfig() {
     onError: (error: unknown) => {
       toast({
         title: t('common.error'),
-        description: getApiErrorKey(error, t('common.error')),
+        // Shows the API's own explanation (e.g. the refusal to save under the
+        // public example encryption key) instead of a generic error.
+        description: getApiErrorMessage(error, t, 'common.error'),
         variant: 'destructive',
       })
     },

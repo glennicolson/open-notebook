@@ -72,7 +72,7 @@ Normative rules for working on the Python backend. Architecture and design ratio
 
 | Variable | Meaning |
 |---|---|
-| `OPEN_NOTEBOOK_ENCRYPTION_KEY` (or `_FILE`) | Required for credential storage; any string, no default |
+| `OPEN_NOTEBOOK_ENCRYPTION_KEY` (or `_FILE`) | Required for credential storage; any string, no default. Saving is refused (`ConfigurationError`) while it is the public placeholder `change-me-to-a-secret-string`; reading still works ([ADR-018](../docs/7-DEVELOPMENT/decisions/ADR-018-safe-by-default-install.md)) |
 | `OPEN_NOTEBOOK_CHUNK_SIZE` / `_CHUNK_OVERLAP` | Token-based (default 400 / 15%); restart required |
 | `OPEN_NOTEBOOK_MAX_UPLOAD_SIZE_MB` | Upload cap (default 100) |
 | `CORS_ORIGINS` | Restrict before production |

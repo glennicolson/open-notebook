@@ -6,7 +6,7 @@ The complete list of environment variables Open Notebook and its libraries read.
 
 ## How to set a variable
 
-**Docker Compose:** the shipped `docker-compose.yml` reads four variables from a `.env` file next to it: `OPEN_NOTEBOOK_ENCRYPTION_KEY`, `OPEN_NOTEBOOK_PASSWORD`, `SURREAL_USER` and `SURREAL_PASSWORD`. Everything else goes under the `open_notebook` service's `environment:` block. Then run `docker compose up -d`. `docker compose restart` keeps the old environment, so it does not apply changes.
+**Docker Compose:** the shipped `docker-compose.yml` reads five variables from a `.env` file next to it: `OPEN_NOTEBOOK_ENCRYPTION_KEY`, `OPEN_NOTEBOOK_PASSWORD`, `OPEN_NOTEBOOK_BIND_ADDRESS`, `SURREAL_USER` and `SURREAL_PASSWORD`. Everything else goes under the `open_notebook` service's `environment:` block. Then run `docker compose up -d`. `docker compose restart` keeps the old environment, so it does not apply changes.
 
 ```text
 # .env — these four are the ones the shipped compose file reads.
@@ -50,7 +50,7 @@ Variables read by the frontend (`API_URL`, `INTERNAL_API_URL`, `NEXT_PUBLIC_*`, 
 
 | Variable | Default | Read by | Description |
 |----------|---------|---------|-------------|
-| `OPEN_NOTEBOOK_ENCRYPTION_KEY` | none | API + Worker | Secret used to encrypt AI provider keys in the database. Use a unique high-entropy value you generate, for example with `openssl rand -hex 32`; the PBKDF2 stretching can't protect a guessable one. **Required** to save credentials in Manage → Models. If you change or lose it, stored keys can no longer be decrypted. Do not keep the `change-me-to-a-secret-string` value from the shipped compose file. See [Security](security.md#api-key-encryption) |
+| `OPEN_NOTEBOOK_ENCRYPTION_KEY` | none | API + Worker | Secret used to encrypt AI provider keys in the database. Use a unique high-entropy value you generate, for example with `openssl rand -hex 32`; the PBKDF2 stretching can't protect a guessable one. **Required** to save credentials in Manage → Models. If you change or lose it, stored keys can no longer be decrypted. The shipped compose file falls back to `change-me-to-a-secret-string` when this is unset; that value is public and saving credentials is refused while it is in use. See [Security](security.md#api-key-encryption) |
 | `OPEN_NOTEBOOK_ENCRYPTION_KEY_FILE` | none | API + Worker | Path to a file holding the encryption key (Docker secrets). Checked before `OPEN_NOTEBOOK_ENCRYPTION_KEY` |
 | `OPEN_NOTEBOOK_PASSWORD` | none | API | Password for the UI and the REST API. Unset means authentication is off. See [Security](security.md) |
 | `OPEN_NOTEBOOK_PASSWORD_FILE` | none | API | Path to a file holding the password (Docker secrets). Checked before `OPEN_NOTEBOOK_PASSWORD` |
@@ -85,6 +85,7 @@ With Docker Compose, the shipped compose file reads `OPEN_NOTEBOOK_ENCRYPTION_KE
 
 | Variable | Default | Read by | Description |
 |----------|---------|---------|-------------|
+| `OPEN_NOTEBOOK_BIND_ADDRESS` | `127.0.0.1` | Compose | Host address the shipped `docker-compose.yml` (and the files under `examples/`) publishes ports 8502 and 5055 on. Goes in `.env` next to the compose file; it is not passed to the container. Set `0.0.0.0` (all interfaces) or one interface address to reach the app from other machines, after setting `OPEN_NOTEBOOK_PASSWORD`. See [Access from another machine](../1-INSTALLATION/docker-compose.md#access-from-another-machine) |
 | `API_URL` | auto-detected | Frontend | The API address **as the browser reaches it**. When unset, the frontend uses the host the page was loaded from plus port 5055 (`http://<host>:5055`). Set it behind a reverse proxy (`https://notebook.example.com`, no `/api` suffix) or when the API is not on port 5055. See [Reverse Proxy](reverse-proxy.md#how-the-browser-finds-the-api) |
 | `NEXT_PUBLIC_API_URL` | none | Frontend, Frontend build | Older name for `API_URL`, used only when `API_URL` is unset |
 | `INTERNAL_API_URL` | `http://localhost:5055` | Frontend | Where the Next.js server forwards `/api/*` requests. Only change it if the API is not in the same container |

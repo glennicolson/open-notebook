@@ -205,6 +205,10 @@ export const ruRU = {
   authSession: {
     tooManyAttempts: "Слишком много неудачных попыток входа. Повторите через {{seconds}} с.",
   },
+  credentialSafety: {
+    placeholderKeyRefused: "Не сохранено: этот экземпляр всё ещё использует общедоступный пример ключа шифрования. Задайте в OPEN_NOTEBOOK_ENCRYPTION_KEY собственное значение (например, с помощью openssl rand -hex 32), перезапустите Open Notebook и сохраните снова.",
+    savingDisabled: "Сохранение учётных данных провайдеров отключено, пока вы не зададите собственный ключ.",
+  },
   navigation: {
     collect: "Собрать",
     process: "Обработать",

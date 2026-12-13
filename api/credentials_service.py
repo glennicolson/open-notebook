@@ -30,6 +30,7 @@ from open_notebook.utils.encryption import (
     decrypt_value,
     encrypt_value,
     get_secret_from_env,
+    require_private_encryption_key,
 )
 from open_notebook.utils.ssl_config import httpx_verify_setting
 from open_notebook.utils.url_validation import (
@@ -806,6 +807,7 @@ async def migrate_from_provider_config() -> dict:
     logger.info("=== Starting ProviderConfig migration ===")
 
     require_encryption_key()
+    require_private_encryption_key()
     logger.info("Encryption key verified")
 
     from open_notebook.domain.provider_config import ProviderConfig
@@ -918,6 +920,7 @@ async def migrate_from_env() -> dict:
     )
 
     require_encryption_key()
+    require_private_encryption_key()
     logger.info("Encryption key verified")
 
     from open_notebook.ai.models import Model

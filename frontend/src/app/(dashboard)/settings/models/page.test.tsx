@@ -142,5 +142,7 @@ describe('ApiKeysPage', () => {
     })
     render(<ApiKeysPage />)
     expect(screen.getByText('securityWarnings.defaultKeyTitle')).toBeInTheDocument()
+    // Saving is refused by the API under that key; the banner says so.
+    expect(screen.getByText(/credentialSafety\.savingDisabled/)).toBeInTheDocument()
   })
 })

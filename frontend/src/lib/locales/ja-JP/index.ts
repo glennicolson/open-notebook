@@ -205,6 +205,10 @@ export const jaJP = {
   authSession: {
     tooManyAttempts: "サインインの失敗が多すぎます。{{seconds}} 秒後にもう一度お試しください。",
   },
+  credentialSafety: {
+    placeholderKeyRefused: "保存されませんでした。このインスタンスは公開されているサンプルの暗号化キーをまだ使用しています。OPEN_NOTEBOOK_ENCRYPTION_KEY に独自の値(例: openssl rand -hex 32 の出力)を設定し、Open Notebook を再起動してから、もう一度保存してください。",
+    savingDisabled: "独自のキーを設定するまで、プロバイダーの認証情報は保存できません。",
+  },
   navigation: {
     collect: "収集",
     process: "処理",

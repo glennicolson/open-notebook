@@ -24,7 +24,11 @@ from pydantic import SecretStr, model_validator
 from open_notebook.ai.provider_registry import PROVIDERS
 from open_notebook.database.repository import ensure_record_id, repo_query
 from open_notebook.domain.base import ObjectModel
-from open_notebook.utils.encryption import decrypt_value, encrypt_value
+from open_notebook.utils.encryption import (
+    decrypt_value,
+    encrypt_value,
+    require_private_encryption_key,
+)
 
 _AZURE_API_VERSION_VAR = "AZURE_OPENAI_API_VERSION"
 _NOT_CAPTURED: Any = object()
@@ -345,7 +349,14 @@ class Credential(ObjectModel):
         return data
 
     async def save(self) -> None:
-        """Save credential, handling api_key re-hydration after DB round-trip."""
+        """Save credential, handling api_key re-hydration after DB round-trip.
+
+        Raises ConfigurationError while OPEN_NOTEBOOK_ENCRYPTION_KEY is the
+        public example value: nothing new is stored under a key everyone
+        knows. Loading and decrypting existing records is unaffected.
+        """
+        require_private_encryption_key()
+
         # Remember the original SecretStr before save
         original_api_key = self.api_key
 

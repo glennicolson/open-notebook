@@ -47,7 +47,7 @@ No answer: check `docker compose logs open_notebook` for API errors. A database 
 
 When `API_URL` is not set, the browser uses the host from the address bar plus port 5055. Opening `http://192.168.1.50:8502` makes it call `http://192.168.1.50:5055`. So:
 
-- Port 5055 must be published (`"5055:5055"` in the shipped file) and allowed by the server's firewall.
+- Port 5055 must be published on an address that machine can reach and allowed by the server's firewall. The shipped file publishes ports 8502 and 5055 on `127.0.0.1` only; to use the app from another machine, set `OPEN_NOTEBOOK_BIND_ADDRESS=0.0.0.0` (and a password) in `.env`. See [Access from another machine](../1-INSTALLATION/docker-compose.md#access-from-another-machine).
 - Behind a reverse proxy, the auto-detected `https://your-domain:5055` usually doesn't exist. Set `API_URL=https://your-domain` (no `/api`) in the `open_notebook` environment and run `docker compose up -d`. See [Reverse Proxy](../5-CONFIGURATION/reverse-proxy.md#how-the-browser-finds-the-api).
 - If you published the API on another host port, set `API_URL` to match (`http://<host>:<port>`).
 

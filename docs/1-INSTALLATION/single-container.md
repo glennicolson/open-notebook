@@ -31,8 +31,10 @@ services:
     image: lfnovo/open_notebook:v1-latest-single
     pull_policy: always
     ports:
-      - "8502:8502"  # Web UI
-      - "5055:5055"  # API
+      # This machine only. Use "8502:8502" / "5055:5055" to publish them on
+      # the network, and set OPEN_NOTEBOOK_PASSWORD when you do.
+      - "127.0.0.1:8502:8502"  # Web UI
+      - "127.0.0.1:5055:5055"  # API
     environment:
       - OPEN_NOTEBOOK_ENCRYPTION_KEY=change-me-to-a-secret-string
       - SURREAL_URL=ws://localhost:8000/rpc
@@ -46,7 +48,7 @@ services:
     restart: always
 ```
 
-Replace the encryption key with a long random secret you generate yourself (see [Set your encryption key](docker-compose.md#step-2-set-your-encryption-key)). If other devices can reach this machine, also add `- OPEN_NOTEBOOK_PASSWORD=...` or bind the ports to `127.0.0.1`. Then:
+Replace the encryption key with a long random secret you generate yourself (see [Set your encryption key](docker-compose.md#step-2-set-your-encryption-key)); Open Notebook refuses to save provider credentials while the placeholder is in use. The ports above are published on this machine only. To use the app from other devices, add `- OPEN_NOTEBOOK_PASSWORD=...` and remove the `127.0.0.1:` prefix from the two port lines. Then:
 
 ```bash
 docker compose up -d

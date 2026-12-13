@@ -123,7 +123,7 @@ OPEN_NOTEBOOK_ENCRYPTION_KEY=<generated-key>
 
 Generate the value yourself, for example with `openssl rand -hex 32` (on Windows, see [Set your encryption key](../1-INSTALLATION/docker-compose.md#step-2-set-your-encryption-key)). Don't reuse an example value.
 
-Don't keep the `change-me-to-a-secret-string` placeholder. See [Security](../5-CONFIGURATION/security.md#api-key-encryption).
+Don't keep the `change-me-to-a-secret-string` placeholder: saving a provider configuration is refused while it is in use. See [Security](../5-CONFIGURATION/security.md#api-key-encryption).
 
 ### "Decryption Error"
 

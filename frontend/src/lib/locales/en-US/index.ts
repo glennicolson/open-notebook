@@ -203,6 +203,10 @@ export const enUS = {
   authSession: {
     tooManyAttempts: "Too many failed sign-in attempts. Try again in {{seconds}} s.",
   },
+  credentialSafety: {
+    placeholderKeyRefused: "Not saved: this instance still uses the public example encryption key. Set OPEN_NOTEBOOK_ENCRYPTION_KEY to a private value (for example from openssl rand -hex 32), restart Open Notebook, then save again.",
+    savingDisabled: "Saving provider credentials is disabled until you set a private key.",
+  },
   navigation: {
     collect: "Collect",
     process: "Process",

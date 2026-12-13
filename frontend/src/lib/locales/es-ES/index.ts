@@ -205,6 +205,10 @@ export const esES = {
   authSession: {
     tooManyAttempts: "Demasiados intentos de inicio de sesión fallidos. Inténtalo de nuevo en {{seconds}} s.",
   },
+  credentialSafety: {
+    placeholderKeyRefused: "No se ha guardado: esta instancia todavía usa la clave de cifrado pública de ejemplo. Define OPEN_NOTEBOOK_ENCRYPTION_KEY con un valor privado (por ejemplo con openssl rand -hex 32), reinicia Open Notebook y vuelve a guardar.",
+    savingDisabled: "No se pueden guardar credenciales de proveedores hasta que definas una clave privada.",
+  },
   navigation: {
     collect: "Recopilar",
     process: "Procesar",

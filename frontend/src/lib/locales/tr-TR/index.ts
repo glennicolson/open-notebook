@@ -205,6 +205,10 @@ export const trTR = {
   authSession: {
     tooManyAttempts: "Çok fazla başarısız oturum açma denemesi. {{seconds}} sn sonra tekrar deneyin.",
   },
+  credentialSafety: {
+    placeholderKeyRefused: "Kaydedilmedi: bu kurulum hâlâ herkese açık örnek şifreleme anahtarını kullanıyor. OPEN_NOTEBOOK_ENCRYPTION_KEY değişkenine özel bir değer verin (örneğin openssl rand -hex 32 ile), Open Notebook'u yeniden başlatın ve tekrar kaydedin.",
+    savingDisabled: "Özel bir anahtar belirleyene kadar sağlayıcı kimlik bilgileri kaydedilemez.",
+  },
   navigation: {
     collect: "Topla",
     process: "İşle",
