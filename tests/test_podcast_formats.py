@@ -19,7 +19,9 @@ CON = {"name": "Daniel", "backstory": "Journalist", "personality": "Skeptical"}
 
 
 def render(name, briefing="Cover the main points.", speakers=None, segments=4):
-    return render_format_briefing(name, briefing, speakers or [HOST], segments, "English")
+    return render_format_briefing(
+        name, briefing, speakers or [HOST], segments, "English"
+    )
 
 
 def test_the_four_formats_exist_and_each_has_a_template():
@@ -114,7 +116,7 @@ class TestSeedMigration:
     def test_one_profile_per_format_with_a_fitting_speaker_profile(self):
         for name in PODCAST_FORMATS:
             assert f'format: "{name}"' in self.sql
-        assert self.sql.count("name: \"debate_duo\"") == 1
+        assert self.sql.count('name: "debate_duo"') == 1
         debate = self.sql[self.sql.index('name: "debate",') :]
         assert "speaker_config: $debaters" in debate[:400]
 

@@ -1,5 +1,8 @@
 """Private podcast feed: tokens, RSS output, audio, and the auth exemption."""
 
+# ElementTree lookups return Optional; a missing element fails the test anyway.
+# mypy: disable-error-code="union-attr,operator,arg-type"
+
 import struct
 import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
@@ -62,9 +65,7 @@ def episode_row(key="abc123", audio="episodes/ep1/final.mp3", **extra):
         "id": f"episode:{key}",
         "name": "Weekly <roundup> & notes",
         "briefing": "A briefing",
-        "outline": {
-            "segments": [{"name": "Intro", "description": "What this covers"}]
-        },
+        "outline": {"segments": [{"name": "Intro", "description": "What this covers"}]},
         "audio_file": audio,
         "created": datetime(2026, 12, 1, 8, 30, tzinfo=timezone.utc),
         "notebook": None,
@@ -121,7 +122,7 @@ class TestTokens:
 
     @pytest.mark.asyncio
     async def test_rotation_stores_a_new_hash_and_returns_the_token_once(self):
-        calls = []
+        calls: list = []
 
         async def fake_query(query, params=None):
             calls.append((query, params))
@@ -220,7 +221,9 @@ class TestFeedXml:
         assert item.findtext(f"{ITUNES}duration") == "00:10:05"
 
     def test_control_characters_do_not_break_the_document(self):
-        channel = feeds.FeedChannel("T", "D", "https://x.example", "https://x.example/f")
+        channel = feeds.FeedChannel(
+            "T", "D", "https://x.example", "https://x.example/f"
+        )
         item = feeds.FeedItem(
             guid="episode:x",
             title="Bad \x00\x0b title",
@@ -318,7 +321,9 @@ class TestFeedEndpoints:
         assert part.status_code == 206
         assert part.headers["content-range"] == f"bytes 100-199/{len(data)}"
         assert part.content == data[100:200]
-        assert head.status_code == 200 and head.headers["content-length"] == str(len(data))
+        assert head.status_code == 200 and head.headers["content-length"] == str(
+            len(data)
+        )
 
     def test_wrong_or_revoked_token_is_a_plain_404(self, client, podcasts_dir):
         other = feeds.generate_feed_token()
@@ -343,7 +348,9 @@ class TestFeedEndpoints:
     async def test_notebook_feed_does_not_serve_another_notebooks_episode(self):
         row = {"id": "episode:abc", "audio_file": "x.mp3", "notebook": "notebook:other"}
         with patch.object(feeds, "repo_query", new=AsyncMock(return_value=[row])):
-            assert await feeds.get_feed_episode_row(feed("notebook:mine"), "abc") is None
+            assert (
+                await feeds.get_feed_episode_row(feed("notebook:mine"), "abc") is None
+            )
             assert await feeds.get_feed_episode_row(feed("all"), "abc") == row
             row["notebook"] = "notebook:mine"
             assert await feeds.get_feed_episode_row(feed("notebook:mine"), "abc") == row
@@ -443,7 +450,9 @@ class TestAuthExemption:
     @pytest.mark.asyncio
     async def test_writes_to_a_feed_url_are_not_exempt(self, monkeypatch):
         for method in ("POST", "PUT", "DELETE", "PATCH"):
-            status = await self.status(monkeypatch, f"/feeds/podcast/{TOKEN}.xml", method)
+            status = await self.status(
+                monkeypatch, f"/feeds/podcast/{TOKEN}.xml", method
+            )
             assert status == 401
 
     @pytest.mark.asyncio

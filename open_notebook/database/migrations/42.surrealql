@@ -1,0 +1,95 @@
+-- Migration 42: living notebooks and source discovery
+--
+-- schedule       one row per recurring job. The scheduler loop claims a due
+--                row with a compare-and-set on claim_seq, so two processes
+--                can't run the same tick twice (ADR-020).
+-- watcher        a notebook "feed": an RSS/Atom URL, a watched folder or a
+--                Zotero library. secret holds the Zotero API key, encrypted
+--                like provider credentials, and is never returned by the API.
+-- watcher_item   one row per item a watcher has seen. The unique index on
+--                (watcher, external_id) is the de-duplication.
+-- briefing       per-notebook scheduled digest settings and last-run state.
+-- discovery_run  a "find sources for me" search and its candidate list, kept
+--                so the user can come back to the results.
+
+DEFINE TABLE IF NOT EXISTS schedule SCHEMAFULL;
+DEFINE FIELD IF NOT EXISTS kind ON TABLE schedule TYPE string;
+DEFINE FIELD IF NOT EXISTS target ON TABLE schedule TYPE string;
+DEFINE FIELD IF NOT EXISTS spec ON TABLE schedule FLEXIBLE TYPE object;
+DEFINE FIELD IF NOT EXISTS timezone ON TABLE schedule TYPE string DEFAULT "UTC";
+DEFINE FIELD IF NOT EXISTS enabled ON TABLE schedule TYPE bool DEFAULT true;
+DEFINE FIELD IF NOT EXISTS next_run_at ON TABLE schedule TYPE option<datetime>;
+DEFINE FIELD IF NOT EXISTS last_run_at ON TABLE schedule TYPE option<datetime>;
+DEFINE FIELD IF NOT EXISTS claim_seq ON TABLE schedule TYPE int DEFAULT 0;
+DEFINE FIELD IF NOT EXISTS claimed_by ON TABLE schedule TYPE option<string>;
+DEFINE FIELD IF NOT EXISTS last_error ON TABLE schedule TYPE option<string>;
+DEFINE FIELD IF NOT EXISTS created ON TABLE schedule TYPE datetime DEFAULT time::now();
+DEFINE FIELD IF NOT EXISTS updated ON TABLE schedule TYPE datetime DEFAULT time::now();
+DEFINE INDEX IF NOT EXISTS idx_schedule_target ON TABLE schedule COLUMNS target UNIQUE;
+DEFINE INDEX IF NOT EXISTS idx_schedule_due ON TABLE schedule COLUMNS enabled, next_run_at;
+
+DEFINE TABLE IF NOT EXISTS watcher SCHEMAFULL;
+DEFINE FIELD IF NOT EXISTS notebook ON TABLE watcher TYPE record<notebook>;
+DEFINE FIELD IF NOT EXISTS kind ON TABLE watcher TYPE string ASSERT $value IN ["rss", "folder", "zotero"];
+DEFINE FIELD IF NOT EXISTS name ON TABLE watcher TYPE string;
+DEFINE FIELD IF NOT EXISTS config ON TABLE watcher FLEXIBLE TYPE object;
+DEFINE FIELD IF NOT EXISTS secret ON TABLE watcher TYPE option<string>;
+DEFINE FIELD IF NOT EXISTS interval_minutes ON TABLE watcher TYPE int DEFAULT 60;
+DEFINE FIELD IF NOT EXISTS max_items ON TABLE watcher TYPE int DEFAULT 10;
+DEFINE FIELD IF NOT EXISTS paused ON TABLE watcher TYPE bool DEFAULT false;
+DEFINE FIELD IF NOT EXISTS state ON TABLE watcher FLEXIBLE TYPE object DEFAULT {};
+DEFINE FIELD IF NOT EXISTS last_run_at ON TABLE watcher TYPE option<datetime>;
+DEFINE FIELD IF NOT EXISTS last_status ON TABLE watcher TYPE string DEFAULT "never";
+DEFINE FIELD IF NOT EXISTS last_error ON TABLE watcher TYPE option<string>;
+DEFINE FIELD IF NOT EXISTS last_added ON TABLE watcher TYPE int DEFAULT 0;
+DEFINE FIELD IF NOT EXISTS total_added ON TABLE watcher TYPE int DEFAULT 0;
+DEFINE FIELD IF NOT EXISTS created ON TABLE watcher TYPE datetime DEFAULT time::now();
+DEFINE FIELD IF NOT EXISTS updated ON TABLE watcher TYPE datetime DEFAULT time::now();
+DEFINE INDEX IF NOT EXISTS idx_watcher_notebook ON TABLE watcher COLUMNS notebook;
+
+DEFINE TABLE IF NOT EXISTS watcher_item SCHEMAFULL;
+DEFINE FIELD IF NOT EXISTS watcher ON TABLE watcher_item TYPE record<watcher>;
+DEFINE FIELD IF NOT EXISTS external_id ON TABLE watcher_item TYPE string;
+DEFINE FIELD IF NOT EXISTS source ON TABLE watcher_item TYPE option<record<source>>;
+DEFINE FIELD IF NOT EXISTS title ON TABLE watcher_item TYPE option<string>;
+DEFINE FIELD IF NOT EXISTS url ON TABLE watcher_item TYPE option<string>;
+DEFINE FIELD IF NOT EXISTS created ON TABLE watcher_item TYPE datetime DEFAULT time::now();
+DEFINE INDEX IF NOT EXISTS idx_watcher_item_unique ON TABLE watcher_item COLUMNS watcher, external_id UNIQUE;
+
+DEFINE TABLE IF NOT EXISTS briefing SCHEMAFULL;
+DEFINE FIELD IF NOT EXISTS notebook ON TABLE briefing TYPE record<notebook>;
+DEFINE FIELD IF NOT EXISTS enabled ON TABLE briefing TYPE bool DEFAULT false;
+DEFINE FIELD IF NOT EXISTS frequency ON TABLE briefing TYPE string DEFAULT "daily" ASSERT $value IN ["daily", "weekly"];
+DEFINE FIELD IF NOT EXISTS time ON TABLE briefing TYPE string DEFAULT "07:00";
+DEFINE FIELD IF NOT EXISTS weekday ON TABLE briefing TYPE int DEFAULT 0;
+DEFINE FIELD IF NOT EXISTS timezone ON TABLE briefing TYPE string DEFAULT "UTC";
+DEFINE FIELD IF NOT EXISTS skip_when_empty ON TABLE briefing TYPE bool DEFAULT true;
+DEFINE FIELD IF NOT EXISTS make_podcast ON TABLE briefing TYPE bool DEFAULT false;
+DEFINE FIELD IF NOT EXISTS episode_profile ON TABLE briefing TYPE option<string>;
+DEFINE FIELD IF NOT EXISTS last_briefing_at ON TABLE briefing TYPE option<datetime>;
+DEFINE FIELD IF NOT EXISTS last_run_at ON TABLE briefing TYPE option<datetime>;
+DEFINE FIELD IF NOT EXISTS last_status ON TABLE briefing TYPE string DEFAULT "never";
+DEFINE FIELD IF NOT EXISTS last_error ON TABLE briefing TYPE option<string>;
+DEFINE FIELD IF NOT EXISTS last_note ON TABLE briefing TYPE option<record<note>>;
+DEFINE FIELD IF NOT EXISTS created ON TABLE briefing TYPE datetime DEFAULT time::now();
+DEFINE FIELD IF NOT EXISTS updated ON TABLE briefing TYPE datetime DEFAULT time::now();
+DEFINE INDEX IF NOT EXISTS idx_briefing_notebook ON TABLE briefing COLUMNS notebook UNIQUE;
+
+DEFINE TABLE IF NOT EXISTS discovery_run SCHEMAFULL;
+DEFINE FIELD IF NOT EXISTS notebook ON TABLE discovery_run TYPE record<notebook>;
+DEFINE FIELD IF NOT EXISTS question ON TABLE discovery_run TYPE string;
+DEFINE FIELD IF NOT EXISTS providers ON TABLE discovery_run TYPE array<string>;
+DEFINE FIELD IF NOT EXISTS use_llm ON TABLE discovery_run TYPE bool DEFAULT false;
+DEFINE FIELD IF NOT EXISTS status ON TABLE discovery_run TYPE string DEFAULT "queued";
+DEFINE FIELD IF NOT EXISTS progress ON TABLE discovery_run FLEXIBLE TYPE object DEFAULT {};
+DEFINE FIELD IF NOT EXISTS queries ON TABLE discovery_run TYPE array<string> DEFAULT [];
+DEFINE FIELD IF NOT EXISTS candidates ON TABLE discovery_run FLEXIBLE TYPE array<object> DEFAULT [];
+DEFINE FIELD IF NOT EXISTS warnings ON TABLE discovery_run TYPE array<string> DEFAULT [];
+DEFINE FIELD IF NOT EXISTS error ON TABLE discovery_run TYPE option<string>;
+DEFINE FIELD IF NOT EXISTS command ON TABLE discovery_run TYPE option<record<command>>;
+DEFINE FIELD IF NOT EXISTS report_status ON TABLE discovery_run TYPE option<string>;
+DEFINE FIELD IF NOT EXISTS report_error ON TABLE discovery_run TYPE option<string>;
+DEFINE FIELD IF NOT EXISTS report_note ON TABLE discovery_run TYPE option<record<note>>;
+DEFINE FIELD IF NOT EXISTS created ON TABLE discovery_run TYPE datetime DEFAULT time::now();
+DEFINE FIELD IF NOT EXISTS updated ON TABLE discovery_run TYPE datetime DEFAULT time::now();
+DEFINE INDEX IF NOT EXISTS idx_discovery_run_notebook ON TABLE discovery_run COLUMNS notebook;
