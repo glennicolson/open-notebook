@@ -1,0 +1,23 @@
+-- Migration 30: login sessions and the worker heartbeat
+--
+-- auth_session: one row per signed-in browser/client. The record id is a
+-- keyed hash of the session token (HMAC-SHA256 under the configured
+-- password), so the token itself is never stored and changing the password
+-- invalidates every session. Rows survive an API restart, which keeps users
+-- signed in.
+--
+-- worker_heartbeat: the surreal-commands worker upserts one row per process
+-- every few seconds. GET /api/health/detailed reads the newest last_seen to
+-- tell whether anything is draining the job queue.
+
+DEFINE TABLE IF NOT EXISTS auth_session SCHEMAFULL;
+DEFINE FIELD IF NOT EXISTS created ON auth_session TYPE datetime DEFAULT time::now();
+DEFINE FIELD IF NOT EXISTS last_used ON auth_session TYPE datetime DEFAULT time::now();
+DEFINE FIELD IF NOT EXISTS expires_at ON auth_session TYPE datetime;
+DEFINE INDEX IF NOT EXISTS idx_auth_session_expires ON auth_session FIELDS expires_at;
+
+DEFINE TABLE IF NOT EXISTS worker_heartbeat SCHEMAFULL;
+DEFINE FIELD IF NOT EXISTS hostname ON worker_heartbeat TYPE string;
+DEFINE FIELD IF NOT EXISTS pid ON worker_heartbeat TYPE int;
+DEFINE FIELD IF NOT EXISTS started ON worker_heartbeat TYPE datetime DEFAULT time::now();
+DEFINE FIELD IF NOT EXISTS last_seen ON worker_heartbeat TYPE datetime DEFAULT time::now();

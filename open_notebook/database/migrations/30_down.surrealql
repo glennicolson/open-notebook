@@ -1,0 +1,7 @@
+-- Migration 30 rollback: drop login sessions and the worker heartbeat.
+--
+-- Signed-in browsers are logged out and must sign in again after a roll
+-- forward.
+
+REMOVE TABLE IF EXISTS auth_session;
+REMOVE TABLE IF EXISTS worker_heartbeat;
