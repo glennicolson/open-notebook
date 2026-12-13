@@ -228,6 +228,24 @@ def _fuzzy_find(quote: str, text: str) -> Optional[Tuple[float, int, int]]:
     return best
 
 
+def locate_quote(
+    text: str, quote: str, fuzzy_threshold: float = 0.85
+) -> Optional[Tuple[int, int, float]]:
+    """Where ``quote`` occurs in ``text``: ``(start, end, similarity)`` with
+    offsets into ``text``, exact match first, then the best fuzzy one."""
+    haystack, index_map = normalize_with_map(text or "")
+    needle = normalize(quote or "")
+    if not haystack or not needle:
+        return None
+    found = haystack.find(needle)
+    if found >= 0:
+        return index_map[found], index_map[found + len(needle) - 1] + 1, 1.0
+    fuzzy = _fuzzy_find(needle, haystack)
+    if fuzzy and fuzzy[0] >= fuzzy_threshold:
+        return index_map[fuzzy[1]], index_map[fuzzy[2] - 1] + 1, round(fuzzy[0], 4)
+    return None
+
+
 def _quote_match(record: LedgerRecord, start: int, end: int, score: float) -> SpanMatch:
     passage_start, passage_end = start, end
     for passage in record.passages():

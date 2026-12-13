@@ -21,6 +21,7 @@ from .passages import (
 from .verifier import (
     EntailmentItem,
     VerifierOptions,
+    locate_quote,
     verify_answer,
     verify_answer_sync,
 )
@@ -39,6 +40,7 @@ __all__ = [
     "VerifierOptions",
     "ledger_from_context",
     "ledger_from_search_results",
+    "locate_quote",
     "locate_span",
     "passage_id",
     "verify_answer",

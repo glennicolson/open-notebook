@@ -257,6 +257,7 @@ async def test_settings_round_trip_and_entailment_tier(client: httpx.AsyncClient
     assert body["tiers"] == ["lexical", "llm"]
     assert body["sentences"][0]["status"] == "partially_supported"
     assert body["sentences"][0]["method"] == "llm"
+    assert provision.await_args is not None
     assert provision.await_args.args[2] == "tools"
 
 
