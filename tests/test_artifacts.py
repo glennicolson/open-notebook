@@ -513,9 +513,10 @@ async def test_generate_runs_in_the_background_and_can_be_regenerated(
         artifact["source_ids"] == ["source:moon"]
         and artifact["instructions"] == "Only 1969"
     )
-    client.submit.assert_awaited_with(
+    submit: Any = getattr(client, "submit")
+    submit.assert_awaited_with(
         "open_notebook", "generate_artifact", {"artifact_id": artifact["id"]}
-    )  # type: ignore[attr-defined]
+    )
     assert (
         await client.post(f"/api/artifacts/{artifact['id']}/regenerate")
     ).status_code == 400

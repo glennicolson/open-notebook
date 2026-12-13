@@ -1,5 +1,7 @@
 """Migrations 37-39 (citations, artifacts, study) apply and roll back cleanly."""
 
+from typing import Any
+
 import pytest
 from surrealdb import AsyncSurreal
 
@@ -23,6 +25,7 @@ async def test_up_then_down_leaves_no_trace():
     assert "generated_artifact" in names[1] and "flashcard" in names[2]
     assert len(manager.up_migrations) == len(manager.down_migrations)
 
+    db: Any
     async with AsyncSurreal("mem://") as db:
         await db.use("test", "test")
         for migration in manager.up_migrations:
