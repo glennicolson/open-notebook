@@ -400,6 +400,22 @@ class TestLaterTiers:
         assert "embedding" in result.tiers
 
     @pytest.mark.asyncio
+    async def test_embedding_never_lifts_a_claim_with_a_wrong_number(self):
+        async def embed(texts):
+            return [[1.0, 0.0] for _ in texts]
+
+        # Lexically partial (found by the eval harness): the number is not in
+        # the passage, so similarity must not promote it to supported.
+        answer = "Training large models often needs 9000 GPUs of compute [source:abc]."
+        ledger = ledger_from_context(CONTEXT)
+        before = verify_answer_sync(answer, ledger).sentences[0]
+        assert before.status in ("partially_supported", "unsupported")
+        assert "number_mismatch" in before.flags
+        after = (await verify_answer(answer, ledger, embed=embed)).sentences[0]
+        assert after.status == before.status
+        assert after.method == "lexical"
+
+    @pytest.mark.asyncio
     async def test_embedding_never_rescues_a_fabricated_quote(self):
         async def embed(texts):
             return [[1.0, 0.0] for _ in texts]

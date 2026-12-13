@@ -432,8 +432,12 @@ def _analyze(
         claim_numbers = set(numbers_in(claim_text))
         if claim_numbers and work.candidates:
             evidence = index.tokens[work.candidates[0].passage.id]
-            if not claim_numbers <= evidence and verdict.status == "supported":
-                verdict.status = "partially_supported"
+            if not claim_numbers <= evidence:
+                # A figure the passage does not contain is never fully
+                # supported, and similarity must not lift it later: a wrong
+                # number sits very close to the right one in embedding space.
+                if verdict.status == "supported":
+                    verdict.status = "partially_supported"
                 verdict.flags.append("number_mismatch")
                 work.capped = True
 
