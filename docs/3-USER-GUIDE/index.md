@@ -33,6 +33,9 @@ What each feature needs:
 | [Transformations](transformations.md) | Generating insights from sources, built-in and custom transformations |
 | [Chat Effectively](chat-effectively.md) | Notebook chat, context levels, sessions, model choice, source chat |
 | [Citations](citations.md) | Reading and checking the references in AI answers |
+| [Verified Citations](verified-citations.md) | What the status mark on a citation means, and what it does not |
+| [Studio and Artifacts](studio-artifacts.md) | Mind maps, timelines, slide decks, study guides and your own artifact types |
+| [Study Mode](study-mode.md) | Flashcards with spaced repetition, quizzes, Anki export |
 | [Working with Notes](working-with-notes.md) | Writing notes and saving AI answers |
 | [Search and Ask](search.md) | Text and vector search, and Ask across your knowledge base |
 | [Creating Podcasts](creating-podcasts.md) | Generating episodes, episode and speaker profiles |
