@@ -209,6 +209,13 @@ export const trTR = {
     placeholderKeyRefused: "Kaydedilmedi: bu kurulum hâlâ herkese açık örnek şifreleme anahtarını kullanıyor. OPEN_NOTEBOOK_ENCRYPTION_KEY değişkenine özel bir değer verin (örneğin openssl rand -hex 32 ile), Open Notebook'u yeniden başlatın ve tekrar kaydedin.",
     savingDisabled: "Özel bir anahtar belirleyene kadar sağlayıcı kimlik bilgileri kaydedilemez.",
   },
+  workerHealth: {
+    title: "Arka plan işçisi çalışmıyor",
+    description: "Kaynaklar, gömmeler ve podcast'ler işçi tarafından işlenir. İşçi başlayana kadar kuyrukta bekler. Bekleyen iş sayısı: {{count}}.",
+    howToFix: "Docker ile \"docker compose logs open_notebook\" çıktısını kontrol edin. Kaynak koddan çalıştırıyorsanız \"make worker-start\" komutunu çalıştırın.",
+    viewDocs: "Sorun giderme kılavuzu",
+    dismiss: "Kapat",
+  },
   navigation: {
     collect: "Topla",
     process: "İşle",

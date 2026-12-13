@@ -212,6 +212,13 @@ export const deDE = {
     placeholderKeyRefused: "Nicht gespeichert: Diese Instanz verwendet noch den öffentlichen Beispiel-Verschlüsselungsschlüssel. Setze OPEN_NOTEBOOK_ENCRYPTION_KEY auf einen privaten Wert (zum Beispiel mit openssl rand -hex 32), starte Open Notebook neu und speichere dann erneut.",
     savingDisabled: "Das Speichern von Anbieter-Zugangsdaten ist deaktiviert, bis du einen privaten Schlüssel festlegst.",
   },
+  workerHealth: {
+    title: "Der Hintergrund-Worker läuft nicht",
+    description: "Quellen, Embeddings und Podcasts werden vom Worker verarbeitet. Sie bleiben in der Warteschlange, bis er startet. Wartende Aufträge: {{count}}.",
+    howToFix: "Mit Docker: Prüfe die Ausgabe von \"docker compose logs open_notebook\". Aus dem Quellcode: Führe \"make worker-start\" aus.",
+    viewDocs: "Anleitung zur Fehlerbehebung",
+    dismiss: "Ausblenden",
+  },
   navigation: {
     collect: "Sammeln",
     process: "Verarbeiten",

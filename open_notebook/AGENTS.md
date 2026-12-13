@@ -58,6 +58,7 @@ Normative rules for working on the Python backend. Architecture and design ratio
 - Commands are `@command("<name>", app="open_notebook", retry={...})` functions and must be imported from `commands/__init__.py` (the worker loads `--import-modules commands`).
 - Retry config uses a blocklist: exceptions in `stop_on` (`ValueError`, `ConfigurationError`, `NotFoundError`, … — check the command's list) fail the job permanently (no retry, job marked `failed`); any other exception auto-retries. Note the embed commands catch `ValueError` internally and return `success=False` (see the comment in `commands/embedding_commands.py`).
 - Submission is fire-and-forget via `submit_command()`; commands must be idempotent-ish under retry.
+- Importing `commands` inside the worker process starts the heartbeat thread (`open_notebook/utils/worker_heartbeat.py`); `GET /api/health/detailed` depends on it. Keep that import side effect limited to the worker (`heartbeat_enabled()`).
 - Podcast generation uses `max_attempts: 1` on purpose (prevents duplicate episodes); retry is the explicit `POST /api/podcasts/episodes/{id}/retry` endpoint.
 
 ## Prompts (`prompts/`)

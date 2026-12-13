@@ -209,6 +209,13 @@ export const caES = {
     placeholderKeyRefused: "No s'ha desat: aquesta instància encara fa servir la clau de xifratge pública d'exemple. Defineix OPEN_NOTEBOOK_ENCRYPTION_KEY amb un valor privat (per exemple amb openssl rand -hex 32), reinicia Open Notebook i torna a desar.",
     savingDisabled: "No es poden desar credencials de proveïdors fins que defineixis una clau privada.",
   },
+  workerHealth: {
+    title: "El procés de treball en segon pla no s'està executant",
+    description: "Les fonts, els embeddings i els pòdcasts els processa el worker. Es queden a la cua fins que s'inicia. Tasques en espera: {{count}}.",
+    howToFix: "Amb Docker, revisa la sortida de \"docker compose logs open_notebook\". Des del codi font, executa \"make worker-start\".",
+    viewDocs: "Guia de resolució de problemes",
+    dismiss: "Descarta",
+  },
   navigation: {
     collect: "Recull",
     process: "Processa",

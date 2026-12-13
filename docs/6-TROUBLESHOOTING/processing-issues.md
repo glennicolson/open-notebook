@@ -10,6 +10,14 @@ Source processing, embeddings, insights, transformations and podcasts run in the
 
 **Cause:** the worker isn't running, or it can't reach the job queue. Jobs are stored in the database and wait there until a worker picks them up. Embeddings, insights and podcasts wait the same way.
 
+**The app tells you.** While jobs are waiting and no worker has reported in for a minute, a yellow banner at the top of every page says "The background worker is not running" with the number of waiting jobs. You can also ask the API:
+
+```bash
+curl http://localhost:5055/api/health/detailed      # add -H "Authorization: Bearer <token>" if a password is set
+```
+
+`"worker": {"alive": false}` means no worker heartbeat in the last 60 seconds; `"jobs": {"queued": N}` is the number of jobs waiting. The worker writes a heartbeat every 15 seconds while it runs and can reach the database. A banner that never appears while sources stay Queued means the worker is running: see "Running but still nothing happens" below.
+
 **From source:**
 
 ```bash

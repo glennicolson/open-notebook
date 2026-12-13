@@ -209,6 +209,13 @@ export const frFR = {
     placeholderKeyRefused: "Non enregistré : cette instance utilise encore la clé de chiffrement publique d'exemple. Définissez OPEN_NOTEBOOK_ENCRYPTION_KEY avec une valeur privée (par exemple avec openssl rand -hex 32), redémarrez Open Notebook, puis enregistrez à nouveau.",
     savingDisabled: "L'enregistrement des identifiants de fournisseur est désactivé tant que vous n'avez pas défini de clé privée.",
   },
+  workerHealth: {
+    title: "Le worker d'arrière-plan n'est pas en cours d'exécution",
+    description: "Les sources, les embeddings et les podcasts sont traités par le worker. Ils restent en file d'attente jusqu'à son démarrage. Tâches en attente : {{count}}.",
+    howToFix: "Avec Docker, consultez la sortie de \"docker compose logs open_notebook\". Depuis les sources, exécutez \"make worker-start\".",
+    viewDocs: "Guide de dépannage",
+    dismiss: "Ignorer",
+  },
   navigation: {
     collect: "Collecter",
     process: "Traiter",

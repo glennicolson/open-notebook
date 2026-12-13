@@ -209,6 +209,13 @@ export const zhCN = {
     placeholderKeyRefused: "未保存:此实例仍在使用公开的示例加密密钥。请将 OPEN_NOTEBOOK_ENCRYPTION_KEY 设置为私有值(例如使用 openssl rand -hex 32 生成),重启 Open Notebook 后再次保存。",
     savingDisabled: "在设置私有密钥之前,无法保存提供商凭据。",
   },
+  workerHealth: {
+    title: "后台工作进程未运行",
+    description: "来源、嵌入和播客由工作进程处理。在它启动之前,这些任务会一直排队。等待中的任务:{{count}}。",
+    howToFix: "使用 Docker 时,请查看“docker compose logs open_notebook”的输出。从源码运行时,请执行“make worker-start”。",
+    viewDocs: "故障排除指南",
+    dismiss: "关闭",
+  },
   navigation: {
     collect: "采集",
     process: "处理",

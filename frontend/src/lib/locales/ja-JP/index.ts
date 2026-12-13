@@ -209,6 +209,13 @@ export const jaJP = {
     placeholderKeyRefused: "保存されませんでした。このインスタンスは公開されているサンプルの暗号化キーをまだ使用しています。OPEN_NOTEBOOK_ENCRYPTION_KEY に独自の値(例: openssl rand -hex 32 の出力)を設定し、Open Notebook を再起動してから、もう一度保存してください。",
     savingDisabled: "独自のキーを設定するまで、プロバイダーの認証情報は保存できません。",
   },
+  workerHealth: {
+    title: "バックグラウンドワーカーが実行されていません",
+    description: "ソース、埋め込み、ポッドキャストはワーカーが処理します。ワーカーが起動するまでキューに残ります。待機中のジョブ: {{count}}",
+    howToFix: "Docker の場合は「docker compose logs open_notebook」の出力を確認してください。ソースから実行している場合は「make worker-start」を実行してください。",
+    viewDocs: "トラブルシューティングガイド",
+    dismiss: "閉じる",
+  },
   navigation: {
     collect: "収集",
     process: "処理",

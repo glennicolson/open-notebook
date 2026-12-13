@@ -207,6 +207,13 @@ export const enUS = {
     placeholderKeyRefused: "Not saved: this instance still uses the public example encryption key. Set OPEN_NOTEBOOK_ENCRYPTION_KEY to a private value (for example from openssl rand -hex 32), restart Open Notebook, then save again.",
     savingDisabled: "Saving provider credentials is disabled until you set a private key.",
   },
+  workerHealth: {
+    title: "The background worker is not running",
+    description: "Sources, embeddings and podcasts are processed by the worker. They stay queued until it starts. Jobs waiting: {{count}}.",
+    howToFix: "With Docker, check the output of \"docker compose logs open_notebook\". From source, run \"make worker-start\".",
+    viewDocs: "Troubleshooting guide",
+    dismiss: "Dismiss",
+  },
   navigation: {
     collect: "Collect",
     process: "Process",

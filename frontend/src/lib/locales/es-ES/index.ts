@@ -209,6 +209,13 @@ export const esES = {
     placeholderKeyRefused: "No se ha guardado: esta instancia todavía usa la clave de cifrado pública de ejemplo. Define OPEN_NOTEBOOK_ENCRYPTION_KEY con un valor privado (por ejemplo con openssl rand -hex 32), reinicia Open Notebook y vuelve a guardar.",
     savingDisabled: "No se pueden guardar credenciales de proveedores hasta que definas una clave privada.",
   },
+  workerHealth: {
+    title: "El proceso en segundo plano no se está ejecutando",
+    description: "Las fuentes, los embeddings y los pódcasts los procesa el worker. Permanecen en cola hasta que se inicia. Tareas en espera: {{count}}.",
+    howToFix: "Con Docker, revisa la salida de \"docker compose logs open_notebook\". Desde el código fuente, ejecuta \"make worker-start\".",
+    viewDocs: "Guía de solución de problemas",
+    dismiss: "Descartar",
+  },
   navigation: {
     collect: "Recopilar",
     process: "Procesar",

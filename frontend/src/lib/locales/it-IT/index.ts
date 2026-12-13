@@ -209,6 +209,13 @@ export const itIT = {
     placeholderKeyRefused: "Non salvato: questa istanza usa ancora la chiave di crittografia pubblica di esempio. Imposta OPEN_NOTEBOOK_ENCRYPTION_KEY su un valore privato (ad esempio con openssl rand -hex 32), riavvia Open Notebook e salva di nuovo.",
     savingDisabled: "Il salvataggio delle credenziali dei provider è disattivato finché non imposti una chiave privata.",
   },
+  workerHealth: {
+    title: "Il worker in background non è in esecuzione",
+    description: "Fonti, embedding e podcast vengono elaborati dal worker. Restano in coda finché non viene avviato. Attività in attesa: {{count}}.",
+    howToFix: "Con Docker, controlla l'output di \"docker compose logs open_notebook\". Dal codice sorgente, esegui \"make worker-start\".",
+    viewDocs: "Guida alla risoluzione dei problemi",
+    dismiss: "Ignora",
+  },
   navigation: {
     collect: "Raccogli",
     process: "Elabora",

@@ -14,6 +14,13 @@ from open_notebook.database.repository import apply_database_defaults
 
 apply_database_defaults()
 
+# Let the API tell whether a worker is draining the queue. Only inside the
+# worker process: the API and the tests import this package too.
+from open_notebook.utils.worker_heartbeat import (
+    heartbeat_enabled,
+    start_worker_heartbeat,
+)
+
 from .embedding_commands import (
     embed_insight_command,
     embed_note_command,
@@ -22,6 +29,9 @@ from .embedding_commands import (
 )
 from .podcast_commands import generate_podcast_command
 from .source_commands import process_source_command
+
+if heartbeat_enabled():
+    start_worker_heartbeat()
 
 __all__ = [
     # Embedding commands

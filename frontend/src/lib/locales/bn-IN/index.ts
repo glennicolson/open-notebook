@@ -209,6 +209,13 @@ export const bnIN = {
     placeholderKeyRefused: "সংরক্ষণ করা হয়নি: এই ইনস্ট্যান্স এখনও সর্বজনীন উদাহরণ এনক্রিপশন কী ব্যবহার করছে। OPEN_NOTEBOOK_ENCRYPTION_KEY-তে একটি ব্যক্তিগত মান সেট করুন (যেমন openssl rand -hex 32 থেকে), Open Notebook রিস্টার্ট করুন, তারপর আবার সংরক্ষণ করুন।",
     savingDisabled: "আপনি একটি ব্যক্তিগত কী সেট না করা পর্যন্ত প্রোভাইডার ক্রেডেনশিয়াল সংরক্ষণ বন্ধ থাকবে।",
   },
+  workerHealth: {
+    title: "ব্যাকগ্রাউন্ড ওয়ার্কার চলছে না",
+    description: "সোর্স, এমবেডিং এবং পডকাস্ট ওয়ার্কার প্রক্রিয়া করে। এটি চালু না হওয়া পর্যন্ত সেগুলো সারিতে থাকবে। অপেক্ষমাণ কাজ: {{count}}।",
+    howToFix: "Docker ব্যবহার করলে \"docker compose logs open_notebook\"-এর আউটপুট দেখুন। সোর্স থেকে চালালে \"make worker-start\" চালান।",
+    viewDocs: "সমস্যা সমাধানের নির্দেশিকা",
+    dismiss: "বন্ধ করুন",
+  },
   navigation: {
     collect: "সংগ্রহ",
     process: "প্রক্রিয়া",

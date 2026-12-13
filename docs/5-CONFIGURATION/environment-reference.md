@@ -142,6 +142,7 @@ NO_PROXY=localhost,127.0.0.1,host.docker.internal,surrealdb,.local
 | Variable | Default | Read by | Description |
 |----------|---------|---------|-------------|
 | `OPEN_NOTEBOOK_WORKER_MAX_TASKS` | `5` | Container / `make worker-start` | Jobs the worker runs at once. Set `1` for a local model on a single GPU. Passed to the worker as `--max-tasks` at launch |
+| `OPEN_NOTEBOOK_WORKER_HEARTBEAT` | on in the worker | Worker | The worker records that it is alive every 15 seconds so the app can warn when jobs wait with no worker (`GET /api/health/detailed`). `false` turns the heartbeat off (the app then always reports the worker as not running). `true` forces it on for a worker started under another program name than `surreal-commands-worker` |
 | `TTS_BATCH_SIZE` | `5` | Worker | Text-to-speech requests sent in parallel per podcast. Lower it (for example `1` or `2`) for rate-limited or single-threaded TTS servers |
 | `SURREAL_COMMANDS_RETRY_ENABLED` | `false` | Worker | Turns on the job queue's global retry policy. See the note below |
 | `SURREAL_COMMANDS_RETRY_MAX_ATTEMPTS` | `3` | Worker | Global policy: attempts, including the first |

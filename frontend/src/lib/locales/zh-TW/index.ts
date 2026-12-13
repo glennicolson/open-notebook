@@ -209,6 +209,13 @@ export const zhTW = {
     placeholderKeyRefused: "未儲存:此執行個體仍在使用公開的範例加密金鑰。請將 OPEN_NOTEBOOK_ENCRYPTION_KEY 設定為私有值(例如使用 openssl rand -hex 32 產生),重新啟動 Open Notebook 後再次儲存。",
     savingDisabled: "在設定私有金鑰之前,無法儲存供應商憑證。",
   },
+  workerHealth: {
+    title: "背景工作程序未執行",
+    description: "來源、嵌入和 Podcast 由工作程序處理。在它啟動之前,這些工作會一直排隊。等待中的工作:{{count}}。",
+    howToFix: "使用 Docker 時,請查看「docker compose logs open_notebook」的輸出。從原始碼執行時,請執行「make worker-start」。",
+    viewDocs: "疑難排解指南",
+    dismiss: "關閉",
+  },
   navigation: {
     collect: "採集",
     process: "處理",

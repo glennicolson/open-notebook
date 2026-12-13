@@ -209,6 +209,13 @@ export const plPL = {
     placeholderKeyRefused: "Nie zapisano: ta instancja nadal używa publicznego, przykładowego klucza szyfrowania. Ustaw OPEN_NOTEBOOK_ENCRYPTION_KEY na prywatną wartość (na przykład z openssl rand -hex 32), uruchom ponownie Open Notebook i zapisz jeszcze raz.",
     savingDisabled: "Zapisywanie danych uwierzytelniających dostawców jest wyłączone, dopóki nie ustawisz prywatnego klucza.",
   },
+  workerHealth: {
+    title: "Proces roboczy w tle nie jest uruchomiony",
+    description: "Źródła, embeddingi i podcasty są przetwarzane przez proces roboczy. Pozostają w kolejce, dopóki się nie uruchomi. Oczekujące zadania: {{count}}.",
+    howToFix: "W Dockerze sprawdź wynik polecenia \"docker compose logs open_notebook\". Przy uruchamianiu ze źródeł wykonaj \"make worker-start\".",
+    viewDocs: "Przewodnik rozwiązywania problemów",
+    dismiss: "Zamknij",
+  },
   navigation: {
     collect: "Zbieraj",
     process: "Przetwarzaj",

@@ -17,7 +17,21 @@ All application endpoints are under **`/api`** (every router is mounted with `pr
 - Direct: `http://localhost:5055/api/notebooks`
 - Through the frontend: the Next.js server proxies `/api/*` to the API, so `http://localhost:3000/api/notebooks` (or port 8502 in the Docker image) works too.
 
-Outside `/api`: `GET /health` returns `{"status": "healthy"}`, and `GET /` returns a short status message.
+Outside `/api`: `GET /health` returns `{"status": "healthy"}`, and `GET /` returns a short status message. `/health` is a liveness probe: no authentication, no database access.
+
+`GET /api/health/detailed` (authenticated like the rest of the API) reports what `/health` doesn't:
+
+```json
+{
+  "status": "ok",
+  "database": {"status": "online"},
+  "worker": {"alive": true, "last_seen": "2026-12-13T14:55:16Z", "heartbeat_age_seconds": 9, "stale_after_seconds": 60, "hostname": "host", "pid": 64041},
+  "jobs": {"queued": 0, "running": 0, "oldest_queued_age_seconds": null},
+  "worker_stalled": false
+}
+```
+
+`status` is `down` when the database is unreachable, `degraded` when no worker heartbeat is newer than `stale_after_seconds`, otherwise `ok`. `worker_stalled` is true when jobs have waited at least 30 seconds and no worker is alive; the UI shows its warning banner on it. It always answers `200`; read the body.
 
 ## Authentication
 

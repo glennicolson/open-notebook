@@ -209,6 +209,13 @@ export const ptBR = {
     placeholderKeyRefused: "Não salvo: esta instância ainda usa a chave de criptografia pública de exemplo. Defina OPEN_NOTEBOOK_ENCRYPTION_KEY com um valor privado (por exemplo, com openssl rand -hex 32), reinicie o Open Notebook e salve novamente.",
     savingDisabled: "O salvamento de credenciais de provedores fica desativado até você definir uma chave privada.",
   },
+  workerHealth: {
+    title: "O worker em segundo plano não está em execução",
+    description: "Fontes, embeddings e podcasts são processados pelo worker. Eles ficam na fila até que ele seja iniciado. Tarefas em espera: {{count}}.",
+    howToFix: "Com Docker, verifique a saída de \"docker compose logs open_notebook\". A partir do código-fonte, execute \"make worker-start\".",
+    viewDocs: "Guia de solução de problemas",
+    dismiss: "Dispensar",
+  },
   navigation: {
     collect: "Coletar",
     process: "Processar",
