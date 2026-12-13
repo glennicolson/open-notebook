@@ -59,6 +59,7 @@ from api.routers import backup as backup_router
 from api.routers import commands as commands_router
 from api.routers import library_chat as library_chat_router
 from api.routers import organization as organization_router
+from api.routers import portability as portability_router
 from open_notebook.database.async_migrate import AsyncMigrationManager
 from open_notebook.exceptions import (
     AuthenticationError,
@@ -495,6 +496,7 @@ app.include_router(languages.router, prefix="/api", tags=["languages"])
 app.include_router(backup_router.router, prefix="/api", tags=["backup"])
 app.include_router(library_chat_router.router, prefix="/api", tags=["library-chat"])
 app.include_router(organization_router.router, prefix="/api", tags=["organization"])
+app.include_router(portability_router.router, prefix="/api", tags=["portability"])
 
 
 @app.get("/")
