@@ -58,6 +58,19 @@ Variables read by the frontend (`API_URL`, `INTERNAL_API_URL`, `NEXT_PUBLIC_*`, 
 
 ---
 
+## Privacy and usage
+
+| Variable | Default | Read by | Description |
+|----------|---------|---------|-------------|
+| `OPEN_NOTEBOOK_LOCAL_ONLY` | off | API + Worker | `true` turns local-only mode on for the whole installation and locks the switch on the Privacy page: any model call or content-processing request to a host that is not on this machine or a private network is refused. Any value other than `false`, `0`, `no`, `off` or empty counts as on. See [Privacy](privacy.md#local-only-mode) |
+| `OPEN_NOTEBOOK_LOCAL_ONLY_ALLOWED_HOSTS` | none | API + Worker | Comma-separated host names that count as local even though their address is public, e.g. `llm.example.com`. A leading dot (`.example.internal`) covers the domain and everything under it |
+| `OPEN_NOTEBOOK_USAGE_TRACKING` | on | API + Worker | `false` (or `0`, `no`, `off`) stops recording model calls and outbound requests, and locks the recording switch on the Privacy page. The Usage page and the privacy ledger stay empty. Does not affect local-only mode |
+| `OPEN_NOTEBOOK_METRICS_ENABLED` | `false` | API | `true` serves Prometheus metrics at `GET /metrics` on the API port. Off: the path returns 404. Read at startup. See [Privacy → Metrics](privacy.md#metrics-for-prometheus) |
+
+How long records are kept (90 days by default) is a setting on the Privacy page, not a variable.
+
+---
+
 ## Database (SurrealDB)
 
 Set all five `SURREAL_*` variables explicitly, as the shipped compose file does. Namespace and database default to `open_notebook` in the API and the job queue (the surreal-commands library) alike. The user and password defaults still differ between the two (see the table), so with those unset sign-in fails.
@@ -233,7 +246,7 @@ If an engine is selected in Settings but its runtime is missing, extraction fall
 | `LANGSMITH_ENDPOINT` (or `LANGCHAIN_ENDPOINT`) | `https://api.smith.langchain.com` | API + Worker | LangSmith endpoint |
 | `LANGSMITH_PROJECT` (or `LANGCHAIN_PROJECT`) | `default` | API + Worker | LangSmith project name |
 
-Tracing sends prompts and source content to LangSmith. Setup: https://smith.langchain.com/
+Tracing sends prompts and source content to LangSmith. Setup: https://smith.langchain.com/ Local-only mode switches tracing off unless `LANGSMITH_ENDPOINT` is a local address.
 
 SurrealDB's own log level is the `--log` argument in the `surrealdb` service's `command:` (`info` in the shipped compose file).
 
