@@ -13,9 +13,32 @@ vi.mock('@/components/ui/tooltip', () => ({
   TooltipContent: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
 }))
 
+// The sidebar's local-only indicator reads the privacy status.
+const privacyStatus = vi.hoisted(() => ({ data: undefined as { local_only: boolean } | undefined }))
+vi.mock('@/lib/hooks/use-privacy', () => ({
+  usePrivacyStatus: () => privacyStatus,
+}))
+
 describe('AppSidebar', () => {
   afterEach(() => {
     vi.mocked(usePathname).mockReturnValue('')
+    privacyStatus.data = undefined
+  })
+
+  it('links to the Usage and Privacy pages', () => {
+    const { container } = render(<AppSidebar />)
+
+    expect(container.querySelector('a[href="/usage"]')?.textContent).toBe('usage.navLabel')
+    expect(container.querySelector('a[href="/privacy"]')?.textContent).toBe('privacy.navLabel')
+  })
+
+  it('shows the local-only indicator only while the mode is on', () => {
+    const { rerender } = render(<AppSidebar />)
+    expect(screen.queryByTestId('local-only-indicator')).toBeNull()
+
+    privacyStatus.data = { local_only: true }
+    rerender(<AppSidebar />)
+    expect(screen.getByTestId('local-only-indicator')).toBeDefined()
   })
 
   it('highlights only Models (not Settings) on the Models page', () => {
