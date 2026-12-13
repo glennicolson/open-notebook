@@ -173,6 +173,8 @@ To use several OpenAI-compatible servers (say, LM Studio for chat and Speaches f
 
 ## Backup & Restore
 
+The app has a built-in backup that writes one archive with the database, uploaded files and podcast audio, and restores it with safety checks: see [Backup & Restore](backup-restore.md). The file-level method below works without the app running.
+
 ### What to back up
 
 With the shipped compose file, everything lives in two directories next to `docker-compose.yml`:

@@ -223,6 +223,18 @@ export-docs:
 	@uv run python scripts/export_docs.py
 	@echo "✅ Documentation export complete!"
 
+# === Backup & Restore ===
+# One archive under data/backups with the database export, uploads and podcast
+# audio. Docs: docs/5-CONFIGURATION/backup-restore.md
+.PHONY: backup restore
+backup:
+	@uv run python scripts/backup.py $(if $(LABEL),--label "$(LABEL)",)
+
+# make restore FILE=data/backups/open-notebook-backup-....tar.gz [FORCE=1]
+restore:
+	@test -n "$(FILE)" || (echo "Usage: make restore FILE=path/to/backup.tar.gz [FORCE=1]"; exit 2)
+	@uv run python scripts/restore.py "$(FILE)" $(if $(FORCE),--force,)
+
 # === Cleanup ===
 clean-cache:
 	@echo "🧹 Cleaning cache directories..."

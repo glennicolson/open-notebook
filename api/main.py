@@ -55,6 +55,7 @@ from api.routers import (
     speaker_profiles,
     transformations,
 )
+from api.routers import backup as backup_router
 from api.routers import commands as commands_router
 from open_notebook.database.async_migrate import AsyncMigrationManager
 from open_notebook.exceptions import (
@@ -489,6 +490,7 @@ app.include_router(credentials.router, prefix="/api", tags=["credentials"])
 app.include_router(providers.router, prefix="/api", tags=["providers"])
 app.include_router(capabilities.router, prefix="/api", tags=["capabilities"])
 app.include_router(languages.router, prefix="/api", tags=["languages"])
+app.include_router(backup_router.router, prefix="/api", tags=["backup"])
 
 
 @app.get("/")
