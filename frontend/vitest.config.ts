@@ -28,10 +28,10 @@ export default defineConfig({
       // grows, don't lower them to get a change in
       // (docs/7-DEVELOPMENT/testing.md#coverage-floors).
       thresholds: {
-        statements: 56,
-        branches: 55,
-        functions: 45,
-        lines: 56
+        statements: 65,
+        branches: 62,
+        functions: 56,
+        lines: 65
       }
     }
   }

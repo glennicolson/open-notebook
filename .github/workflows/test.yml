@@ -36,7 +36,7 @@ jobs:
       # coverage drops below it. Raise it as coverage grows; do not lower it to
       # get a change in (docs/7-DEVELOPMENT/testing.md#coverage-floors).
       - name: Run tests with coverage
-        run: uv run pytest tests/ -v --cov=open_notebook --cov=api --cov-report=term-missing --cov-report=xml --cov-fail-under=68
+        run: uv run pytest tests/ -v --cov=open_notebook --cov=api --cov-report=term-missing --cov-report=xml --cov-fail-under=77
 
       - name: Upload coverage artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

@@ -23,14 +23,13 @@ CI fails when total coverage drops below a floor, so a change cannot quietly rem
 
 | Suite | Floor | Where it is set |
 |---|---|---|
-| Backend (`open_notebook` + `api`) | 68% of statements | `--cov-fail-under` in `.github/workflows/test.yml` |
-| Frontend | statements 56%, branches 55%, functions 45%, lines 56% | `coverage.thresholds` in `frontend/vitest.config.ts` |
+| Backend (`open_notebook` + `api`) | 77% of statements | `--cov-fail-under` in `.github/workflows/test.yml` |
+| Frontend | statements 65%, branches 62%, functions 56%, lines 65% | `coverage.thresholds` in `frontend/vitest.config.ts` |
 
-The floors sit about two points under what the suites measured when they were set (backend 70%; frontend 58 / 57 / 47 / 59). They are a ratchet, not a target: when coverage has clearly grown, raise them; if your change trips one, add tests instead of lowering it. Frontend coverage counts only files that a test imports.
+The floors sit about two points under what the suites measured when they were last set (backend 79%; frontend 67 / 65 / 58 / 68). They are a ratchet, not a target: when coverage has clearly grown, raise them; if your change trips one, add tests instead of lowering it. Frontend coverage counts only files that a test imports.
 
-To check the backend floor locally, add `--cov-fail-under=68` to the coverage command above. `npm run test:coverage` applies the frontend floor by itself.
+To check the backend floor locally, add `--cov-fail-under=77` to the coverage command above. `npm run test:coverage` applies the frontend floor by itself.
 
-The backend suite needs **no running SurrealDB, worker or AI provider**. CI runs it with nothing but `uv sync`. SurrealDB access, models and HTTP requests are mocked; a few tests use in-memory substitutes instead (for example an in-memory `SqliteSaver` in `tests/test_empty_model_reply.py`).
 The backend suite needs **no running SurrealDB, worker or AI provider**. CI runs it with nothing but `uv sync`. SurrealDB access, models and HTTP requests are mocked; a few tests use in-memory substitutes instead (for example an in-memory `SqliteSaver` in `tests/test_empty_model_reply.py`), or SurrealDB's embedded in-memory engine through `tests/memdb.py`).
 
 ## Backend layout (`tests/`)
