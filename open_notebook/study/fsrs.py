@@ -7,6 +7,12 @@ memory stability at the desired retention.
 
 Pure functions over a small state object: no clock, no database, no
 randomness. Interval fuzzing is not implemented.
+
+Checked against the reference implementation (the PyPI package ``fsrs``, a
+dev-only dependency) in tests/test_fsrs_reference.py: same state, step,
+stability, difficulty and due date after every review, with fuzzing off. The
+formulas keep the reference's arithmetic (``math.e ** x``, the same grouping)
+so the floats agree exactly; keep that when editing them.
 """
 
 from __future__ import annotations
@@ -79,7 +85,7 @@ class Scheduler:
         return max(self.w[rating - 1], STABILITY_MIN)
 
     def _initial_difficulty(self, rating: int, clamp: bool = True) -> float:
-        difficulty = self.w[4] - math.exp(self.w[5] * (rating - 1)) + 1
+        difficulty = self.w[4] - (math.e ** (self.w[5] * (rating - 1))) + 1
         return min(max(difficulty, 1.0), 10.0) if clamp else difficulty
 
     def _next_difficulty(self, difficulty: float, rating: int) -> float:
@@ -90,10 +96,16 @@ class Scheduler:
         return min(max(self.w[7] * target + (1 - self.w[7]) * damped, 1.0), 10.0)
 
     def _short_term_stability(self, stability: float, rating: int) -> float:
-        increase = (
-            math.exp(self.w[17] * (rating - 3 + self.w[18])) * stability ** -self.w[19]
+        """Stability after a review on the same day as the previous one.
+
+        Any passing grade (Hard, Good, Easy) can only keep or raise stability;
+        only Again lowers it. The reference floors Hard too, which the formula
+        in the FSRS-6 write-up (Good and Easy only) does not say.
+        """
+        increase = (math.e ** (self.w[17] * (rating - 3 + self.w[18]))) * (
+            stability ** -self.w[19]
         )
-        if rating in (GOOD, EASY):
+        if rating in (HARD, GOOD, EASY):
             increase = max(increase, 1.0)
         return max(stability * increase, STABILITY_MIN)
 
@@ -104,19 +116,19 @@ class Scheduler:
         if rating == AGAIN:
             long_term = (
                 w[11]
-                * difficulty ** -w[12]
-                * ((stability + 1) ** w[13] - 1)
-                * math.exp((1 - recall) * w[14])
+                * (difficulty ** -w[12])
+                * (((stability + 1) ** w[13]) - 1)
+                * (math.e ** ((1 - recall) * w[14]))
             )
-            short_term = stability / math.exp(w[17] * w[18])
+            short_term = stability / (math.e ** (w[17] * w[18]))
             return max(min(long_term, short_term), STABILITY_MIN)
-        hard_penalty = w[15] if rating == HARD else 1.0
-        easy_bonus = w[16] if rating == EASY else 1.0
+        hard_penalty = w[15] if rating == HARD else 1
+        easy_bonus = w[16] if rating == EASY else 1
         growth = (
-            math.exp(w[8])
+            (math.e ** w[8])
             * (11 - difficulty)
-            * stability ** -w[9]
-            * (math.exp((1 - recall) * w[10]) - 1)
+            * (stability ** -w[9])
+            * ((math.e ** ((1 - recall) * w[10])) - 1)
             * hard_penalty
             * easy_bonus
         )
