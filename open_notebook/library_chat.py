@@ -15,6 +15,11 @@ from typing import Any, ClassVar, Dict, List, Literal, Optional
 from loguru import logger
 from pydantic import BaseModel, Field, model_validator
 
+from open_notebook.citations.passages import (
+    PassageLedger,
+    ledger_from_context,
+    ledger_from_search_results,
+)
 from open_notebook.database.repository import ensure_record_id, repo_query
 from open_notebook.domain import organization
 from open_notebook.domain.notebook import (
@@ -284,3 +289,105 @@ async def list_library_sessions() -> List[LibraryChatSession]:
         "SELECT * FROM chat_session WHERE scope != NONE ORDER BY updated DESC"
     )
     return [LibraryChatSession(**row) for row in rows]
+
+
+# --- citation verification ----------------------------------------------------
+
+
+async def ledger_from_library_context(context: Dict[str, Any]) -> PassageLedger:
+    """The passage ledger of a library chat context (ADR-019).
+
+    The model sees excerpts of each source, not the whole text. Each excerpt is
+    placed in its source's full text, so a verified citation carries offsets
+    the source viewer can highlight; an excerpt that cannot be placed is still
+    checked, as text of its own.
+    """
+    sources = [s for s in context.get("sources") or [] if isinstance(s, dict)]
+    ids = [
+        str(s["id"]) for s in sources if str(s.get("id") or "").startswith("source:")
+    ]
+    rows = (
+        await repo_query(
+            "SELECT id, full_text FROM source WHERE id INSIDE $ids",
+            {"ids": [ensure_record_id(i) for i in ids]},
+        )
+        if ids
+        else []
+    )
+    texts = {str(row["id"]): row.get("full_text") or "" for row in rows}
+    ledger = ledger_from_search_results(
+        [
+            {
+                "id": str(source.get("id")),
+                "title": source.get("title"),
+                "matches": source.get("excerpts") or [],
+            }
+            for source in sources
+        ],
+        texts,
+    )
+    # Notes go to the model whole, in the shape the notebook chat uses.
+    notes = ledger_from_context({"notes": context.get("notes") or []})
+    for ref_id in notes.ref_ids():
+        record = notes.get(ref_id)
+        if record is not None:
+            ledger.add(record.ref_id, record.text, title=record.title)
+    return ledger
+
+
+def question_for_answer(messages: List[Any], answer: str) -> Optional[str]:
+    """The user message an answer replied to, from a session's history."""
+    wanted = answer.strip()
+    question: Optional[str] = None
+    found: Optional[str] = None
+    for message in messages:
+        kind = getattr(message, "type", None)
+        content = getattr(message, "content", "")
+        if not isinstance(content, str):
+            continue
+        if kind == "human":
+            question = content
+        elif kind == "ai" and content.strip() == wanted and question:
+            # Keep looking: the same answer may have been given again later.
+            found = question
+    return found
+
+
+async def ledger_for_library_answer(
+    session_id: str, answer: str
+) -> Optional[PassageLedger]:
+    """Rebuild what a library chat answer was given, to verify its citations.
+
+    A library chat retrieves its context per question and does not keep it, so
+    the same retrieval is run again for the question the answer replied to.
+    Returns ``None`` when the session is not a library chat or the answer is
+    not one of its messages.
+    """
+    from langchain_core.runnables import RunnableConfig
+
+    from open_notebook.graphs.chat import graph as chat_graph
+
+    record = (
+        session_id
+        if session_id.startswith("chat_session:")
+        else f"chat_session:{session_id}"
+    )
+    rows = await repo_query(
+        "SELECT VALUE scope FROM $id", {"id": ensure_record_id(record)}
+    )
+    if not rows or not isinstance(rows[0], dict):
+        return None
+    state = await chat_graph.aget_state(
+        config=RunnableConfig(configurable={"thread_id": record})
+    )
+    messages = (state.values or {}).get("messages", []) if state else []
+    question = question_for_answer(list(messages), answer)
+    if not question:
+        return None
+    try:
+        context = await build_library_context(question, LibraryScope(**rows[0]))
+    except Exception as e:
+        # A scope that no longer resolves: verify without context.
+        logger.debug(f"Library chat context could not be rebuilt: {e}")
+        return None
+    return await ledger_from_library_context(context)

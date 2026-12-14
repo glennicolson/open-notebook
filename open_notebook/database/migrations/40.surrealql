@@ -1,0 +1,47 @@
+-- Migration 40: deleting a notebook takes its feeds, briefing, discovery runs
+-- and podcast feed with it
+--
+-- Migrations 32 and 34 added tables that point at a notebook (watcher,
+-- briefing, discovery_run, podcast_feed) without anything removing their rows
+-- when the notebook goes. A deleted notebook left watchers that the scheduler
+-- kept running, a briefing schedule that fired for nothing, and a podcast feed
+-- URL that stayed valid and empty. Like migrations 36 and 37, the cleanup is a
+-- database event so every delete path is covered (the API, a merge that
+-- deletes the merged notebook, a restore).
+--
+-- Episodes are kept: they are library-wide and only lose their notebook link.
+
+DEFINE EVENT IF NOT EXISTS watcher_cleanup ON TABLE notebook WHEN $event = "DELETE" THEN {
+    LET $watchers = (SELECT VALUE id FROM watcher WHERE notebook = $before.id);
+    DELETE schedule WHERE target IN $watchers.map(|$w| <string> $w);
+    DELETE watcher_item WHERE $watchers CONTAINS watcher;
+    DELETE watcher WHERE notebook = $before.id;
+};
+
+DEFINE EVENT IF NOT EXISTS briefing_cleanup ON TABLE notebook WHEN $event = "DELETE" THEN {
+    LET $briefings = (SELECT VALUE id FROM briefing WHERE notebook = $before.id);
+    DELETE schedule WHERE target IN $briefings.map(|$b| <string> $b);
+    DELETE briefing WHERE notebook = $before.id;
+};
+
+DEFINE EVENT IF NOT EXISTS discovery_run_cleanup ON TABLE notebook WHEN $event = "DELETE" THEN (
+    DELETE discovery_run WHERE notebook = $before.id
+);
+
+DEFINE EVENT IF NOT EXISTS podcast_feed_cleanup ON TABLE notebook WHEN $event = "DELETE" THEN (
+    DELETE podcast_feed WHERE notebook = $before.id
+);
+
+DEFINE EVENT IF NOT EXISTS episode_notebook_cleanup ON TABLE notebook WHEN $event = "DELETE" THEN (
+    UPDATE episode SET notebook = NONE WHERE notebook = $before.id
+);
+
+-- Rows orphaned before this migration existed.
+DELETE schedule WHERE kind = "watcher" AND target IN (SELECT VALUE <string> id FROM watcher WHERE notebook.id = NONE);
+DELETE watcher_item WHERE (SELECT VALUE id FROM watcher WHERE notebook.id = NONE) CONTAINS watcher;
+DELETE watcher WHERE notebook.id = NONE;
+DELETE schedule WHERE kind = "briefing" AND target IN (SELECT VALUE <string> id FROM briefing WHERE notebook.id = NONE);
+DELETE briefing WHERE notebook.id = NONE;
+DELETE discovery_run WHERE notebook.id = NONE;
+DELETE podcast_feed WHERE notebook != NONE AND notebook.id = NONE;
+UPDATE episode SET notebook = NONE WHERE notebook != NONE AND notebook.id = NONE;

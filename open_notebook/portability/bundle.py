@@ -4,12 +4,14 @@ A bundle is a zip that is both a machine-readable export and a folder a person
 can open (for example as an Obsidian vault):
 
     notebook.json        everything, versioned: notebook, sources (metadata,
-                         full text, insights), notes, chat sessions, tags
+                         full text, insights), notes, chat sessions, tags,
+                         Studio artifacts and flashcards (with their schedule)
     files/...            the original uploaded files that still exist
     README.md            index with wiki links
     sources/*.md         one page per source: YAML front matter + text
     notes/*.md           one page per note; citations become wiki links
     chats/*.md           chat transcripts
+    studio/*.md          Studio artifacts written as text (guides, mind maps)
 
 Embeddings are not exported: they depend on the embedding model of the
 installation. Import re-queues every source, note and insight for embedding.
@@ -28,7 +30,7 @@ import stat
 import tempfile
 import zipfile
 from dataclasses import asdict, dataclass, field
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional, Tuple
 
 from loguru import logger
@@ -53,6 +55,20 @@ TEXT_EXTENSIONS = {".md", ".markdown", ".txt", ".text"}
 NOTE_FOLDERS = {"notes", "note", "saved notes", "my notes"}
 _SKIP_NAMES = {".ds_store", "thumbs.db", "desktop.ini"}
 
+# Flashcard fields that travel in a bundle as they are.
+_CARD_TEXT_FIELDS = (
+    "front",
+    "back",
+    "tags",
+    "source_id",
+    "quote",
+    "char_start",
+    "char_end",
+    "suspended",
+)
+_CARD_SCHEDULE_FIELDS = ("state", "step", "stability", "difficulty", "reps", "lapses")
+_CARD_STATES = {"new", "learning", "review", "relearning"}
+
 _ID_RE = re.compile(r"\b(source_insight|source|note|insight):([A-Za-z0-9_]+)\b")
 _SLUG_RE = re.compile(r"[^\w\- ]+", re.UNICODE)
 _FRONT_MATTER_RE = re.compile(r"\A---\r?\n(.*?)\r?\n---[ \t]*(?:\r?\n)*", re.DOTALL)
@@ -67,6 +83,8 @@ class ImportResult:
     notes: int = 0
     insights: int = 0
     chat_sessions: int = 0
+    artifacts: int = 0
+    flashcards: int = 0
     files: int = 0
     queued_for_embedding: int = 0
     queued_for_processing: int = 0
@@ -289,6 +307,46 @@ async def _collect(notebook_id: str) -> Dict[str, Any]:
             }
         )
 
+    # Studio artifacts that finished, and the flashcards made from them. Cards
+    # carry their schedule so a moved notebook keeps its study progress; the
+    # review log (daily stats, streak) stays with the installation.
+    artifact_rows = await repo_query(
+        "SELECT * OMIT command FROM generated_artifact WHERE notebook = $id "
+        "AND status = 'completed'",
+        {"id": record},
+    )
+    artifact_rows.sort(key=lambda r: (str(r.get("created") or ""), str(r["id"])))
+    artifacts = [
+        {
+            "id": str(row["id"]),
+            "type_name": row.get("type_name"),
+            "type_title": row.get("type_title"),
+            "title": row.get("title"),
+            "output_format": row.get("output_format"),
+            "renderer": row.get("renderer"),
+            "content": row.get("content"),
+            "source_ids": [str(s) for s in row.get("source_ids") or []],
+            "instructions": row.get("instructions"),
+            "created": _iso(row.get("created")),
+        }
+        for row in artifact_rows
+    ]
+    card_rows = await repo_query(
+        "SELECT * FROM flashcard WHERE notebook = $id", {"id": record}
+    )
+    card_rows.sort(key=lambda r: (str(r.get("created") or ""), str(r["id"])))
+    flashcards = [
+        {
+            "id": str(row["id"]),
+            "artifact": str(row["artifact"]) if row.get("artifact") else None,
+            **{key: row.get(key) for key in _CARD_TEXT_FIELDS},
+            **{key: row.get(key) for key in _CARD_SCHEDULE_FIELDS},
+            "due": _iso(row.get("due")),
+            "last_review": _iso(row.get("last_review")),
+        }
+        for row in card_rows
+    ]
+
     collections = [
         c["name"]
         for c in await organization.list_collections()
@@ -313,6 +371,8 @@ async def _collect(notebook_id: str) -> Dict[str, Any]:
         "sources": sources,
         "notes": notes,
         "chat_sessions": chats,
+        "artifacts": artifacts,
+        "flashcards": flashcards,
     }
 
 
@@ -348,7 +408,12 @@ async def export_notebook(notebook_id: str, target_path: str) -> Dict[str, Any]:
 
     # Page names, so citations can become wiki links.
     pages: Dict[str, Tuple[str, str]] = {}
-    taken: Dict[str, set] = {"sources": set(), "notes": set(), "chats": set()}
+    taken: Dict[str, set] = {
+        "sources": set(),
+        "notes": set(),
+        "chats": set(),
+        "studio": set(),
+    }
     for index, source in enumerate(data["sources"], 1):
         name = _unique(slugify(source["title"], f"Source {index}"), taken["sources"])
         source["page"] = f"sources/{name}.md"
@@ -363,6 +428,13 @@ async def export_notebook(notebook_id: str, target_path: str) -> Dict[str, Any]:
     for index, chat in enumerate(data["chat_sessions"], 1):
         name = _unique(slugify(chat["title"], f"Chat {index}"), taken["chats"])
         chat["page"] = f"chats/{name}.md"
+    # Only artifacts that are text get a page; structured ones (flashcards,
+    # quizzes, tables) are data and live in notebook.json.
+    for index, artifact in enumerate(data.get("artifacts") or [], 1):
+        if artifact.get("output_format") not in ("markdown", "mermaid"):
+            continue
+        name = _unique(slugify(artifact["title"], f"Artifact {index}"), taken["studio"])
+        artifact["page"] = f"studio/{name}.md"
 
     file_names: set = set()
     with zipfile.ZipFile(target_path, "w", zipfile.ZIP_DEFLATED) as bundle:
@@ -396,10 +468,12 @@ async def export_notebook(notebook_id: str, target_path: str) -> Dict[str, Any]:
             ("Sources", "sources"),
             ("Notes", "notes"),
             ("Chats", "chat_sessions"),
+            ("Studio", "artifacts"),
         ):
-            if data[key]:
+            items = [item for item in data.get(key) or [] if item.get("page")]
+            if items:
                 readme += f"## {heading}\n\n"
-                for item in data[key]:
+                for item in items:
                     page = item["page"][:-3]
                     readme += f"- [[{page}|{item['title'] or page}]]\n"
                 readme += "\n"
@@ -433,6 +507,24 @@ async def export_notebook(notebook_id: str, target_path: str) -> Dict[str, Any]:
                     f"**{speaker}:**\n\n{_wiki_links(message['content'], pages)}\n\n"
                 )
             bundle.writestr(chat["page"], page)
+        for artifact in data.get("artifacts") or []:
+            if not artifact.get("page"):
+                continue
+            page = front_matter(
+                {
+                    "title": artifact["title"],
+                    "id": artifact["id"],
+                    "type": "artifact",
+                    "artifact_type": artifact["type_name"],
+                    "created": artifact["created"],
+                }
+            )
+            content = artifact["content"] or ""
+            if artifact["output_format"] == "mermaid":
+                page += f"# {artifact['title']}\n\n```mermaid\n{content}\n```\n"
+            else:
+                page += _wiki_links(content, pages) + "\n"
+            bundle.writestr(artifact["page"], page)
 
         bundle.writestr(MANIFEST, json.dumps(data, indent=2, ensure_ascii=False))
     return data
@@ -746,9 +838,130 @@ async def _import_bundle(
             )
         result.chat_sessions += 1
 
+    await _import_studio(data, notebook_id, mapping, result)
+
     if notebook.get("tags"):
         await organization.set_tags(notebook_id, list(notebook["tags"]))
     return result
+
+
+def _parse_time(value: Any) -> Optional[datetime]:
+    try:
+        parsed = datetime.fromisoformat(str(value))
+    except (TypeError, ValueError):
+        return None
+    return parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
+
+
+async def _import_studio(
+    data: Dict[str, Any],
+    notebook_id: str,
+    mapping: Dict[str, str],
+    result: ImportResult,
+) -> None:
+    """Recreate Studio artifacts and flashcards, pointing at the new sources."""
+    notebook = ensure_record_id(notebook_id)
+    # Neither table has schema defaults for its timestamps (the domain models
+    # set them on save), and the Studio list and the study queue order by
+    # `created`. Keep the original order: one tick per record.
+    now = datetime.now(timezone.utc)
+    ticks = iter(range(1_000_000))
+
+    def stamps() -> Dict[str, Any]:
+        moment = now + timedelta(microseconds=next(ticks))
+        return {"created": moment, "updated": moment}
+
+    type_ids = {
+        str(row["name"]): str(row["id"])
+        for row in await repo_query("SELECT id, name FROM artifact_type")
+    }
+    for artifact in data.get("artifacts") or []:
+        content = artifact.get("content")
+        output_format = artifact.get("output_format")
+        if not isinstance(content, str) or not content.strip():
+            continue
+        if output_format not in ("markdown", "mermaid", "json") or not artifact.get(
+            "renderer"
+        ):
+            result.skipped.append(
+                f"artifact of unknown kind: {artifact.get('title')!r}"
+            )
+            continue
+        type_name = str(artifact.get("type_name") or "artifact")
+        new_id = await _create(
+            "generated_artifact",
+            {
+                "notebook": notebook,
+                # The type of the same name here, if there is one.
+                "type_id": type_ids.get(type_name),
+                "type_name": type_name,
+                "type_title": artifact.get("type_title") or type_name,
+                "title": artifact.get("title")
+                or artifact.get("type_title")
+                or type_name,
+                "status": "completed",
+                "output_format": output_format,
+                "renderer": str(artifact["renderer"]),
+                # Citations inside the content point at the imported sources.
+                "content": remap_ids(content, mapping),
+                "source_ids": [
+                    mapping[str(old)]
+                    for old in artifact.get("source_ids") or []
+                    if str(old) in mapping
+                ],
+                "instructions": artifact.get("instructions"),
+                **stamps(),
+            },
+        )
+        mapping[str(artifact.get("id"))] = new_id
+        result.artifacts += 1
+
+    for card in data.get("flashcards") or []:
+        front, back = str(card.get("front") or ""), str(card.get("back") or "")
+        if not front.strip() or not back.strip():
+            continue
+        artifact_id = mapping.get(str(card.get("artifact")))
+        state = card.get("state") if card.get("state") in _CARD_STATES else "new"
+        fields: Dict[str, Any] = {
+            "notebook": notebook,
+            "artifact": artifact_id,
+            "front": front,
+            "back": back,
+            "tags": [str(tag) for tag in card.get("tags") or []][:10],
+            "source_id": mapping.get(str(card.get("source_id"))),
+            "suspended": bool(card.get("suspended")),
+            "state": state,
+            "reps": 0,
+            "lapses": 0,
+            **stamps(),
+        }
+        if fields["source_id"]:
+            # The passage offsets only mean something with their source.
+            for key in ("quote", "char_start", "char_end"):
+                fields[key] = card.get(key)
+        due = _parse_time(card.get("due"))
+        if state != "new" and due:
+            fields.update(
+                step=card.get("step") if isinstance(card.get("step"), int) else None,
+                stability=_number(card.get("stability")),
+                difficulty=_number(card.get("difficulty")),
+                due=due,
+                last_review=_parse_time(card.get("last_review")),
+                reps=_count(card.get("reps")),
+                lapses=_count(card.get("lapses")),
+            )
+        else:
+            fields["state"] = "new"
+        await _create("flashcard", fields)
+        result.flashcards += 1
+
+
+def _number(value: Any) -> Optional[float]:
+    return float(value) if isinstance(value, (int, float)) else None
+
+
+def _count(value: Any) -> int:
+    return value if isinstance(value, int) and value >= 0 else 0
 
 
 def _is_note_path(name: str) -> bool:

@@ -78,7 +78,7 @@ export function CredentialItem({
 
   return (
     <>
-      <div className="border rounded-lg p-3 space-y-2">
+      <div className="border rounded-lg p-3 space-y-2" data-testid="credential-item">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2 min-w-0">
             <span className="font-medium truncate">{credential.name}</span>

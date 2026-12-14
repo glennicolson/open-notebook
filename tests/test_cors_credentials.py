@@ -296,3 +296,51 @@ class TestCorsHeadersHelperSameHostOnly:
     def test_other_origin_is_not_reflected(self, monkeypatch):
         headers = self._headers_for("https://evil.example.com", monkeypatch)
         assert "Access-Control-Allow-Origin" not in headers
+
+
+class TestRetryAfterIsReadableCrossOrigin:
+    """The web UI runs on another port than the API, so for the browser its
+    requests are cross-origin. `Retry-After` is not a header a page may read
+    by default: the login page fell back to "try again in 30 s" for every
+    lockout, though lockouts start at a configurable length and double up to
+    15 minutes."""
+
+    def test_the_middleware_exposes_retry_after(self):
+        client = TestClient(api_main.app)
+        response = client.get("/health", headers={"Origin": "http://localhost:8502"})
+        exposed = response.headers["access-control-expose-headers"]
+        assert "retry-after" in exposed.lower()
+
+    def test_a_login_lockout_carries_a_readable_retry_after(self, monkeypatch):
+        from api.login_rate_limit import LoginRateLimiter
+        from api.routers import auth as auth_router
+
+        monkeypatch.setenv("OPEN_NOTEBOOK_PASSWORD", "right")
+        monkeypatch.setattr(
+            auth_router,
+            "login_rate_limiter",
+            LoginRateLimiter(max_attempts=1, lockout_seconds=120),
+        )
+        client = TestClient(api_main.app)
+        response = client.post(
+            "/api/auth/login",
+            json={"password": "wrong"},
+            headers={"Origin": "http://localhost:8502"},
+        )
+        assert response.status_code == 429
+        assert response.headers["retry-after"] == "120"
+        assert (
+            response.headers["access-control-allow-origin"] == "http://localhost:8502"
+        )
+        assert (
+            "retry-after" in response.headers["access-control-expose-headers"].lower()
+        )
+
+    def test_the_error_helper_exposes_it_too(self, monkeypatch):
+        monkeypatch.setattr(api_main, "CORS_ALLOWED_ORIGINS", ["*"])
+
+        class FakeRequest:
+            headers = {"origin": "http://localhost:8502", "host": "localhost:5055"}
+
+        headers = api_main._cors_headers(cast(Request, FakeRequest()))
+        assert headers["Access-Control-Expose-Headers"] == "Retry-After"

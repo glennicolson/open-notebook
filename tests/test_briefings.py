@@ -155,6 +155,30 @@ class TestRunBriefing:
         assert forced["status"] == "ok"
 
     @pytest.mark.asyncio
+    async def test_the_first_run_now_covers_what_the_notebook_already_holds(self, env):
+        """A briefing's period starts when it is set up, which "Run now" on a
+        notebook that never had one does a moment before running: it found
+        nothing new, every time, and wrote nothing."""
+        prompts: list = []
+        result = await service.run_briefing(
+            "briefing:b1", now=NOW, force=True, generate=generator(prompts)
+        )
+        assert result["status"] == "ok" and len(env.notes) == 1
+        assert env.since == [None]
+        assert "the beginning" in prompts[0][0]
+        assert env.recorded[0]["last_briefing_at"] == NOW
+
+        # Once a briefing exists, "Run now" continues from it like a scheduled
+        # run, and a scheduled run never reaches back.
+        env.row["last_note"] = "note:1"
+        await service.run_briefing(
+            "briefing:b1", now=NOW, force=True, generate=generator([])
+        )
+        env.row["last_note"] = None
+        await service.run_briefing("briefing:b1", now=NOW, generate=generator([]))
+        assert env.since == [None, LAST, LAST]
+
+    @pytest.mark.asyncio
     async def test_podcast_uses_the_daily_briefing_profile_and_the_notebook(self, env):
         env.row["make_podcast"] = True
         calls: list = []

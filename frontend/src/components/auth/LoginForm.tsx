@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAuth } from '@/lib/hooks/use-auth'
+import { consumeRedirectAfterLogin } from '@/lib/auth-redirect'
 import { useAuthStore } from '@/lib/stores/auth-store'
 import { getConfig } from '@/lib/config'
 import { Button } from '@/components/ui/button'
@@ -44,9 +45,10 @@ export function LoginForm() {
       try {
         const required = await checkAuthRequired()
 
-        // If auth is not required, redirect to notebooks
+        // No password on this server: nothing to sign in to. Go to the page
+        // the user opened (a bookmark or a shared link), not always the list.
         if (!required) {
-          router.push('/notebooks')
+          router.push(consumeRedirectAfterLogin())
         }
       } catch (error) {
         console.error('Error checking auth requirement:', error)
@@ -59,7 +61,7 @@ export function LoginForm() {
     // If we already know auth status, use it
     if (authRequired !== null) {
       if (!authRequired && isAuthenticated) {
-        router.push('/notebooks')
+        router.push(consumeRedirectAfterLogin())
       } else {
         setIsCheckingAuth(false)
       }

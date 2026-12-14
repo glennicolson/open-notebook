@@ -14,7 +14,8 @@
     "test:watch": "vitest",
     "test:ui": "vitest --ui",
     "test:coverage": "vitest run --coverage",
-    "generate:api": "openapi-typescript src/lib/api/openapi.json -o src/lib/api/generated.ts --default-non-nullable=false"
+    "generate:api": "openapi-typescript src/lib/api/openapi.json -o src/lib/api/generated.ts --default-non-nullable=false",
+    "e2e": "bash ../scripts/e2e-stack.sh run"
   },
   "dependencies": {
     "@hookform/resolvers": "^7.0.3",
@@ -67,6 +68,7 @@
     "zustand": "^5.1.0"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.0",
     "@tailwindcss/postcss": "^4",
     "@testing-library/jest-dom": "^7.0.1",
     "@testing-library/react": "^16.3.3",

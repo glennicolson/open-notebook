@@ -64,6 +64,11 @@ class SearchProvider:
     def is_configured(self, settings: Dict[str, Any]) -> bool:
         return True
 
+    def endpoint(self, settings: Dict[str, Any]) -> Optional[str]:
+        """The address a search is sent to, for the privacy ledger and
+        local-only mode. None when the provider is not configured."""
+        return getattr(self, "URL", None)
+
     async def search(
         self,
         query: str,
@@ -91,6 +96,9 @@ class SearxngProvider(SearchProvider):
 
     def is_configured(self, settings: Dict[str, Any]) -> bool:
         return bool(str(settings.get("searxng_url") or "").strip())
+
+    def endpoint(self, settings: Dict[str, Any]) -> Optional[str]:
+        return str(settings.get("searxng_url") or "").strip() or None
 
     async def search(self, query, limit, settings, client=None):
         base = str(settings.get("searxng_url") or "").strip().rstrip("/")

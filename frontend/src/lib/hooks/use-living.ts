@@ -31,6 +31,20 @@ function useErrorToast() {
     })
 }
 
+/**
+ * "Run now" only queues a job: the worker adds the sources, or writes the
+ * note, some seconds later. Refreshing once when the job is queued shows
+ * nothing new, so look again a few times while the job is likely to finish.
+ */
+export const RUN_FOLLOW_UP_DELAYS_MS = [2_000, 5_000, 10_000, 20_000, 40_000]
+
+function followUpAfterRun(refresh: () => void) {
+  refresh()
+  for (const delay of RUN_FOLLOW_UP_DELAYS_MS) {
+    setTimeout(refresh, delay)
+  }
+}
+
 // --- Private podcast feeds --------------------------------------------------
 
 export function usePodcastFeeds(enabled = true) {
@@ -122,9 +136,12 @@ export function useWatcherMutations(notebookId: string) {
   const run = useMutation({
     mutationFn: (id: string) => watchersApi.run(id),
     onSuccess: () => {
-      refresh()
       // New sources show up in the notebook as the job adds them.
-      queryClient.invalidateQueries({ queryKey: ['sources'] })
+      followUpAfterRun(() => {
+        refresh()
+        queryClient.invalidateQueries({ queryKey: ['sources'] })
+        queryClient.invalidateQueries({ queryKey: QUERY_KEYS.notebook(notebookId) })
+      })
       toast({ title: t('common.success'), description: t('livingNotebook.runQueued') })
     },
     onError: (error) => showError(error, 'livingNotebook.actionFailed'),
@@ -168,8 +185,11 @@ export function useBriefingMutations(notebookId: string) {
   const run = useMutation({
     mutationFn: () => briefingApi.run(notebookId),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.briefing(notebookId) })
-      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.notes(notebookId) })
+      // The note is written by the job, after this request has returned.
+      followUpAfterRun(() => {
+        queryClient.invalidateQueries({ queryKey: QUERY_KEYS.briefing(notebookId) })
+        queryClient.invalidateQueries({ queryKey: QUERY_KEYS.notes(notebookId) })
+      })
       toast({ title: t('common.success'), description: t('livingNotebook.briefingQueued') })
     },
     onError: (error) => showError(error, 'livingNotebook.actionFailed'),

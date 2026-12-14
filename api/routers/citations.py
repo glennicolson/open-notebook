@@ -112,6 +112,22 @@ def _session_key(session_id: str) -> str:
 
 async def _build_ledger(request: CitationVerifyRequest) -> PassageLedger:
     ledger = ledger_from_context(request.context)
+    if (
+        request.session_id
+        and not request.context
+        and not request.notebook_id
+        and not request.source_id
+        and not request.passages
+    ):
+        # A library chat retrieves its context per question; with only the
+        # session to go on, rebuild what this answer was given.
+        from open_notebook.library_chat import ledger_for_library_answer
+
+        library = await ledger_for_library_answer(
+            _session_key(request.session_id), request.answer
+        )
+        if library is not None:
+            _merge(ledger, library)
     if request.notebook_id:
         notebook = await Notebook.get(request.notebook_id)
         context, _ = await build_notebook_context(notebook, request.context_config)
@@ -146,6 +162,8 @@ def _merge(target: PassageLedger, other: PassageLedger) -> None:
                 title=record.title,
                 parent_id=record.parent_id,
                 segments=record.segments,
+                supplied=record.supplied,
+                located=record.located,
             )
 
 
@@ -165,8 +183,10 @@ async def verify_citations(request: CitationVerifyRequest):
 
     Supply the context in any of four ways (they are merged): the `context`
     object, `notebook_id` + `context_config`, `source_id`, or explicit
-    `passages`. With none, cited records are loaded from the database and the
-    result marks them as not having been in context.
+    `passages`. With none of them and the `session_id` of a library chat, the
+    passages retrieved for the question this answer replied to are used. With
+    nothing at all, cited records are loaded from the database and the result
+    marks them as not having been in context.
     """
     ledger = await _build_ledger(request)
     result = await run_verification(

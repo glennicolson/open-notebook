@@ -61,7 +61,7 @@ Open the **Briefing** tab of the same dialog.
 | Skip the briefing when nothing new was added | No note is written for a period without new sources. On by default |
 | Also make a short podcast episode | Turns the briefing into a 3 to 5 minute episode with the `daily_briefing` episode profile |
 
-A briefing covers the sources added to the notebook since the previous briefing (up to 25 of them). It is saved as a note in the notebook. **Run now** writes one immediately, whether the schedule is on or not.
+A briefing covers the sources added to the notebook since the previous briefing (up to 25 of them). It is saved as a note in the notebook. **Run now** writes one immediately, whether the schedule is on or not; while the notebook has no briefing yet, it covers the sources the notebook already holds, so you can try it on a notebook you have been filling for a while. A schedule starts from the moment you set it up and does not reach back.
 
 Briefings need a Chat Model. The podcast option also needs the models of the `daily_briefing` episode profile; edit that profile in **Podcasts → Templates**. The episode appears in the notebook's [podcast feed](podcast-feed.md), so a podcast app subscribed to it receives each briefing.
 

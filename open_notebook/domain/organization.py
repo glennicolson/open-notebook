@@ -351,6 +351,13 @@ async def notebooks_in_collection(collection_id: str) -> List[str]:
 # merged notebook to the target, or nothing changed. Sources and notes are not
 # copied, only relinked; a source that was in both notebooks ends up with one
 # link to the target.
+#
+# What hangs off the notebook by a `notebook` field moves too: Studio
+# artifacts, flashcards with their review history, quiz attempts, feeds
+# (watchers), discovery runs and podcast episodes. Leaving them behind would
+# lose them, because deleting the merged notebook cascades to them. A notebook
+# has at most one briefing and one podcast feed, so those move only when the
+# target has none of its own.
 _MERGE_QUERY = """
 BEGIN;
 LET $sources = (SELECT VALUE in FROM reference WHERE out = $from);
@@ -386,6 +393,21 @@ FOR $item IN array::complement(array::distinct($collections), $have_collections)
     RELATE $into->in_collection->$item;
 };
 
+UPDATE generated_artifact SET notebook = $into WHERE notebook = $from;
+UPDATE flashcard SET notebook = $into WHERE notebook = $from;
+UPDATE flashcard_review SET notebook = $into WHERE notebook = $from;
+UPDATE quiz_attempt SET notebook = $into WHERE notebook = $from;
+UPDATE watcher SET notebook = $into WHERE notebook = $from;
+UPDATE discovery_run SET notebook = $into WHERE notebook = $from;
+UPDATE episode SET notebook = $into WHERE notebook = $from;
+IF count(SELECT VALUE id FROM briefing WHERE notebook = $into) = 0 {
+    UPDATE briefing SET notebook = $into WHERE notebook = $from;
+};
+IF count(SELECT VALUE id FROM podcast_feed WHERE notebook = $into) = 0 {
+    UPDATE podcast_feed SET notebook = $into, scope = <string> $into
+        WHERE notebook = $from;
+};
+
 IF $delete_from {
     DELETE tagged WHERE in = $from;
     DELETE in_collection WHERE in = $from;
@@ -403,8 +425,11 @@ async def merge_notebooks(
 
     Sources, notes and chat sessions are relinked (not copied); links that both
     notebooks already share are kept once. Tags and collections of the merged
-    notebook are added to the target. With `delete_merged` the emptied notebook
-    is removed in the same transaction; otherwise it stays, empty.
+    notebook are added to the target. Studio artifacts, flashcards, quiz
+    attempts, feeds, discovery runs and podcast episodes move with their
+    notebook; its briefing and podcast feed move when the target has none. With
+    `delete_merged` the emptied notebook is removed in the same transaction;
+    otherwise it stays, empty.
     """
     into = _record("notebook", into_id)
     source = _record("notebook", from_id)

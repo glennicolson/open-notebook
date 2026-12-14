@@ -1,0 +1,11 @@
+-- Rollback of migration 40
+
+REMOVE EVENT IF EXISTS episode_notebook_cleanup ON TABLE notebook;
+
+REMOVE EVENT IF EXISTS podcast_feed_cleanup ON TABLE notebook;
+
+REMOVE EVENT IF EXISTS discovery_run_cleanup ON TABLE notebook;
+
+REMOVE EVENT IF EXISTS briefing_cleanup ON TABLE notebook;
+
+REMOVE EVENT IF EXISTS watcher_cleanup ON TABLE notebook;

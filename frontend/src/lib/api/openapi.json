@@ -4925,6 +4925,11 @@
       },
       "NotebookImportResponse": {
         "properties": {
+          "artifacts": {
+            "default": 0,
+            "title": "Artifacts",
+            "type": "integer"
+          },
           "chat_sessions": {
             "default": 0,
             "title": "Chat Sessions",
@@ -4933,6 +4938,11 @@
           "files": {
             "default": 0,
             "title": "Files",
+            "type": "integer"
+          },
+          "flashcards": {
+            "default": 0,
+            "title": "Flashcards",
             "type": "integer"
           },
           "insights": {
@@ -11069,7 +11079,7 @@
     },
     "/api/citations/verify": {
       "post": {
-        "description": "Verify the citations of one answer against the context it was given.\n\nSupply the context in any of four ways (they are merged): the `context`\nobject, `notebook_id` + `context_config`, `source_id`, or explicit\n`passages`. With none, cited records are loaded from the database and the\nresult marks them as not having been in context.",
+        "description": "Verify the citations of one answer against the context it was given.\n\nSupply the context in any of four ways (they are merged): the `context`\nobject, `notebook_id` + `context_config`, `source_id`, or explicit\n`passages`. With none of them and the `session_id` of a library chat, the\npassages retrieved for the question this answer replied to are used. With\nnothing at all, cited records are loaded from the database and the result\nmarks them as not having been in context.",
         "operationId": "verify_citations_api_citations_verify_post",
         "requestBody": {
           "content": {

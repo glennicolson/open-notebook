@@ -148,6 +148,53 @@ A server run creates a namespace named `eval_<random>` and removes it at the end
 
 `tests/test_evals.py` runs the offline path as part of the normal suite (skipped when the embedded engine is unavailable) and checks that the gate fails when the embeddings are degraded.
 
+## End-to-end tests
+
+`frontend/e2e/` holds a Playwright suite that drives the real stack through a browser: the built Next.js app, the API, the worker and SurrealDB. Unit tests mock the layer below them, so this is the only place where a feature is exercised from a click to the database and back, with a model answering. It is slower than the unit suites (about two minutes, most of it the frontend build) and is meant for flows that cross those layers, not for logic a unit test can reach.
+
+**No real AI provider is called.** `tests/e2e_support/fake_provider.py` is a small OpenAI-compatible server (standard library only) with deterministic answers: chat replies with the sentence of the supplied context that best matches the question, followed by a citation of the record it came from; embeddings are a hashed bag of words, so texts that share words are close; speech is a silent MP3; `/search` answers like a SearXNG instance with three fixed pages it also serves. It is registered through the app's own API (`tests/e2e_support/configure_stack.py`), the way a user adds a provider on **Models**.
+
+```bash
+# Once
+uv sync
+cd frontend && npm ci && npx playwright install chromium
+
+# Everything: start the stack, run both projects, stop the stack
+cd frontend && npm run e2e
+
+# While working on a test: keep the stack up and run against it
+scripts/e2e-stack.sh up
+cd frontend && npx playwright test --project=main 05-organize     # one file
+cd frontend && npx playwright test --project=main --ui            # Playwright's UI
+scripts/e2e-stack.sh restart-api      # after changing backend code (also restarts the worker)
+scripts/e2e-stack.sh restart-web      # after changing frontend code (rebuilds)
+scripts/e2e-stack.sh down
+```
+
+`scripts/e2e-stack.sh` starts SurrealDB in memory in a Docker container (so Docker must be running), the fake provider, the API, the worker and the frontend, on ports of their own: database 8028, API 5068, frontend 3068, fake provider 5069. Data, logs and PID files live in `.e2e/` (git-ignored). It does not read your `.env`, does not use the development ports (3000 / 5055 / 8000), and stops only the processes it started, by PID. Logs are in `.e2e/logs/`; a failed test leaves a trace in `frontend/test-results/` (`npx playwright show-trace <trace.zip>`).
+
+Variables: `E2E_DB_EXTERNAL=1` uses a SurrealDB that is already listening on `E2E_DB_PORT` instead of starting a container; `E2E_DB_CONTAINER` names the container; `E2E_SKIP_BUILD=1` reuses the last frontend build; `E2E_KEEP_DATA=1` keeps `.e2e/run` after `down`; the `E2E_*_PORT` variables move the ports.
+
+There are two Playwright projects, because the API reads `OPEN_NOTEBOOK_PASSWORD` once at startup:
+
+| Project | Runs | Stack |
+|---|---|---|
+| `main` | every `NN-*.spec.ts` | no password |
+| `auth` | `auth.spec.ts` | API restarted with a password (`E2E_PASSWORD=... scripts/e2e-stack.sh restart-api`); `npm run e2e` does this between the two |
+
+What the journeys cover: first run and deep links (`01`), chat with a verified citation and history (`02`), ask and search (`03`), Studio and study mode (`04`), tags, library chat and merge (`05`), usage, the privacy ledger and local-only mode (`06`), backup and notebook export/import (`07`), a generated episode in a private podcast feed (`08`), a folder feed and a briefing (`09`), source discovery (`10`), and sign-in, lockout and sign-out (`auth`).
+
+Writing a journey:
+
+- **One journey per file, independent of the others.** They share one stack and one database and run one at a time (`workers: 1`), so give everything a name from `unique()` (`e2e/support/stack.ts`) and assert on your own records, never on totals.
+- **Set up through the API, act through the UI, assert on both.** The `api` fixture (`e2e/support/api.ts`) creates notebooks and sources without clicking through screens the journey is not about, and reads back what the UI left in the database. A journey that only checks the screen misses half of what breaks.
+- **Select the way a user finds things**: role and accessible name first (`getByRole('button', { name: 'Run now' })`). Add a `data-testid` only where there is nothing accessible to select, and then fix the accessibility gap if you can.
+- **Settings are global.** A journey that changes one (local-only mode, for example) puts it back in `afterEach`.
+- **The fake answers from what it is given.** Put a marker word in your source text and ask about it; the answer and its citation are then predictable. To exercise a new model-driven feature, teach `fake_provider.py` the shape of its prompt rather than loosening an assertion.
+- A journey that cannot pass because of a known bug is `test.fixme` with a comment naming the bug, not deleted and not weakened.
+
+CI runs the suite in the `e2e` job of `.github/workflows/test.yml` and uploads the Playwright report, the traces and the stack's logs when it fails.
+
 ## What to test
 
 - A bug fix comes with a test that fails without the fix. Name it after the behavior (`test_delete_notebook_missing_returns_404`) and reference the issue in the docstring.

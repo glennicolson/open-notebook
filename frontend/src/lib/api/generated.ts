@@ -521,8 +521,10 @@ export interface paths {
          *
          *     Supply the context in any of four ways (they are merged): the `context`
          *     object, `notebook_id` + `context_config`, `source_id`, or explicit
-         *     `passages`. With none, cited records are loaded from the database and the
-         *     result marks them as not having been in context.
+         *     `passages`. With none of them and the `session_id` of a library chat, the
+         *     passages retrieved for the question this answer replied to are used. With
+         *     nothing at all, cited records are loaded from the database and the result
+         *     marks them as not having been in context.
          */
         post: operations["verify_citations_api_citations_verify_post"];
         delete?: never;
@@ -5107,6 +5109,11 @@ export interface components {
         /** NotebookImportResponse */
         NotebookImportResponse: {
             /**
+             * Artifacts
+             * @default 0
+             */
+            artifacts?: number;
+            /**
              * Chat Sessions
              * @default 0
              */
@@ -5116,6 +5123,11 @@ export interface components {
              * @default 0
              */
             files?: number;
+            /**
+             * Flashcards
+             * @default 0
+             */
+            flashcards?: number;
             /**
              * Insights
              * @default 0

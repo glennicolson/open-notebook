@@ -32,6 +32,8 @@ class NotebookImportResponse(BaseModel):
     notes: int = 0
     insights: int = 0
     chat_sessions: int = 0
+    artifacts: int = 0
+    flashcards: int = 0
     files: int = 0
     queued_for_embedding: int = 0
     queued_for_processing: int = 0

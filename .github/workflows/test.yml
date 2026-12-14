@@ -210,3 +210,60 @@ jobs:
             echo "::error::The generated API types are out of date. Run 'make generate-api' and commit the result."
             exit 1
           fi
+
+  # The whole stack, driven through a browser: SurrealDB, the API, the worker
+  # and the built frontend, with a fake AI provider in place of a real one
+  # (docs/7-DEVELOPMENT/testing.md#end-to-end-tests). No secrets, no network
+  # beyond the installs.
+  e2e:
+    name: End-to-end Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          enable-cache: true
+
+      - name: Set up Python
+        run: uv python install
+
+      - name: Install backend dependencies
+        run: uv sync
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
+
+      - name: Install Playwright Chromium
+        working-directory: frontend
+        run: npx playwright install --with-deps chromium
+
+      # SurrealDB runs as a container the stack script starts and stops
+      # itself (in memory, on 127.0.0.1:8028). A `services:` entry cannot do
+      # it: service containers take no command, and the image needs `start`.
+      - name: Run the end-to-end suite
+        working-directory: frontend
+        run: npm run e2e
+
+      - name: Upload Playwright report and stack logs
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-report
+          path: |
+            frontend/playwright-report/
+            frontend/test-results/
+            .e2e/logs/
+          include-hidden-files: true
+          retention-days: 7
