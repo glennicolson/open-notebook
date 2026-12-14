@@ -17,6 +17,8 @@ REFERENCE_RE = re.compile(
     r"(source_insight|insight|note|source):(?:\1:)*([a-zA-Z0-9_]+)"
 )
 MAX_REFERENCE_ID_LENGTH = 100
+# `[notebook:abc123…]` and the like: a bracketed record id of another table.
+_OTHER_RECORD_RE = re.compile(r"\[[a-z][a-z_]{2,30}:[a-zA-Z0-9_]{6,100}\]")
 
 _FENCE_RE = re.compile(
     r"(?:^|(?<=\n))[ \t>]*(```|~~~)[^\n]*\n.*?(?:\n[ \t>]*\1[ \t]*(?=\n|$)|\Z)", re.S
@@ -191,6 +193,9 @@ def clean_claim_text(raw: str) -> str:
 
     text = _BRACKET_GROUP_RE.sub(drop_group, text)
     text = REFERENCE_RE.sub("", text)
+    # A model that is shown other record ids (a notebook's, say) sometimes
+    # brackets those too. They cite nothing, and are not part of the claim.
+    text = _OTHER_RECORD_RE.sub("", text)
     text = _LIST_MARKER_RE.sub("", text)
     text = re.sub(r"^\s*(?:>\s*)+", "", text)
     text = re.sub(r"^\s{0,3}#{1,6}\s+", "", text)

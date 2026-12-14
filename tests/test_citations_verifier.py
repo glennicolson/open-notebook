@@ -455,3 +455,58 @@ class TestLaterTiers:
         raw = 'Sure:\n```json\n{"verdicts": [{"index": 0, "verdict": "Supported"}, {"index": 1, "verdict": "partial"}, {"index": 9, "verdict": "supported"}, {"index": 2, "verdict": "maybe"}]}\n```'
         assert parse_verdicts(raw, 3) == ["supported", "partially_supported", None]
         assert parse_verdicts("not json", 2) == [None, None]
+
+
+# --- claims a real model writes: several paragraphs of one source, table rows ---
+
+REPORT = (
+    "# Kestrel Ridge Microgrid Report 2025\n\n"
+    "Kestrel Ridge serves 310 homes and was commissioned on 14 March 2024.\n\n"
+    "The site has a lithium iron phosphate battery with 4.2 MWh of usable capacity. "
+    "The battery was supplied by Tallis Energy and is warranted for 6,000 cycles.\n\n"
+    "The longest period of islanded operation was 43 hours during the storm of "
+    "November 2025."
+)
+REPORT_CONTEXT = {
+    "sources": [{"id": "source:kr", "title": "Kestrel Ridge", "full_text": REPORT}]
+}
+
+
+def _verdicts(answer: str):
+    result = verify_answer_sync(answer, ledger_from_context(REPORT_CONTEXT))
+    return [s for s in result.sentences if s.citations]
+
+
+def test_figures_from_two_paragraphs_of_the_cited_source_are_not_a_mismatch():
+    (verdict,) = _verdicts(
+        "The 4.2 MWh battery kept 310 homes islanded for 43 hours [source:kr]."
+    )
+    assert "number_mismatch" not in verdict.flags
+    assert verdict.status == "supported"
+
+
+def test_a_figure_the_source_does_not_contain_is_still_a_mismatch():
+    (verdict,) = _verdicts(
+        "The 9.9 MWh battery kept 310 homes islanded for 43 hours [source:kr]."
+    )
+    assert "number_mismatch" in verdict.flags
+    assert verdict.status != "supported"
+
+
+def test_a_table_row_with_another_record_id_is_checked_as_its_claim():
+    row = (
+        "| Battery usable capacity | 4.2 MWh, supplied by Tallis Energy, warranted "
+        "for 6,000 cycles | Kestrel Ridge Microgrid Report 2025 [source:kr] | "
+        "Energy [notebook:v3pyzs7nc0x5k6n5aqz1] |"
+    )
+    (verdict,) = _verdicts(row)
+    assert "notebook" not in verdict.text and "v3pyzs7nc0x5k6n5aqz1" not in verdict.text
+    assert "number_mismatch" not in verdict.flags
+    assert verdict.status == "supported"
+
+
+def test_a_claim_the_source_does_not_make_stays_unsupported_across_paragraphs():
+    (verdict,) = _verdicts(
+        "The battery was supplied by Northwind Power and caught fire twice [source:kr]."
+    )
+    assert verdict.status == "unsupported"

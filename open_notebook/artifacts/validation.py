@@ -95,6 +95,38 @@ def schema_errors(data: Any, json_schema: Dict[str, Any], limit: int = 8) -> Lis
     return problems
 
 
+_PLACEHOLDER_RE = re.compile(r"^[\s.…<>_-]*$|^<[^<>]{0,40}>$|^(?:string|text)$", re.I)
+
+
+def _string_leaves(value: Any) -> List[str]:
+    if isinstance(value, str):
+        return [value]
+    if isinstance(value, dict):
+        return [leaf for item in value.values() for leaf in _string_leaves(item)]
+    if isinstance(value, list):
+        return [leaf for item in value for leaf in _string_leaves(item)]
+    return []
+
+
+def placeholder_errors(data: Any) -> List[str]:
+    """A reply that fills the shape with "..." is valid JSON and says nothing.
+
+    Models that copy the format instead of writing content pass a JSON Schema,
+    so this is checked separately: it fails when most text values are empty or
+    a placeholder (`...`, `<title>`, `string`).
+    """
+    leaves = _string_leaves(data)
+    if not leaves:
+        return []
+    blank = sum(1 for leaf in leaves if _PLACEHOLDER_RE.match(leaf.strip()))
+    if blank * 2 >= len(leaves):
+        return [
+            'The reply repeats the format\'s placeholders (such as "...") instead of '
+            "content written from the sources"
+        ]
+    return []
+
+
 def _table_errors(data: Dict[str, Any]) -> List[str]:
     columns = data.get("columns") or []
     return [
@@ -143,6 +175,8 @@ def validate_json_output(
     if not isinstance(data, dict):
         return None, ["The reply must be a JSON object"]
     problems = schema_errors(data, json_schema)
+    if not problems:
+        problems = placeholder_errors(data)
     if not problems and renderer in SEMANTIC_CHECKS:
         problems = SEMANTIC_CHECKS[renderer](data)
     return (data if not problems else None), problems

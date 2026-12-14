@@ -205,7 +205,7 @@ async def execute_library_chat_stream(
             ExecuteChatRequest(
                 session_id=session.id or "",
                 message=request.message,
-                context=context,
+                context=_for_model(context),
                 model_override=request.model_override,
             ),
             http_request,
@@ -217,3 +217,22 @@ async def execute_library_chat_stream(
         media_type="text/event-stream",
         headers=stream_headers(),
     )
+
+
+def _for_model(context: Dict[str, Any]) -> Dict[str, Any]:
+    """The context as the model reads it: notebook names, not notebook ids.
+
+    Shown a notebook id, a model brackets it like a citation
+    (`[notebook:…]`), which cites nothing and renders as a dead reference.
+    """
+
+    def strip(item: Any) -> Any:
+        if isinstance(item, dict):
+            return {k: v for k, v in item.items() if k != "notebook_ids"}
+        return item
+
+    return {
+        **context,
+        "sources": [strip(s) for s in context.get("sources") or []],
+        "notes": [strip(n) for n in context.get("notes") or []],
+    }

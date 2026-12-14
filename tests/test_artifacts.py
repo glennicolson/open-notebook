@@ -209,7 +209,34 @@ class TestGeneration:
         repair = model.calls[1][-1].content
         assert "events: [] should be non-empty" in repair
         assert provision.await_args is not None
-        assert provision.await_args.kwargs["structured"] == {"type": "json"}
+        # No provider JSON mode: on local servers it switches a reasoning
+        # model's thinking off and the reply ignores the schema.
+        assert "structured" not in provision.await_args.kwargs
+
+    @pytest.mark.asyncio
+    async def test_a_reply_that_only_echoes_placeholders_is_repaired(self):
+        echoed = {
+            "title": "...",
+            "events": [{"date": "...", "title": "...", "description": "..."}],
+        }
+        good = {
+            "title": "Moon",
+            "events": [{"date": "1969", "title": "Apollo 11 lands"}],
+        }
+        model = FakeModel([json.dumps(echoed), json.dumps(good)])
+        with provisioned(model):
+            content = await generate_content(builtin("timeline"), [SOURCE])
+        assert json.loads(content)["title"] == "Moon"
+        assert "placeholders" in model.calls[1][-1].content
+
+    def test_placeholder_check_leaves_real_content_alone(self):
+        from open_notebook.artifacts.validation import placeholder_errors
+
+        assert placeholder_errors({"title": "Moon", "events": [{"date": "1969"}]}) == []
+        assert placeholder_errors({"count": 3}) == []
+        assert placeholder_errors({"title": "<title>", "body": "…"}) != []
+        # one unfinished field in otherwise real content is not an echo
+        assert placeholder_errors({"a": "Apollo", "b": "Luna", "c": "..."}) == []
 
     @pytest.mark.asyncio
     async def test_second_failure_is_a_typed_error(self):

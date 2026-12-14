@@ -180,6 +180,33 @@ def _rank(
     return candidates
 
 
+# A claim spread over several passages of one record scores a little below the
+# same claim found in a single passage.
+_COMBINED_PASSAGES = 3
+_COMBINED_DISCOUNT = 0.85
+
+
+def _with_combined(
+    claim: Dict[str, float], candidates: List[_Candidate], index: _Index
+) -> List[_Candidate]:
+    """Add the score of the best few passages of one record taken together.
+
+    A sentence that draws on two paragraphs of the source it cites is supported
+    by that source, though no single paragraph holds all of it. The match shown
+    to the reader stays the best single passage.
+    """
+    if len(candidates) < 2:
+        return candidates
+    tokens: set[str] = set()
+    for candidate in candidates[:_COMBINED_PASSAGES]:
+        tokens |= index.tokens[candidate.passage.id]
+    combined = _COMBINED_DISCOUNT * _recall(claim, tokens)
+    if combined <= candidates[0].score:
+        return candidates
+    best = candidates[0]
+    return [_Candidate(combined, best.passage, best.span), *candidates]
+
+
 def _status_for(score: float, options: VerifierOptions) -> str:
     if score >= options.support_threshold:
         return "supported"
@@ -394,6 +421,7 @@ def _analyze(
                 index,
                 options.max_candidates,
             )
+            candidates = _with_combined(weights, candidates, index)
             if candidates:
                 citation.score = round(min(1.0, candidates[0].score), 4)
                 citation.match = candidates[0].match()
@@ -431,9 +459,14 @@ def _analyze(
 
         claim_numbers = set(numbers_in(claim_text))
         if claim_numbers and work.candidates:
-            evidence = index.tokens[work.candidates[0].passage.id]
+            # Every passage of the cited records counts: an answer often puts
+            # two figures from different paragraphs of one source in a sentence.
+            evidence: set[str] = set()
+            for citation in verdict.citations:
+                for passage in index.by_ref.get(citation.ref_id, []):
+                    evidence |= index.tokens[passage.id]
             if not claim_numbers <= evidence:
-                # A figure the passage does not contain is never fully
+                # A figure the cited records do not contain is never fully
                 # supported, and similarity must not lift it later: a wrong
                 # number sits very close to the right one in embedding space.
                 if verdict.status == "supported":

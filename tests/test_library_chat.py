@@ -397,3 +397,28 @@ def test_stream_still_answers_when_the_scope_no_longer_exists(client, monkeypatc
     )
     assert response.status_code == 200
     assert seen["context"]["sources"] == [] and seen["context"]["notes"] == []
+
+
+def test_the_model_is_not_shown_notebook_ids():
+    """Shown a notebook id, a model brackets it like a citation."""
+    from api.routers.library_chat import _for_model
+
+    context: dict = {
+        "sources": [
+            {"id": "source:a", "notebooks": ["Energy"], "notebook_ids": ["notebook:n1"]}
+        ],
+        "notes": [
+            {"id": "note:b", "notebooks": ["Energy"], "notebook_ids": ["notebook:n1"]}
+        ],
+        "scope": {"kind": "library"},
+    }
+    shown = _for_model(context)
+    assert "notebook:n1" not in str(shown)
+    assert shown["sources"][0]["notebooks"] == ["Energy"]
+    assert context["sources"][0]["notebook_ids"] == [
+        "notebook:n1"
+    ]  # original untouched
+
+
+def test_a_retrieved_chunk_is_not_cut_short():
+    assert lc.EXCERPT_CHARS >= 2400

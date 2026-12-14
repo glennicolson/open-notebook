@@ -95,12 +95,13 @@ def attach_passages(
     return data
 
 
-async def _call_model(
-    messages: List[BaseMessage], model_id: Optional[str], as_json: bool
-) -> str:
+async def _call_model(messages: List[BaseMessage], model_id: Optional[str]) -> str:
+    # No provider "JSON mode", on purpose. On local servers it constrains the
+    # reply to any valid JSON and switches the model's reasoning off, and a
+    # reasoning model then answers with a tiny object that ignores the schema
+    # (`{"questions": 8}`) or echoes its source. The prompt carries the schema,
+    # and the reply is parsed, validated and repaired once (`generate_content`).
     kwargs: Dict[str, Any] = {"max_tokens": ARTIFACT_MAX_TOKENS}
-    if as_json:
-        kwargs["structured"] = dict(type="json")
     model = await provision_langchain_model(
         str(messages), model_id, "transformation", **kwargs
     )
@@ -165,7 +166,7 @@ async def generate_content(
         ]
         as_json = artifact_type.output_format == "json"
         effective_model = model_id or artifact_type.model_id
-        raw = await _call_model(messages, effective_model, as_json)
+        raw = await _call_model(messages, effective_model)
         result, problems = _validate(artifact_type, raw)
         if problems:
             repair = Prompter(prompt_template="artifacts/repair").render(
@@ -174,7 +175,6 @@ async def generate_content(
             raw = await _call_model(
                 [*messages, AIMessage(content=raw), HumanMessage(content=repair)],
                 effective_model,
-                as_json,
             )
             result, problems = _validate(artifact_type, raw)
             if problems:

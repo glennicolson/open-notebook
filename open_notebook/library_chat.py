@@ -32,7 +32,9 @@ from open_notebook.exceptions import InvalidInputError
 
 MAX_ITEMS = 12
 MAX_EXCERPTS_PER_ITEM = 3
-EXCERPT_CHARS = 1200
+# Long enough for a whole chunk at the default chunk size (400 tokens): cutting
+# a retrieved chunk short hides the facts in its last lines from the model.
+EXCERPT_CHARS = 2400
 NOTE_CHARS = 4000
 CONTEXT_CHAR_BUDGET = 28000
 # How much of a source's text is read to cut an excerpt when it has no chunks.
