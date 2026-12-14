@@ -383,33 +383,36 @@ def entailment_reply(system: str) -> str:
 
 
 def podcast_reply(system: str, user: str) -> Optional[str]:
-    """Outline and transcript for the podcast templates (JSON in both cases)."""
+    """Outline and transcript for the podcast templates (JSON in both cases).
+
+    The two prompts are told apart by the JSON contract each one states: a
+    root key "segments" for the outline, "transcript" for a segment's script.
+    """
     text = system + "\n" + user
-    lowered = text.lower()
-    if (
-        "outline" in lowered
-        and "segments" in lowered
-        and "transcript" not in lowered[:400]
-    ):
-        return json.dumps(
-            {
-                "segments": [
-                    {
-                        "name": "Introduction",
-                        "description": "What the sources are about.",
-                        "size": "short",
-                    }
-                ]
-            }
-        )
-    if "transcript" in lowered and "speaker" in lowered:
-        names = re.findall(r"(?im)^\s*[-*]?\s*\*{0,2}name\*{0,2}\s*:\s*(.+)$", text)
-        speaker = names[0].strip() if names else "Host"
+    if 'root key "transcript"' in text:
+        # Every "speaker" must be one of the names the prompt lists.
+        listed = re.search(r'\{"transcript": \[\{"speaker": "([^"]+)"', text)
+        speaker = listed.group(1) if listed else "Host"
         return json.dumps(
             {
                 "transcript": [
                     {"speaker": speaker, "dialogue": "Welcome to this short episode."},
                     {"speaker": speaker, "dialogue": "That is all for today."},
+                ]
+            }
+        )
+    if 'root key "segments"' in text:
+        wanted = re.search(r"list of exactly (\d+) entries", text)
+        count = max(1, min(int(wanted.group(1)) if wanted else 1, 8))
+        return json.dumps(
+            {
+                "segments": [
+                    {
+                        "name": f"Part {number}",
+                        "description": "What the sources say about the topic.",
+                        "size": "short",
+                    }
+                    for number in range(1, count + 1)
                 ]
             }
         )

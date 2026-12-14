@@ -2,7 +2,8 @@
 
 Does what a user does on Manage -> Models, through the same API: one
 OpenAI-compatible credential pointing at the fake provider, a chat, an
-embedding and a text-to-speech model linked to it, and the default models.
+embedding and a text-to-speech model linked to it, the default models, and a
+podcast profile that uses them.
 Running it twice changes nothing.
 
     python tests/e2e_support/configure_stack.py \
@@ -21,6 +22,8 @@ import urllib.request
 from typing import Any, Dict, Optional
 
 CREDENTIAL_NAME = "E2E fake provider"
+SPEAKER_PROFILE = "e2e_narrator"
+EPISODE_PROFILE = "e2e_episode"
 MODELS = (
     ("fake-chat", "language"),
     ("fake-embedding", "embedding"),
@@ -112,6 +115,44 @@ def main() -> None:
             "default_embedding_option": "always",
         },
     )
+    # Podcast profiles that use the fake models. The built-in profiles ship
+    # without models, as on a new installation, and are left that way.
+    speakers = {p["name"]: p for p in call(api, "GET", "/speaker-profiles")}
+    speaker = speakers.get(SPEAKER_PROFILE) or call(
+        api,
+        "POST",
+        "/speaker-profiles",
+        {
+            "name": SPEAKER_PROFILE,
+            "description": "One narrator, voiced by the fake provider",
+            "voice_model": ids["text_to_speech"],
+            "speakers": [
+                {
+                    "name": "Morgan Ellis",
+                    "voice_id": "nova",
+                    "backstory": "Narrator of the end-to-end suite.",
+                    "personality": "Calm and brief.",
+                }
+            ],
+        },
+    )
+    episodes = {p["name"] for p in call(api, "GET", "/episode-profiles")}
+    if EPISODE_PROFILE not in episodes:
+        call(
+            api,
+            "POST",
+            "/episode-profiles",
+            {
+                "name": EPISODE_PROFILE,
+                "description": "A short narrated episode from the fake provider",
+                "speaker_config": speaker["id"],
+                "outline_llm": ids["language"],
+                "transcript_llm": ids["language"],
+                "default_briefing": "Narrate the content.",
+                "num_segments": 3,
+                "format": "narration",
+            },
+        )
     print(f"configured {api} with credential {credential['id']} and models {ids}")
 
 
