@@ -10,7 +10,7 @@ How code in this repo is written. The hard rules for each area are in the AGENTS
 |---|---|---|
 | ruff (lint) | `pyproject.toml`: rules `E`, `F`, `I` (import order) | `uv run ruff check .` (`--fix` to apply fixes) |
 | ruff (format) | line length 88 | `uv run ruff format .` (CI runs `--check`) |
-| mypy | `mypy.ini`, with a burn-down list of modules still exempt | `uv run python -m mypy .` |
+| mypy | `mypy.ini`; no module is exempt, so do not add an `ignore_errors` block | `uv run python -m mypy .` |
 
 CI fails on any of the three. Don't add modules to the mypy exemption list; remove them when you fix one.
 

@@ -153,13 +153,16 @@ class ObjectModel(BaseModel):
                 return subclass
         return None
 
-    async def save(self) -> None:
+    async def save(self) -> Optional[str]:
         """
         Save the model to the database.
 
         Note: Embedding is no longer generated inline. Subclasses that need
         embedding should override save() to submit the appropriate embed_*
         command after calling super().save().
+
+        Returns None. The return type is Optional[str] for those subclasses:
+        an override may return the id of the command it submitted (Note.save).
         """
         try:
             self.model_validate(self.model_dump(), strict=True)
@@ -201,6 +204,7 @@ class ObjectModel(BaseModel):
         except Exception as e:
             logger.error(f"Error saving record: {e}")
             raise DatabaseOperationError(e)
+        return None
 
     def _prepare_save_data(self) -> Dict[str, Any]:
         data = self.model_dump()

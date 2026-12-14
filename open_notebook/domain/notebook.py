@@ -33,6 +33,20 @@ def _is_transaction_conflict(error: BaseException) -> bool:
     return any("can be retried" in str(err).lower() for err in (error, cause) if err)
 
 
+def _record_id_of(obj: ObjectModel) -> RecordID:
+    """RecordID of a saved object, for binding as a query parameter.
+
+    An object that was never saved has no id. That used to reach
+    ``RecordID.parse(None)`` and fail inside the SurrealDB client; it now
+    fails here with a message that says what is wrong.
+    """
+    if obj.id is None:
+        raise InvalidInputError(
+            f"{type(obj).__name__} has no ID yet; save it before querying its relations"
+        )
+    return ensure_record_id(obj.id)
+
+
 class Notebook(ObjectModel):
     table_name: ClassVar[str] = "notebook"
     name: str
@@ -57,7 +71,7 @@ class Notebook(ObjectModel):
                 fetch source
             ) order by source.updated desc
             """,
-                {"id": ensure_record_id(self.id)},
+                {"id": _record_id_of(self)},
             )
             return [Source(**src["source"]) for src in srcs] if srcs else []
         except Exception as e:
@@ -79,7 +93,7 @@ class Notebook(ObjectModel):
                 fetch note
             ) order by note.updated desc
             """,
-                {"id": ensure_record_id(self.id)},
+                {"id": _record_id_of(self)},
             )
             return [Note(**src["note"]) for src in srcs] if srcs else []
         except Exception as e:
@@ -142,8 +156,8 @@ class Notebook(ObjectModel):
             note_context = note.get_context(context_size="long")
             if isinstance(note_context, dict):
                 title = note_context.get("title") or note.title or "Untitled note"
-                content = note_context.get("content")
-                content = str(content).strip() if content else ""
+                note_content = note_context.get("content")
+                content = str(note_content).strip() if note_content else ""
             else:
                 title = note.title or "Untitled note"
                 content = str(note_context).strip()
@@ -166,7 +180,7 @@ class Notebook(ObjectModel):
                 )
                 order by chat_session.updated desc
             """,
-                {"id": ensure_record_id(self.id)},
+                {"id": _record_id_of(self)},
             )
             return (
                 [ChatSession(**src["chat_session"][0]) for src in srcs] if srcs else []
@@ -188,7 +202,7 @@ class Notebook(ObjectModel):
         - shared_source_count: Sources in other notebooks (will be unlinked only)
         """
         try:
-            notebook_id = ensure_record_id(self.id)
+            notebook_id = _record_id_of(self)
 
             # Count notes
             note_result = await repo_query(
@@ -228,7 +242,13 @@ class Notebook(ObjectModel):
             logger.exception(e)
             raise DatabaseOperationError(e)
 
-    async def delete(self, delete_exclusive_sources: bool = False) -> Dict[str, int]:
+    # The cascade reports what it removed, so it returns counts where
+    # ObjectModel.delete() returns a bool. Callers always hold a Notebook (the
+    # router reads the counts), never a bare ObjectModel, so the narrower
+    # contract is deliberate.
+    async def delete(  # type: ignore[override]
+        self, delete_exclusive_sources: bool = False
+    ) -> Dict[str, int]:
         """
         Delete notebook with cascade deletion of notes and optional source deletion.
 
@@ -347,7 +367,7 @@ class SourceEmbedding(ObjectModel):
                 """
             select source.* from $id fetch source
             """,
-                {"id": ensure_record_id(self.id)},
+                {"id": _record_id_of(self)},
             )
             return Source(**src[0]["source"])
         except Exception as e:
@@ -396,7 +416,7 @@ class SourceInsight(ObjectModel):
                 """
             select source.* from $id fetch source
             """,
-                {"id": ensure_record_id(self.id)},
+                {"id": _record_id_of(self)},
             )
             return Source(**src[0]["source"])
         except Exception as e:
@@ -532,16 +552,16 @@ class Source(ObjectModel):
         insight_objects = (
             insights if insights is not None else await self.get_insights()
         )
-        insights = [insight.model_dump() for insight in insight_objects]
+        insight_dicts = [insight.model_dump() for insight in insight_objects]
         if context_size == "long":
             return dict(
                 id=self.id,
                 title=self.title,
-                insights=insights,
+                insights=insight_dicts,
                 full_text=self.full_text,
             )
         else:
-            return dict(id=self.id, title=self.title, insights=insights)
+            return dict(id=self.id, title=self.title, insights=insight_dicts)
 
     async def get_embedded_chunks(self) -> int:
         try:
@@ -549,7 +569,7 @@ class Source(ObjectModel):
                 """
                 select count() as chunks from source_embedding where source=$id GROUP ALL
                 """,
-                {"id": ensure_record_id(self.id)},
+                {"id": _record_id_of(self)},
             )
             if len(result) == 0:
                 return 0
@@ -565,7 +585,7 @@ class Source(ObjectModel):
                 """
                 SELECT * FROM source_insight WHERE source=$id
                 """,
-                {"id": ensure_record_id(self.id)},
+                {"id": _record_id_of(self)},
             )
             return [SourceInsight(**insight) for insight in result]
         except Exception as e:
