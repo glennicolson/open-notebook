@@ -136,3 +136,19 @@ class TestSeedMigration:
         for number in (32, 33, 34):
             assert (MIGRATIONS / f"{number}.surrealql").is_file()
             assert (MIGRATIONS / f"{number}_down.surrealql").is_file()
+
+
+def test_a_validation_error_becomes_a_short_user_message():
+    """An out-of-range profile value is reported as the caller's mistake."""
+    from pydantic import BaseModel, Field, ValidationError
+
+    from api.routers.episode_profiles import _first_validation_message
+
+    class Probe(BaseModel):
+        num_segments: int = Field(ge=3, le=20)
+
+    try:
+        Probe(num_segments=99)
+    except ValidationError as error:
+        message = _first_validation_message(error)
+    assert message.startswith("Invalid num_segments:")

@@ -27,6 +27,7 @@ from .destinations import (
     Destination,
     classify_host,
     classify_host_blocking,
+    destination_for_url,
     host_from_url,
 )
 
@@ -264,3 +265,27 @@ async def enforce_destination(
     raise blocked_error(
         what or describe_model(kind, provider, model_name), destination.host
     )
+
+
+async def guard_outbound_request(request) -> None:
+    """httpx request hook: refuse a request to a non-local host in local-only mode.
+
+    Model-list lookups carry no user content, but they do send the API key to
+    the provider. In local-only mode nothing may leave for a host that is not
+    local, so the request is refused before a connection is opened and the
+    refusal is listed in the ledger. A no-op when local-only mode is off.
+    """
+    from .context import usage_scope
+
+    host = request.url.host or ""
+    with usage_scope(feature="model_discovery"):
+        await enforce_destination(
+            destination_for_url(str(request.url)),
+            kind="fetch",
+            provider=host,
+            what=f"the model list request to '{host}'",
+        )
+
+
+# Pass as ``httpx.AsyncClient(event_hooks=LOCAL_ONLY_REQUEST_HOOKS)``.
+LOCAL_ONLY_REQUEST_HOOKS = {"request": [guard_outbound_request]}

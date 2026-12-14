@@ -2,7 +2,7 @@ from typing import Dict, List, Literal, Optional
 
 from fastapi import APIRouter, HTTPException
 from loguru import logger
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ValidationError
 
 from open_notebook.database.repository import repo_query
 from open_notebook.exceptions import (
@@ -201,6 +201,10 @@ async def create_episode_profile(profile_data: EpisodeProfileCreate):
         raise
     except OpenNotebookError:
         raise
+    except ValidationError as e:
+        # A value the profile model rejects (e.g. num_segments out of range)
+        # is the caller's mistake, not a server failure.
+        raise InvalidInputError(_first_validation_message(e)) from e
     except Exception as e:
         conflict = as_name_conflict(e, "episode profile", profile_data.name)
         if conflict is not None:
@@ -314,3 +318,13 @@ async def duplicate_episode_profile(profile_id: str):
         raise HTTPException(
             status_code=500, detail="Failed to duplicate episode profile"
         )
+
+
+def _first_validation_message(error: ValidationError) -> str:
+    """A short, user-facing reason from a pydantic validation error."""
+    errors = error.errors()
+    if not errors:
+        return "Invalid episode profile"
+    first = errors[0]
+    field = ".".join(str(part) for part in first["loc"]) or "profile"
+    return f"Invalid {field}: {first['msg']}"

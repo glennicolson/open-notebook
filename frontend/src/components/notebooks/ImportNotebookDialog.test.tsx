@@ -24,6 +24,8 @@ const imported: NotebookImportResponse = {
   notebook_id: 'notebook:new',
   notebook_name: 'Imported research',
   kind: 'files',
+  artifacts: 0,
+  flashcards: 0,
   sources: 3,
   notes: 2,
   insights: 0,

@@ -70,6 +70,7 @@ Not local: everything else, including link-local addresses, a name that cannot b
 | Docling image description sent to a vision endpoint | Refused unless the endpoint is local |
 | LangSmith tracing (`LANGSMITH_TRACING=true`) to a non-local endpoint | Switched off in the process, with a warning in the log |
 | Testing a model or a credential from Manage → Models | Refused for a non-local provider before any connection is made, and the test says so. This includes the checks that only call a model-list endpoint (OpenAI-compatible, Anthropic-compatible, Ollama, oMLX, Azure): they would send the API key |
+| Listing a provider's models (the **Models** button on a configuration, and model discovery) | Refused for a non-local provider before any connection is made: the lookup carries no content, but it does send the API key. The list comes back empty and the refusal is in the ledger |
 | Source discovery searches (arXiv, Semantic Scholar, OpenAlex, Crossref, SearXNG) | Refused for every provider that is not on a local address: a search sends your topic, or queries derived from it and from your source titles. The run goes on with the providers that are local (a SearXNG instance of your own) and says which ones it skipped |
 
 A refused request fails with a configuration error (HTTP 422) that names the provider and the host, for example:
@@ -100,7 +101,7 @@ Local-only mode is a guard inside the application. It decides by destination add
 - **A local proxy or gateway counts as local.** If you point a provider at LiteLLM, an nginx proxy or an Ollama instance that itself forwards to a cloud service, Open Notebook sees a local address and cannot see what it forwards. The same applies to an outbound `HTTP_PROXY`.
 - **Redirects.** A page you add may redirect to another host; the ledger lists the host you asked for.
 - **DNS.** Whether a name is local is cached for five minutes. A name that changes from a private to a public address is noticed after that.
-- **Requests that carry no content are not governed**: listing a provider's models (the **Models** button on a configuration, which sends the API key to the endpoint you configured), the check for a new version on GitHub, and the optional runtime downloads (Docling, Crawl4AI, model weights for `transformers`).
+- **Some requests that carry no content are not governed**: the check for a new version on GitHub, and the optional runtime downloads (Docling, Crawl4AI, model weights for `transformers`).
 - **LangSmith tracing is not in the ledger.** When it is enabled and local-only mode is off, prompts and source content go to LangSmith without a ledger row. Local-only mode switches it off.
 - **The `auto` URL engine is listed once.** When local-only mode is off and `auto` falls back from one hosted engine to another, the ledger lists the first engine it tries.
 - **Docling image description** is listed with the size of the whole file, an upper bound on what was sent.

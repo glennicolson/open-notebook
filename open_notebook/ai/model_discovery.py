@@ -18,6 +18,7 @@ from open_notebook.ai.models import Model
 from open_notebook.ai.provider_registry import PROVIDERS
 from open_notebook.database.repository import repo_query
 from open_notebook.domain.credential import Credential
+from open_notebook.observability.local_only import LOCAL_ONLY_REQUEST_HOOKS
 from open_notebook.utils.ssl_config import httpx_verify_setting
 from open_notebook.utils.url_validation import prepare_pinned_http_target
 
@@ -327,7 +328,9 @@ async def discover_openai_compatible_provider(provider: str) -> List[DiscoveredM
             url = target.url
             headers.update(target.headers)
             extensions = target.extensions
-        async with httpx.AsyncClient(verify=httpx_verify_setting()) as client:
+        async with httpx.AsyncClient(
+            verify=httpx_verify_setting(), event_hooks=LOCAL_ONLY_REQUEST_HOOKS
+        ) as client:
             get_kwargs: Dict[str, Any] = {"headers": headers, "timeout": 30.0}
             if extensions:
                 get_kwargs["extensions"] = extensions
@@ -399,7 +402,7 @@ async def fetch_anthropic_model_ids(api_key: str) -> List[str]:
     """
     model_ids: List[str] = []
     params: Dict[str, str] = {"limit": "100"}
-    async with httpx.AsyncClient() as client:
+    async with httpx.AsyncClient(event_hooks=LOCAL_ONLY_REQUEST_HOOKS) as client:
         # Hard page cap as a safety net against a misbehaving cursor.
         for _ in range(20):
             response = await client.get(
@@ -455,7 +458,7 @@ async def discover_google_models() -> List[DiscoveredModel]:
 
     models = []
     try:
-        async with httpx.AsyncClient() as client:
+        async with httpx.AsyncClient(event_hooks=LOCAL_ONLY_REQUEST_HOOKS) as client:
             # Build URL without logging the key to avoid exposure
             url = "https://generativelanguage.googleapis.com/v1/models"
             headers = {"X-Goog-Api-Key": api_key}
@@ -502,7 +505,7 @@ async def discover_ollama_models() -> List[DiscoveredModel]:
             f"{base_url.rstrip('/')}/api/tags", "ollama"
         )
         headers = dict(target.headers)
-        async with httpx.AsyncClient() as client:
+        async with httpx.AsyncClient(event_hooks=LOCAL_ONLY_REQUEST_HOOKS) as client:
             response = await client.get(
                 target.url,
                 headers=headers,
@@ -696,6 +699,17 @@ async def discover_cohere_models() -> List[DiscoveredModel]:
     try:
         from esperanto import AIFactory
 
+        from open_notebook.observability.destinations import destination_for_url
+        from open_notebook.observability.local_only import enforce_destination
+
+        # Local-only mode: this lookup sends the key to Cohere's public API.
+        await enforce_destination(
+            destination_for_url("https://api.cohere.com"),
+            kind="fetch",
+            provider="cohere",
+            what="the model list request to 'api.cohere.com'",
+        )
+
         # esperanto's discovery is synchronous (httpx.get); run it off the loop.
         models = await asyncio.to_thread(
             AIFactory.get_provider_models, "cohere", api_key=api_key
@@ -758,7 +772,7 @@ async def discover_openai_compatible_models() -> List[DiscoveredModel]:
         if api_key:
             headers["Authorization"] = f"Bearer {api_key}"
 
-        async with httpx.AsyncClient() as client:
+        async with httpx.AsyncClient(event_hooks=LOCAL_ONLY_REQUEST_HOOKS) as client:
             response = await client.get(
                 target.url,
                 headers=headers,
@@ -825,7 +839,7 @@ async def discover_anthropic_compatible_models() -> List[DiscoveredModel]:
         headers["anthropic-version"] = "2023-06-01"
         if api_key:
             headers["x-api-key"] = api_key
-        async with httpx.AsyncClient() as client:
+        async with httpx.AsyncClient(event_hooks=LOCAL_ONLY_REQUEST_HOOKS) as client:
             response = await client.get(
                 target.url,
                 headers=headers,
@@ -889,7 +903,7 @@ async def discover_omlx_models() -> List[DiscoveredModel]:
         if api_key:
             headers["Authorization"] = f"Bearer {api_key}"
 
-        async with httpx.AsyncClient() as client:
+        async with httpx.AsyncClient(event_hooks=LOCAL_ONLY_REQUEST_HOOKS) as client:
             response = await client.get(
                 target.url,
                 headers=headers,
