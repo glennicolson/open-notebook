@@ -206,8 +206,14 @@ start_worker() {
 
 build_web() {
   if [ "${E2E_SKIP_BUILD:-0}" = "1" ] && [ -f "$ROOT/frontend/.next/standalone/server.js" ]; then
-    log "reusing the existing frontend build (E2E_SKIP_BUILD=1)"
-    return 0
+    # The /api rewrite is baked into the build. A build made for another API
+    # (a developer's own instance) would send the journeys' requests, wrong
+    # passwords included, to that API: reuse only a build made for this one.
+    if grep -q "\"$API_URL/api/" "$ROOT/frontend/.next/standalone/.next/routes-manifest.json" 2>/dev/null; then
+      log "reusing the existing frontend build (E2E_SKIP_BUILD=1)"
+      return 0
+    fi
+    log "the existing frontend build talks to another API: building again"
   fi
   log "building the frontend (INTERNAL_API_URL=$API_URL)"
   # The /api and /feeds rewrites are resolved at build time.

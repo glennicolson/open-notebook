@@ -15,7 +15,10 @@ Where the login lives and how it is checked: api/auth_login.py (ADR-025).
 Passkeys and recovery codes: api/auth_passkeys.py (ADR-026).
 """
 
+from typing import Optional
+
 from fastapi import APIRouter, Request
+from loguru import logger
 
 from api import auth_login, auth_passkeys
 from api.auth_login import (
@@ -30,6 +33,7 @@ from api.auth_sessions import (
     create_session,
     get_session_ttl_seconds,
     looks_like_session_token,
+    revoke_all_sessions,
     revoke_session,
 )
 from api.login_rate_limit import client_key, login_rate_limiter
@@ -50,6 +54,7 @@ from api.models import (
     PasskeySignInRequest,
     RecoveryCodeSignInRequest,
     RecoveryCodesResponse,
+    RevokeAllSessionsResponse,
     SecondStepChallenge,
 )
 from open_notebook.exceptions import (
@@ -239,6 +244,21 @@ async def logout(request: Request):
     )
 
 
+@router.post("/sessions/revoke-all", response_model=RevokeAllSessionsResponse)
+async def revoke_all(request: Request):
+    """
+    Sign out everywhere: end every session, this one included. For a browser
+    that was lost or left signed in somewhere; signing in again needs the
+    password (and the passkey, if there is one).
+    """
+    config = await get_login_config()
+    if not config.enabled:
+        raise InvalidInputError("Authentication is disabled; there are no sessions")
+    revoked = await revoke_all_sessions()
+    logger.info(f"Signed out everywhere: {revoked} session(s) ended.")
+    return RevokeAllSessionsResponse(revoked=revoked)
+
+
 @router.post("/setup", response_model=LoginResponse)
 async def setup_login(payload: LoginSetupRequest, request: Request):
     """
@@ -324,6 +344,29 @@ def _passkey_info(passkey: auth_passkeys.Passkey) -> PasskeyInfo:
         created=passkey.created,
         last_used=passkey.last_used,
     )
+
+
+async def confirm_current_password(request: Request, password: Optional[str]) -> None:
+    """
+    Ask for the current password again before an action that a browser left
+    signed in must not be able to take on its own (restoring a backup replaces
+    every record, and the backup brings its own database code with it).
+
+    Without a login there is nothing to confirm. Wrong answers count towards
+    the same lockout as sign-in. They answer 400, not 401: the session is
+    fine, only the typed password is wrong, and the page signs out on a 401.
+    """
+    config = await get_login_config(fresh=True)
+    if config.source not in (SOURCE_DATABASE, SOURCE_ENVIRONMENT):
+        return
+    if not password:
+        raise InvalidInputError("Enter the current password to confirm.")
+    key = client_key(request)
+    _check_not_locked_out(key)
+    if not await auth_login.check_credentials(config, config.username, password):
+        _count_failure(key)
+        raise InvalidInputError("The current password is not correct.")
+    login_rate_limiter.record_success(key)
 
 
 async def _stored_login_with_password(request: Request, password: str) -> LoginConfig:

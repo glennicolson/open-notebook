@@ -63,6 +63,10 @@ Two checks run before anything is changed:
 
 The archive is also verified against its manifest. If a file is missing, added or changed, restore stops before touching the database. If the database import itself fails, the previous database is put back.
 
+**The current password is asked for.** While a login is set, restoring needs its current password (the field in the restore dialog, `current_password` in the API), the same way changing the login does: a browser left signed in is not enough to replace every record.
+
+**Only this version's database code is accepted.** A backup is a database script, and besides records it carries the database's definitions: events, functions, field expressions, users. After the import and the migrations, the restored database must define exactly what this version of Open Notebook defines. A backup that adds or changes any of them (an event on the login table, say) is refused with the list of what differs, and the previous database is put back. Backups made by Open Notebook always pass this check.
+
 **The login is kept.** A [stored login](security.md#the-stored-login) belongs to the installation, together with its [passkeys and recovery codes](security.md#passkeys-a-second-step): restoring a backup does not bring back an older password, removed passkeys or used codes, and does not switch the login or its second step off, and the app keeps asking for the current login while the database is being replaced. An installation that has no login takes the one in the backup. You are signed out by a restore and sign in again with the current login.
 
 > **Restart after every restore.** Restoring replaces the database underneath the running app. The API keeps working, but the background worker stops receiving jobs until it is restarted: source processing, embedding, podcasts and new backups stay queued. Restart Open Notebook (`docker compose restart`, or `make stop-all && make start-all`) once the restore has finished. The restore result repeats this.
@@ -84,6 +88,9 @@ Stop the API and worker first if you can. Jobs that were queued or running when 
 ```bash
 curl -X POST http://localhost:5055/api/restore -F "backup_name=<name>" -F "force=true"
 curl -X POST http://localhost:5055/api/restore -F "file=@backup.tar.gz"
+# With a login: send the session token and the current password
+curl -X POST http://localhost:5055/api/restore -H "Authorization: Bearer $TOKEN" \
+  -F "backup_name=<name>" -F "force=true" -F "current_password=<password>"
 ```
 
 Uploads through the API are limited by `OPEN_NOTEBOOK_MAX_UPLOAD_SIZE_MB` (100 MB by default). For a larger archive, copy it into `data/backups/` and restore it by name, or use the command line.

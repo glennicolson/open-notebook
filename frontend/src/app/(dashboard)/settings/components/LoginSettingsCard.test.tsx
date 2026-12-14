@@ -202,8 +202,39 @@ describe('LoginSettingsCard', () => {
     renderCard()
 
     expect(await screen.findByText('loginSettings.fromConfiguration')).toBeInTheDocument()
-    expect(screen.queryByRole('button')).not.toBeInTheDocument()
+    // Nothing to change; signing out everywhere still works.
+    expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual([
+      'loginSettings.signOutEverywhere',
+    ])
     expect(screen.queryByLabelText('loginSettings.currentPassword')).not.toBeInTheDocument()
+  })
+
+  it('signs out everywhere after confirmation', async () => {
+    vi.mocked(authAccountApi.get).mockResolvedValue(stored)
+    const signOutEverywhere = vi.fn().mockResolvedValue(true)
+    useAuthStore.setState({ signOutEverywhere })
+    renderCard()
+
+    fireEvent.click(await screen.findByRole('button', { name: 'loginSettings.signOutEverywhere' }))
+    expect(signOutEverywhere).not.toHaveBeenCalled()
+    const buttons = await screen.findAllByRole('button', { name: 'loginSettings.signOutEverywhere' })
+    fireEvent.click(buttons[buttons.length - 1])
+
+    await waitFor(() => expect(signOutEverywhere).toHaveBeenCalledTimes(1))
+  })
+
+  it('says so when signing out everywhere fails', async () => {
+    vi.mocked(authAccountApi.get).mockResolvedValue(stored)
+    useAuthStore.setState({ signOutEverywhere: vi.fn().mockResolvedValue(false) })
+    renderCard()
+
+    fireEvent.click(await screen.findByRole('button', { name: 'loginSettings.signOutEverywhere' }))
+    const buttons = await screen.findAllByRole('button', { name: 'loginSettings.signOutEverywhere' })
+    fireEvent.click(buttons[buttons.length - 1])
+
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith('loginSettings.signOutEverywhereFailed')
+    )
   })
 
   it('says so when the settings cannot be loaded', async () => {

@@ -80,6 +80,8 @@ interface AuthState {
   /** Replaces the recovery codes; the old ones stop working. */
   newRecoveryCodes: (currentPassword: string) => Promise<PasskeyChangeResult>
   logout: () => void
+  /** Ends every session, this one included. Returns whether the server did. */
+  signOutEverywhere: () => Promise<boolean>
   checkAuth: () => Promise<boolean>
 }
 
@@ -479,6 +481,29 @@ export const useAuthStore = create<AuthState>()(
         }
       },
       
+      signOutEverywhere: async () => {
+        const { token } = get()
+        try {
+          const apiUrl = await getApiUrl()
+          // Raw fetch: the session ends with this request, and the axios
+          // interceptor would hard-redirect on the 401s that follow.
+          const headers: Record<string, string> = {}
+          if (token && token !== AUTH_NOT_REQUIRED_TOKEN) {
+            headers['Authorization'] = `Bearer ${token}`
+          }
+          const response = await fetch(`${apiUrl}/api/auth/sessions/revoke-all`, {
+            method: 'POST',
+            headers,
+          })
+          if (!response.ok) return false
+        } catch (error) {
+          console.error('Failed to sign out everywhere:', error)
+          return false
+        }
+        set({ isAuthenticated: false, token: null, error: null, retryAfterSeconds: null })
+        return true
+      },
+
       checkAuth: async () => {
         const state = get()
         const { token, lastAuthCheck, isCheckingAuth, isAuthenticated } = state

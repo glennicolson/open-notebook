@@ -6,6 +6,7 @@ import { BackupRestoreCard } from './BackupRestoreCard'
 import { backupApi } from '@/lib/api/backup'
 import { insightsApi } from '@/lib/api/insights'
 import { BackupInfo, RestoreResult } from '@/lib/types/backup'
+import { useAuthStore } from '@/lib/stores/auth-store'
 
 vi.mock('@/lib/api/backup', () => ({
   backupApi: {
@@ -167,7 +168,7 @@ describe('BackupRestoreCard', () => {
     fireEvent.click(confirm)
 
     await waitFor(() =>
-      expect(backupApi.restore).toHaveBeenCalledWith({ kind: 'server', name: backup.name }, true)
+      expect(backupApi.restore).toHaveBeenCalledWith({ kind: 'server', name: backup.name }, true, undefined)
     )
 
     const result = await screen.findByTestId('restore-result')
@@ -175,6 +176,33 @@ describe('BackupRestoreCard', () => {
     expect(within(result).getByText('backup.resultSafetyBackup')).toBeInTheDocument()
     expect(within(result).getByText('backup.resultCredentialsUnreadable')).toBeInTheDocument()
     expect(within(result).getByText('2 uploaded files were missing from the archive')).toBeInTheDocument()
+  })
+
+  it('asks for the current password while a login is set', async () => {
+    vi.mocked(backupApi.restore).mockResolvedValue(restoreResult)
+    useAuthStore.setState({ authRequired: true })
+    try {
+      const dialog = await openRestoreDialog()
+      fireEvent.click(within(dialog).getByRole('checkbox', { name: 'backup.restoreConfirmCheckbox' }))
+      const confirm = within(dialog).getByRole('button', { name: 'backup.restoreConfirm' })
+      expect(confirm).toBeDisabled()
+
+      fireEvent.change(within(dialog).getByLabelText('loginSettings.currentPassword'), {
+        target: { value: 'the password' },
+      })
+      expect(confirm).toBeEnabled()
+      fireEvent.click(confirm)
+
+      await waitFor(() =>
+        expect(backupApi.restore).toHaveBeenCalledWith(
+          { kind: 'server', name: backup.name },
+          true,
+          'the password',
+        )
+      )
+    } finally {
+      useAuthStore.setState({ authRequired: null })
+    }
   })
 
   it('refreshes every cached query after a restore', async () => {
@@ -216,7 +244,7 @@ describe('BackupRestoreCard', () => {
     fireEvent.click(within(dialog).getByRole('checkbox'))
     fireEvent.click(within(dialog).getByRole('button', { name: 'backup.restoreConfirm' }))
 
-    await waitFor(() => expect(backupApi.restore).toHaveBeenCalledWith({ kind: 'file', file }, true))
+    await waitFor(() => expect(backupApi.restore).toHaveBeenCalledWith({ kind: 'file', file }, true, undefined))
   })
 
   it('deletes a backup after confirmation', async () => {

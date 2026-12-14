@@ -921,6 +921,10 @@ class LogoutResponse(BaseModel):
     revoked: bool = Field(..., description="Whether a session was revoked")
 
 
+class RevokeAllSessionsResponse(BaseModel):
+    revoked: int = Field(..., description="How many sessions were ended")
+
+
 class SecondStepChallenge(BaseModel):
     """Sent instead of a session when the login has passkeys."""
 

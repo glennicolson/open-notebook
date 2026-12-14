@@ -485,3 +485,27 @@ describe('auth store: managing passkeys', () => {
     expect(storedAuth()).not.toContain('wxyz')
   })
 })
+
+describe('auth store: sign out everywhere', () => {
+  it('ends every session on the server, then signs out here', async () => {
+    useAuthStore.setState({ isAuthenticated: true, token: SESSION_TOKEN })
+    fetchMock.mockResolvedValue(jsonResponse(200, { revoked: 3 }))
+
+    expect(await useAuthStore.getState().signOutEverywhere()).toBe(true)
+
+    const [url, init] = fetchMock.mock.calls[0]
+    expect(url).toBe('http://api.test/api/auth/sessions/revoke-all')
+    expect(init.method).toBe('POST')
+    expect(init.headers).toEqual({ Authorization: `Bearer ${SESSION_TOKEN}` })
+    expect(useAuthStore.getState().isAuthenticated).toBe(false)
+    expect(useAuthStore.getState().token).toBeNull()
+  })
+
+  it('stays signed in when the server refuses', async () => {
+    useAuthStore.setState({ isAuthenticated: true, token: SESSION_TOKEN })
+    fetchMock.mockResolvedValue(jsonResponse(503, { detail: 'Session store unavailable' }))
+
+    expect(await useAuthStore.getState().signOutEverywhere()).toBe(false)
+    expect(useAuthStore.getState().token).toBe(SESSION_TOKEN)
+  })
+})

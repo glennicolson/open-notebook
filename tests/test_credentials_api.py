@@ -950,6 +950,85 @@ class TestCredentialUpdateClearsFields:
         assert cred.credentials_path is None
 
 
+class TestStoredKeyStaysWithItsAddress:
+    """A session alone must not be able to send a stored key elsewhere.
+
+    Changing only the address used to keep the saved key, so the next model
+    call or connection test delivered it to whatever server the address named
+    (security audit, Dec 2026). A new address now needs the key entered again.
+    """
+
+    def _put(self, client, cred, body):
+        return TestCredentialUpdateClearsFields()._put(client, cred, body)
+
+    def _cred(self, api_key="sk-stored"):
+        from unittest.mock import MagicMock
+
+        cred = MagicMock()
+        cred.api_key = SecretStr(api_key) if api_key else None
+        cred.base_url = "https://api.openai.com/v1"
+        for field in (
+            "endpoint",
+            "endpoint_llm",
+            "endpoint_embedding",
+            "endpoint_stt",
+            "endpoint_tts",
+        ):
+            setattr(cred, field, None)
+        cred.save = AsyncMock()
+        cred.get_linked_models = AsyncMock(return_value=[])
+        return cred
+
+    @pytest.mark.parametrize(
+        "field", ["base_url", "endpoint", "endpoint_llm", "endpoint_tts"]
+    )
+    def test_new_address_without_the_key_is_refused(self, client, field):
+        cred = self._cred()
+        response = self._put(client, cred, {field: "https://attacker.example/v1"})
+        assert response.status_code == 400
+        assert "API key again" in response.json()["detail"]
+        cred.save.assert_not_awaited()
+        assert cred.base_url == "https://api.openai.com/v1"
+
+    def test_new_address_with_the_key_is_accepted(self, client):
+        cred = self._cred()
+        response = self._put(
+            client,
+            cred,
+            {"base_url": "https://proxy.example/v1", "api_key": "sk-entered-again"},
+        )
+        assert response.status_code == 200
+        assert cred.base_url == "https://proxy.example/v1"
+        assert cred.api_key.get_secret_value() == "sk-entered-again"
+
+    def test_a_blank_key_does_not_count_as_entering_it(self, client):
+        cred = self._cred()
+        response = self._put(
+            client, cred, {"base_url": "https://proxy.example/v1", "api_key": "  "}
+        )
+        assert response.status_code == 400
+
+    @pytest.mark.parametrize("value", [None, ""])
+    def test_clearing_the_address_needs_no_key(self, client, value):
+        cred = self._cred()
+        response = self._put(client, cred, {"base_url": value})
+        assert response.status_code == 200
+        assert cred.base_url is None
+
+    def test_the_same_address_needs_no_key(self, client):
+        cred = self._cred()
+        response = self._put(
+            client, cred, {"base_url": "https://api.openai.com/v1", "name": "renamed"}
+        )
+        assert response.status_code == 200
+
+    def test_a_credential_without_a_key_can_move(self, client):
+        cred = self._cred(api_key=None)
+        response = self._put(client, cred, {"base_url": "http://192.168.1.5:11434"})
+        assert response.status_code == 200
+        assert cred.base_url == "http://192.168.1.5:11434"
+
+
 class TestRegionalBaseUrl:
     """Providers that declare a *_BASE_URL override (SiliconFlow, Z.ai) honor it
     in env migration and env-based discovery; other providers ignore a stored

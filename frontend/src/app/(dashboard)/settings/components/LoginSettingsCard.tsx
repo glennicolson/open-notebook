@@ -2,6 +2,7 @@
 
 import { FormEvent, useId, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
+import { useRouter } from 'next/navigation'
 import { AlertCircle, ShieldAlert, ShieldCheck } from 'lucide-react'
 import { toast } from 'sonner'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -9,6 +10,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { LoadingSpinner } from '@/components/common/LoadingSpinner'
+import { ConfirmDialog } from '@/components/common/ConfirmDialog'
 import { LoginAccount } from '@/lib/api/auth-account'
 import { LOGIN_ACCOUNT_KEY, useLoginAccount } from '@/lib/hooks/use-login-account'
 import { LoginChangeResult, useAuthStore } from '@/lib/stores/auth-store'
@@ -263,6 +265,48 @@ function ChangeLoginForm({ account, onDone }: { account: LoginAccount; onDone: (
 }
 
 /**
+ * Ends every session, this browser's included: for a device that was lost or
+ * left signed in somewhere. Signing in again needs the password.
+ */
+function SignOutEverywhere() {
+  const { t } = useTranslation()
+  const router = useRouter()
+  const signOutEverywhere = useAuthStore((state) => state.signOutEverywhere)
+  const [confirming, setConfirming] = useState(false)
+  const [busy, setBusy] = useState(false)
+
+  const confirm = async () => {
+    setBusy(true)
+    const ok = await signOutEverywhere()
+    setBusy(false)
+    setConfirming(false)
+    if (ok) {
+      router.push('/login')
+    } else {
+      toast.error(t('loginSettings.signOutEverywhereFailed'))
+    }
+  }
+
+  return (
+    <div className="mt-6 space-y-2 border-t pt-4">
+      <p className="text-sm text-muted-foreground">{t('loginSettings.signOutEverywhereHint')}</p>
+      <Button variant="outline" onClick={() => setConfirming(true)} disabled={busy}>
+        {t('loginSettings.signOutEverywhere')}
+      </Button>
+      <ConfirmDialog
+        open={confirming}
+        onOpenChange={setConfirming}
+        title={t('loginSettings.signOutEverywhere')}
+        description={t('loginSettings.signOutEverywhereConfirm')}
+        confirmText={t('loginSettings.signOutEverywhere')}
+        onConfirm={confirm}
+        isLoading={busy}
+      />
+    </div>
+  )
+}
+
+/**
  * The instance's single login: create it, or change its username or password.
  * The server keeps only a hash of the password (ADR-025).
  */
@@ -292,6 +336,9 @@ export function LoginSettingsCard() {
             <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
             <span>{t('loginSettings.fromConfiguration')}</span>
           </div>
+        )}
+        {(account?.source === 'database' || account?.source === 'environment') && (
+          <SignOutEverywhere />
         )}
       </CardContent>
     </Card>

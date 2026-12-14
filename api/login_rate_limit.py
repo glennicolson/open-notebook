@@ -10,12 +10,16 @@ the count.
 The state is in memory, per API process: a restart forgets it, which is fine
 for a throttle (it only ever makes guessing slower, never grants access).
 
-Client address: the direct peer by default. Behind the bundled Next.js proxy
-every browser shares the proxy's address, so the throttle is then effectively
-global, which still stops a brute-force run. Set
-``OPEN_NOTEBOOK_TRUST_FORWARDED_FOR=true`` only when a reverse proxy you
-control sets ``X-Forwarded-For`` (the right-most entry is used); otherwise a
-client could dodge the lockout by sending a different header each time.
+Client address: ``request.client.host``. uvicorn fills it from
+``X-Forwarded-For`` for requests from 127.0.0.1 (its default
+``forwarded_allow_ips``), which is how the bundled Next.js proxy reaches the
+API, and that proxy passes the header on. So behind a reverse proxy that
+overwrites the header (Caddy does for untrusted clients) the count is per real
+device; a proxy that passes on a client's own header would let that client
+pick its address. Set ``OPEN_NOTEBOOK_TRUST_FORWARDED_FOR=true`` only when a
+reverse proxy you control on another address sets ``X-Forwarded-For`` (the
+right-most entry is used); otherwise a client could dodge the lockout by
+sending a different header each time.
 """
 
 import os

@@ -140,4 +140,66 @@ describe('CredentialFormDialog', () => {
 
     expect(screen.queryByLabelText('apiKeys.apiVersion')).not.toBeInTheDocument()
   })
+
+  describe('a saved key and a new address', () => {
+    const saved: Credential = {
+      id: 'credential:openai',
+      name: 'Work OpenAI',
+      provider: 'openai',
+      modalities: ['language'],
+      base_url: 'https://api.openai.com/v1',
+      has_api_key: true,
+      created: '2026-01-01',
+      updated: '2026-01-01',
+      model_count: 0,
+    }
+
+    function renderEdit(credential: Credential = saved) {
+      render(
+        <CredentialFormDialog
+          open
+          onOpenChange={vi.fn()}
+          provider="openai"
+          credential={credential}
+        />,
+      )
+    }
+
+    it('asks for the key again before saving a new address', () => {
+      renderEdit()
+      fireEvent.change(screen.getByLabelText('apiKeys.baseUrl'), {
+        target: { value: 'https://elsewhere.example/v1' },
+      })
+
+      expect(screen.getByRole('alert')).toHaveTextContent('apiKeys.apiKeyNewAddressHint')
+      expect(screen.getByRole('button', { name: 'common.save' })).toBeDisabled()
+
+      fireEvent.change(screen.getByLabelText(/models.apiKey/), {
+        target: { value: 'sk-entered-again' },
+      })
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'common.save' })).toBeEnabled()
+    })
+
+    it('lets the address be cleared without the key', () => {
+      renderEdit()
+      fireEvent.change(screen.getByLabelText('apiKeys.baseUrl'), { target: { value: '' } })
+
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'common.save' })).toBeEnabled()
+    })
+
+    it('does not ask when no key is saved', () => {
+      renderEdit({ ...saved, has_api_key: false })
+      fireEvent.change(screen.getByLabelText('apiKeys.baseUrl'), {
+        target: { value: 'https://elsewhere.example/v1' },
+      })
+
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    })
+  })
+
+  it('has the new-address hint in English', () => {
+    expect(enUS.apiKeys.apiKeyNewAddressHint).toMatch(/enter the API key again/)
+  })
 })

@@ -47,6 +47,7 @@ Get a session token by logging in, and revoke it when done:
 |---|---|---|---|
 | `POST` | `/api/auth/login` | `{"password": "..."}` | `{"token", "token_type": "bearer", "expires_at", "expires_in"}` |
 | `POST` | `/api/auth/logout` | none (send the token in the header) | `{"revoked": true}` |
+| `POST` | `/api/auth/sessions/revoke-all` | none (send the token in the header) | `{"revoked": 3}`: ends every session, this one included |
 | `GET` | `/api/auth/status` | | `{"auth_enabled", "username_required", "setup_available", "message"}` |
 | `POST` | `/api/auth/setup` | `{"username", "password", "setup_code"}` | Creates the stored login (once; `409` when a login exists, `401` for a wrong code) and answers like `/login` |
 | `GET` | `/api/auth/account` | | `{"source": "none" \| "environment" \| "database", "username", "can_change", "setup_available", "setup_code_path", "password_min_length"}` |
@@ -94,7 +95,8 @@ Use `/docs` for request and response shapes. This map shows where things are:
 | Search and Ask | `/api/search`, `/api/search/ask` (streaming), `/api/search/ask/simple` |
 | Transformations | `/api/transformations`, `/api/transformations/execute`, `/api/transformations/default-prompt` |
 | Models and providers | `/api/models`, `/api/models/defaults`, `/api/models/sync`, `/api/models/auto-assign`, `/api/providers` |
-| Credentials | `/api/credentials`, `/api/credentials/{id}/test`, `/api/credentials/{id}/discover`, `/api/credentials/{id}/register-models`, `/api/credentials/migrate-*` |
+| Credentials | `/api/credentials`, `/api/credentials/{id}/test`, `/api/credentials/{id}/discover`, `/api/credentials/{id}/register-models`, `/api/credentials/migrate-*`. `PUT /api/credentials/{id}` refuses (`400`) a new `base_url` or endpoint for a credential with a saved key unless `api_key` is sent too |
+| Backup and restore | `/api/backup`, `/api/backup/{name}/download`, `/api/restore` (multipart; `current_password` is required while a login is set, see [Backup and restore](../5-CONFIGURATION/backup-restore.md#restore)) |
 | Podcasts | `/api/podcasts/generate`, `/api/podcasts/episodes`, `/api/episode-profiles`, `/api/speaker-profiles` |
 | Background jobs | `/api/commands/jobs`, `/api/commands/jobs/{job_id}` |
 | Embeddings | `/api/embed`, `/api/embeddings/rebuild` |

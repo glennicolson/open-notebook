@@ -389,6 +389,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/auth/sessions/revoke-all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Revoke All
+         * @description Sign out everywhere: end every session, this one included. For a browser
+         *     that was lost or left signed in somewhere; signing in again needs the
+         *     password (and the passkey, if there is one).
+         */
+        post: operations["revoke_all_api_auth_sessions_revoke_all_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/setup": {
         parameters: {
             query?: never;
@@ -2390,7 +2412,8 @@ export interface paths {
          * @description Restore from an uploaded archive or from a backup already on the server.
          *
          *     Refuses to replace a non-empty database unless `force` is true; with it, a
-         *     safety backup of the current state is written first.
+         *     safety backup of the current state is written first. When a login is set,
+         *     its current password must be sent too: a restore replaces every record.
          */
         post: operations["restore_api_restore_post"];
         delete?: never;
@@ -3689,6 +3712,11 @@ export interface components {
              * @description Name of a backup already in the data folder
              */
             backup_name?: string | null;
+            /**
+             * Current Password
+             * @description The login's current password (required when a login is set)
+             */
+            current_password?: string | null;
             /**
              * File
              * @description A backup archive to restore
@@ -6194,6 +6222,14 @@ export interface components {
              */
             tz_offset?: number;
         };
+        /** RevokeAllSessionsResponse */
+        RevokeAllSessionsResponse: {
+            /**
+             * Revoked
+             * @description How many sessions were ended
+             */
+            revoked: number;
+        };
         /** RunResponse */
         RunResponse: {
             /** Command Id */
@@ -8230,6 +8266,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    revoke_all_api_auth_sessions_revoke_all_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RevokeAllSessionsResponse"];
                 };
             };
         };

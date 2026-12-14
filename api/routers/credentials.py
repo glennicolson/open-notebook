@@ -62,11 +62,45 @@ from api.models import (
 from open_notebook.database.repository import ensure_record_id, repo_delete, repo_query
 from open_notebook.domain.credential import Credential
 from open_notebook.exceptions import (
+    InvalidInputError,
     NotFoundError,
     OpenNotebookError,
 )
 
 router = APIRouter(prefix="/credentials", tags=["credentials"])
+
+# Fields that decide where the stored API key is sent.
+_ADDRESS_FIELDS = (
+    "base_url",
+    "endpoint",
+    "endpoint_llm",
+    "endpoint_embedding",
+    "endpoint_stt",
+    "endpoint_tts",
+)
+
+
+def _require_key_for_new_address(
+    cred: Credential, request: UpdateCredentialRequest
+) -> None:
+    """Refuse to point a stored key at a new address unless it is entered again.
+
+    Otherwise anyone holding a session could set the address to a server of
+    their own and have the next model call or connection test deliver the
+    key there. Clearing an address (back to the provider's default) is fine.
+    """
+    has_stored_key = bool(cred.api_key and cred.api_key.get_secret_value())
+    if not has_stored_key or (request.api_key or "").strip():
+        return
+    for field in _ADDRESS_FIELDS:
+        if field not in request.model_fields_set:
+            continue
+        new = (getattr(request, field) or "").strip()
+        if new and new != (getattr(cred, field) or "").strip():
+            raise InvalidInputError(
+                "Enter the API key again to change this configuration's address: "
+                "a saved key is only sent to the address it was saved with."
+            )
 
 
 def _handle_value_error(e: ValueError, status_code: int = 400) -> HTTPException:
@@ -264,6 +298,7 @@ async def update_credential(credential_id: str, request: UpdateCredentialRequest
 
     try:
         cred = await Credential.get(credential_id)
+        _require_key_for_new_address(cred, request)
 
         # Partial-update semantics keyed on field PRESENCE, not value:
         # a field absent from the payload is left untouched, while an explicit

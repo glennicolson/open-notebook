@@ -89,8 +89,15 @@ export function useRestoreBackup() {
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: ({ source, force }: { source: RestoreSource; force: boolean }) =>
-      backupApi.restore(source, force),
+    mutationFn: ({
+      source,
+      force,
+      currentPassword,
+    }: {
+      source: RestoreSource
+      force: boolean
+      currentPassword?: string
+    }) => backupApi.restore(source, force, currentPassword),
     onSuccess: () => {
       queryClient.invalidateQueries()
     },

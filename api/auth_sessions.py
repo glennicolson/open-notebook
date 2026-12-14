@@ -12,7 +12,9 @@ The browser keeps the token, never the password, and sends it as
   hash is HMAC-SHA256 keyed by the password.
 
 Expiry is sliding: each use pushes ``expires_at`` forward by the session
-lifetime (``OPEN_NOTEBOOK_SESSION_TTL_HOURS``, default 7 days). A short
+lifetime (``OPEN_NOTEBOOK_SESSION_TTL_HOURS``, default 7 days), but never past
+the session's absolute limit (``OPEN_NOTEBOOK_SESSION_MAX_DAYS``, default 30
+days after sign-in), so a token that is used every day still runs out. A short
 in-process cache keeps a validated session from costing a database round trip
 on every request; ``revoke_session`` clears it, so logout is immediate in the
 process that served it.
@@ -38,6 +40,8 @@ from open_notebook.utils.encryption import get_secret_from_env
 SESSION_TOKEN_PREFIX = "ons_"
 
 DEFAULT_SESSION_TTL_HOURS = 168.0  # 7 days
+# However often it is used, a session ends this long after sign-in.
+DEFAULT_SESSION_MAX_DAYS = 30.0
 # Shortest lifetime accepted from the environment (5 minutes): anything lower
 # would sign users out while they are still reading the page.
 MIN_SESSION_TTL_SECONDS = 300
@@ -79,6 +83,27 @@ def get_session_ttl_seconds() -> int:
     if hours <= 0:
         hours = DEFAULT_SESSION_TTL_HOURS
     return max(MIN_SESSION_TTL_SECONDS, int(hours * 3600))
+
+
+def get_session_max_seconds() -> int:
+    """
+    Absolute session lifetime in seconds, from OPEN_NOTEBOOK_SESSION_MAX_DAYS:
+    never shorter than one sliding period (``get_session_ttl_seconds``).
+    """
+    raw = (os.environ.get("OPEN_NOTEBOOK_SESSION_MAX_DAYS") or "").strip()
+    days = DEFAULT_SESSION_MAX_DAYS
+    if raw:
+        try:
+            days = float(raw)
+        except ValueError:
+            logger.warning(
+                f"Invalid OPEN_NOTEBOOK_SESSION_MAX_DAYS={raw!r}; "
+                f"using the default of {DEFAULT_SESSION_MAX_DAYS:g} days"
+            )
+            days = DEFAULT_SESSION_MAX_DAYS
+    if days <= 0:
+        days = DEFAULT_SESSION_MAX_DAYS
+    return max(get_session_ttl_seconds(), int(days * 86400))
 
 
 def password_bearer_allowed() -> bool:
@@ -183,7 +208,7 @@ async def create_session(password: str) -> Tuple[str, datetime]:
     """
     token = SESSION_TOKEN_PREFIX + secrets.token_urlsafe(32)
     session_id = hash_session_token(token, password)
-    ttl = get_session_ttl_seconds()
+    ttl = min(get_session_ttl_seconds(), get_session_max_seconds())
 
     await purge_expired_sessions()
     rows = await repo_query(
@@ -215,11 +240,19 @@ async def validate_session(token: str, password: str) -> bool:
         if fresh and cached.expires_at > datetime.now(timezone.utc):
             return True
 
+    # Slide the expiry forward, but never past the absolute limit counted
+    # from sign-in; a session past that limit is not live any more.
     rows = await repo_query(
         "UPDATE type::thing('auth_session', $id) "
-        "SET last_used = time::now(), expires_at = time::now() + <duration>$ttl "
-        "WHERE expires_at > time::now() RETURN AFTER",
-        {"id": session_id, "ttl": f"{get_session_ttl_seconds()}s"},
+        "SET last_used = time::now(), expires_at = time::min(["
+        "time::now() + <duration>$ttl, created + <duration>$max]) "
+        "WHERE expires_at > time::now() AND created + <duration>$max > time::now() "
+        "RETURN AFTER",
+        {
+            "id": session_id,
+            "ttl": f"{get_session_ttl_seconds()}s",
+            "max": f"{get_session_max_seconds()}s",
+        },
     )
     expires_at = _as_utc(rows[0].get("expires_at")) if rows else None
     if expires_at is None:
@@ -241,6 +274,13 @@ async def revoke_session(token: str, password: str) -> bool:
         {"id": session_id},
     )
     return bool(rows)
+
+
+async def revoke_all_sessions() -> int:
+    """Delete every session (sign out everywhere). Returns how many there were."""
+    rows = await repo_query("DELETE auth_session RETURN BEFORE")
+    clear_session_cache()
+    return len(rows or [])
 
 
 async def purge_expired_sessions() -> None:

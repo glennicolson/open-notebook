@@ -105,6 +105,11 @@ def db(monkeypatch) -> FakeDatabase:
         service, "_credentials_readable", AsyncMock(return_value=(1, True))
     )
 
+    async def check_definitions() -> None:
+        fake.calls.append("check definitions")
+
+    monkeypatch.setattr(service, "_check_restored_definitions", check_definitions)
+
     class _Migrations:
         async def run_migration_up(self) -> None:
             fake.calls.append("migrate")
@@ -323,7 +328,13 @@ async def test_round_trip_puts_database_and_files_back(data, db):
     assert any("Restart Open Notebook" in w for w in result.warnings)
     assert result.records_restored == 7
     # The previous state is exported before anything is replaced.
-    assert db.calls[-4:] == ["export", "reset", "import", "migrate"]
+    assert db.calls[-5:] == [
+        "export",
+        "reset",
+        "import",
+        "migrate",
+        "check definitions",
+    ]
 
 
 @pytest.mark.asyncio
@@ -366,6 +377,29 @@ async def test_a_failed_import_puts_the_previous_database_back(data, db):
     assert db.tables == {"notebook": 9}
     # No file was restored once the database step failed.
     assert db.calls[-4:] == ["reset", "import", "reset", "import"]
+
+
+@pytest.mark.asyncio
+async def test_a_backup_with_planted_database_code_is_refused_and_rolled_back(
+    data, db, monkeypatch
+):
+    info = await service.create_backup()
+    path = os.path.join(data["backups"], info.name)
+    db.tables = {"notebook": 9}
+
+    async def planted() -> None:
+        raise InvalidInputError(
+            "The backup defines database code this version of Open Notebook "
+            "does not (event rewrite on auth_login), so it was not restored."
+        )
+
+    monkeypatch.setattr(service, "_check_restored_definitions", planted)
+
+    with pytest.raises(InvalidInputError, match="previous database was put back"):
+        await service.restore_backup(path, force=True)
+
+    assert db.tables == {"notebook": 9}
+    assert db.calls[-2:] == ["reset", "import"]
 
 
 @pytest.mark.asyncio
@@ -728,3 +762,176 @@ async def test_reset_fails_loudly_when_a_table_survives(monkeypatch):
         await service._reset_database()
 
     assert "note" in str(error.value)
+
+
+# --- what a restored database may define ----------------------------------------
+
+
+def _defs(**overrides):
+    base = {
+        "functions": {"text_search": "DEFINE FUNCTION fn::text_search() { RETURN 1; }"},
+        "params": {},
+        "analyzers": {"my_analyzer": "DEFINE ANALYZER my_analyzer TOKENIZERS class"},
+        "accesses": {},
+        "users": {},
+        "tables": {
+            "auth_login": {
+                "definition": "DEFINE TABLE auth_login TYPE NORMAL SCHEMAFULL",
+                "events": {},
+                "fields": {
+                    "password_hash": "DEFINE FIELD password_hash ON auth_login TYPE string"
+                },
+            },
+            "source": {
+                "definition": "DEFINE TABLE source TYPE ANY SCHEMALESS",
+                "events": {"source_delete": "DEFINE EVENT source_delete ON source ..."},
+                "fields": {},
+            },
+        },
+    }
+    for key, value in overrides.items():
+        base[key] = value
+    return base
+
+
+def test_the_same_definitions_pass():
+    assert service.definition_differences(_defs(), _defs()) == []
+
+
+def test_an_event_planted_on_the_login_is_found():
+    restored = _defs()
+    restored["tables"]["auth_login"]["events"]["take"] = (
+        "DEFINE EVENT take ON auth_login THEN (UPDATE auth_login SET password_hash = 'x')"
+    )
+    assert service.definition_differences(restored, _defs()) == [
+        "event take on auth_login"
+    ]
+
+
+def test_a_rewritten_function_or_field_expression_is_found():
+    restored = _defs()
+    restored["functions"]["text_search"] = (
+        "DEFINE FUNCTION fn::text_search() { UPSERT auth_login:main; }"
+    )
+    restored["tables"]["auth_login"]["fields"]["password_hash"] = (
+        "DEFINE FIELD password_hash ON auth_login TYPE string VALUE 'attacker'"
+    )
+    assert service.definition_differences(restored, _defs()) == [
+        "function text_search",
+        "field password_hash on auth_login",
+    ]
+
+
+@pytest.mark.parametrize("kind", ["users", "accesses", "params"])
+def test_database_users_access_methods_and_params_are_found(kind):
+    restored = _defs(**{kind: {"x": f"DEFINE {kind.upper()} x"}})
+    assert service.definition_differences(restored, _defs()) == [f"{kind[:-1]} x"]
+
+
+def test_plain_tables_the_app_writes_without_defining_pass():
+    restored = _defs()
+    restored["tables"]["command"] = {
+        "definition": "DEFINE TABLE command TYPE ANY SCHEMALESS PERMISSIONS NONE",
+        "events": {},
+        "fields": {},
+    }
+    assert service.definition_differences(restored, _defs()) == []
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [
+        {"events": {"e": "DEFINE EVENT e ON command THEN ..."}, "fields": {}},
+        {"events": {}, "fields": {"f": "DEFINE FIELD f ON command VALUE fn()"}},
+        {
+            "events": {},
+            "fields": {},
+            "definition": "DEFINE TABLE command AS SELECT * FROM auth_login",
+        },
+    ],
+)
+def test_unknown_tables_with_code_are_found(extra):
+    restored = _defs()
+    restored["tables"]["command"] = {
+        "definition": "DEFINE TABLE command TYPE ANY SCHEMALESS",
+        **extra,
+    }
+    assert service.definition_differences(restored, _defs()) == ["table command"]
+
+
+# --- restore asks for the current password ----------------------------------------
+
+
+def _login(monkeypatch, source: str):
+    from api.auth_login import LoginConfig
+    from api.login_rate_limit import login_rate_limiter
+    from api.routers import auth as auth_router
+
+    login_rate_limiter.reset()
+    config = LoginConfig(source=source, username="owner", password="right password")
+
+    async def get_login_config(fresh: bool = False):
+        return config
+
+    async def check_credentials(cfg, username, password):
+        return password == "right password"
+
+    monkeypatch.setattr(auth_router, "get_login_config", get_login_config)
+    monkeypatch.setattr(auth_router.auth_login, "check_credentials", check_credentials)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("source", ["database", "environment"])
+async def test_the_current_password_is_required_while_a_login_is_set(
+    monkeypatch, source
+):
+    from fastapi import Request
+
+    from api.routers.auth import confirm_current_password
+
+    _login(monkeypatch, source)
+    request = Request({"type": "http", "client": ("198.51.100.7", 1), "headers": []})
+
+    # 400, not 401: the page signs out on a 401, and the session is fine.
+    with pytest.raises(InvalidInputError, match="Enter the current password"):
+        await confirm_current_password(request, None)
+    with pytest.raises(InvalidInputError, match="not correct"):
+        await confirm_current_password(request, "guess")
+    await confirm_current_password(request, "right password")
+
+
+@pytest.mark.asyncio
+async def test_without_a_login_there_is_nothing_to_confirm(monkeypatch):
+    from fastapi import Request
+
+    from api.routers.auth import confirm_current_password
+
+    _login(monkeypatch, "none")
+    request = Request({"type": "http", "client": ("198.51.100.7", 1), "headers": []})
+    await confirm_current_password(request, None)
+
+
+def test_restore_checks_the_password_before_touching_anything(
+    client, data, db, monkeypatch
+):
+    import asyncio
+
+    from api.routers import backup as backup_router
+
+    info = asyncio.run(service.create_backup())
+    db.calls.clear()
+    seen = []
+
+    async def refuse(request, password):
+        seen.append(password)
+        raise InvalidInputError("The current password is not correct.")
+
+    monkeypatch.setattr(backup_router, "confirm_current_password", refuse)
+    response = client.post(
+        "/api/restore",
+        data={"backup_name": info.name, "force": "true", "current_password": "guess"},
+    )
+
+    assert response.status_code == 400
+    assert seen == ["guess"]
+    assert db.calls == []

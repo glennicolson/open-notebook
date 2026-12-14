@@ -990,6 +990,18 @@
             "description": "Name of a backup already in the data folder",
             "title": "Backup Name"
           },
+          "current_password": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The login's current password (required when a login is set)",
+            "title": "Current Password"
+          },
           "file": {
             "anyOf": [
               {
@@ -6989,6 +7001,20 @@
         "title": "ReviewRequest",
         "type": "object"
       },
+      "RevokeAllSessionsResponse": {
+        "properties": {
+          "revoked": {
+            "description": "How many sessions were ended",
+            "title": "Revoked",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "revoked"
+        ],
+        "title": "RevokeAllSessionsResponse",
+        "type": "object"
+      },
       "RunResponse": {
         "properties": {
           "command_id": {
@@ -11175,6 +11201,29 @@
           }
         },
         "summary": "New Recovery Codes",
+        "tags": [
+          "auth",
+          "auth"
+        ]
+      }
+    },
+    "/api/auth/sessions/revoke-all": {
+      "post": {
+        "description": "Sign out everywhere: end every session, this one included. For a browser\nthat was lost or left signed in somewhere; signing in again needs the\npassword (and the passkey, if there is one).",
+        "operationId": "revoke_all_api_auth_sessions_revoke_all_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RevokeAllSessionsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Revoke All",
         "tags": [
           "auth",
           "auth"
@@ -16287,7 +16336,7 @@
     },
     "/api/restore": {
       "post": {
-        "description": "Restore from an uploaded archive or from a backup already on the server.\n\nRefuses to replace a non-empty database unless `force` is true; with it, a\nsafety backup of the current state is written first.",
+        "description": "Restore from an uploaded archive or from a backup already on the server.\n\nRefuses to replace a non-empty database unless `force` is true; with it, a\nsafety backup of the current state is written first. When a login is set,\nits current password must be sent too: a restore replaces every record.",
         "operationId": "restore_api_restore_post",
         "requestBody": {
           "content": {

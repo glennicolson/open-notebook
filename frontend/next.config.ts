@@ -1,5 +1,6 @@
 import type { NextConfig } from "next";
 import { PROXY_MAX_UPLOAD_MB } from "./src/lib/upload-limits";
+import { SECURITY_HEADERS } from "./src/lib/security-headers";
 
 // Next.js dev server blocks cross-origin requests (including the HMR
 // websocket) from any host not in this list, to guard against DNS
@@ -14,6 +15,15 @@ const nextConfig: NextConfig = {
   output: "standalone",
 
   ...(allowedDevOrigins && allowedDevOrigins.length > 0 ? { allowedDevOrigins } : {}),
+
+  // Don't announce the framework in every response.
+  poweredByHeader: false,
+
+  // Anti-framing, no content sniffing, no unused powerful features
+  // (see src/lib/security-headers.ts for what is left out and why).
+  async headers() {
+    return [{ source: '/:path*', headers: [...SECURITY_HEADERS] }]
+  },
 
   // Experimental features
   // Type assertion needed: proxyClientMaxBodySize is valid in Next.js 15 but types lag behind

@@ -149,6 +149,44 @@ class TestSessionStore:
         assert rows[0]["expires_at"] > datetime.now(timezone.utc) + timedelta(days=6)
 
     @pytest.mark.asyncio
+    async def test_use_never_slides_past_the_absolute_limit(
+        self, session_db: Any
+    ) -> None:
+        token, _ = await auth_sessions.create_session(PASSWORD)
+        # Signed in 29 days ago and used every day since.
+        await session_db.query(
+            "UPDATE auth_session SET created = time::now() - 29d, "
+            "expires_at = time::now() + 1m"
+        )
+        auth_sessions.clear_session_cache()
+
+        assert await auth_sessions.validate_session(token, PASSWORD) is True
+        rows = await session_db.query("SELECT expires_at FROM auth_session")
+        left = rows[0]["expires_at"] - datetime.now(timezone.utc)
+        assert timedelta(hours=23) < left < timedelta(days=1, minutes=1)
+
+    @pytest.mark.asyncio
+    async def test_a_session_past_the_absolute_limit_is_rejected(
+        self, session_db: Any
+    ) -> None:
+        token, _ = await auth_sessions.create_session(PASSWORD)
+        await session_db.query("UPDATE auth_session SET created = time::now() - 31d")
+        auth_sessions.clear_session_cache()
+
+        assert await auth_sessions.validate_session(token, PASSWORD) is False
+
+    @pytest.mark.asyncio
+    async def test_revoke_all_signs_out_every_session(self, session_db: Any) -> None:
+        first, _ = await auth_sessions.create_session(PASSWORD)
+        second, _ = await auth_sessions.create_session(PASSWORD)
+        assert await auth_sessions.validate_session(first, PASSWORD) is True
+
+        assert await auth_sessions.revoke_all_sessions() == 2
+
+        assert await auth_sessions.validate_session(first, PASSWORD) is False
+        assert await auth_sessions.validate_session(second, PASSWORD) is False
+
+    @pytest.mark.asyncio
     async def test_cached_session_needs_no_database(
         self, session_db: Any, monkeypatch: pytest.MonkeyPatch
     ) -> None:
@@ -192,6 +230,21 @@ class TestSessionStore:
 
 
 class TestConfiguration:
+    @pytest.mark.parametrize(
+        "raw, expected_days",
+        [(None, 30), ("90", 90), ("nonsense", 30), ("0", 30), ("1", 7)],
+    )
+    def test_absolute_limit_from_env(
+        self, monkeypatch: pytest.MonkeyPatch, raw: Optional[str], expected_days: int
+    ) -> None:
+        monkeypatch.delenv("OPEN_NOTEBOOK_SESSION_TTL_HOURS", raising=False)
+        if raw is None:
+            monkeypatch.delenv("OPEN_NOTEBOOK_SESSION_MAX_DAYS", raising=False)
+        else:
+            monkeypatch.setenv("OPEN_NOTEBOOK_SESSION_MAX_DAYS", raw)
+        # Never shorter than one sliding period (7 days by default).
+        assert auth_sessions.get_session_max_seconds() == expected_days * 86400
+
     def test_default_lifetime_is_seven_days(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
@@ -331,6 +384,38 @@ class TestLoginEndpoint:
 
             after = await client.get("/api/protected", headers=_bearer(token))
             assert after.status_code == 401
+
+    @pytest.mark.asyncio
+    async def test_sign_out_everywhere_ends_every_session(
+        self, session_db: Any, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        app = _app(monkeypatch, allow_password_bearer=False)
+        async with _client(app) as client:
+            tokens = []
+            for _ in range(2):
+                response = await client.post(
+                    "/api/auth/login", json={"password": PASSWORD}
+                )
+                tokens.append(response.json()["token"])
+
+            response = await client.post(
+                "/api/auth/sessions/revoke-all", headers=_bearer(tokens[0])
+            )
+            assert response.status_code == 200
+            assert response.json() == {"revoked": 2}
+
+            for token in tokens:
+                after = await client.get("/api/protected", headers=_bearer(token))
+                assert after.status_code == 401
+
+    @pytest.mark.asyncio
+    async def test_sign_out_everywhere_needs_a_session(
+        self, session_db: Any, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        app = _app(monkeypatch, allow_password_bearer=False)
+        async with _client(app) as client:
+            response = await client.post("/api/auth/sessions/revoke-all")
+        assert response.status_code == 401
 
     @pytest.mark.asyncio
     async def test_logout_with_the_raw_password_revokes_nothing(

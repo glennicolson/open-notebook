@@ -32,9 +32,10 @@ export const backupApi = {
 
   /**
    * Replaces all current data with the backup's. `force` must be true when the
-   * database is not empty (the server answers 409 otherwise).
+   * database is not empty (the server answers 409 otherwise). While a login is
+   * set the server also wants its current password (400 without it).
    */
-  restore: async (source: RestoreSource, force: boolean) => {
+  restore: async (source: RestoreSource, force: boolean, currentPassword?: string) => {
     const formData = new FormData()
     if (source.kind === 'server') {
       formData.append('backup_name', source.name)
@@ -42,6 +43,7 @@ export const backupApi = {
       formData.append('file', source.file)
     }
     formData.append('force', force ? 'true' : 'false')
+    if (currentPassword) formData.append('current_password', currentPassword)
 
     const response = await apiClient.post<RestoreResult>('/restore', formData, { timeout: 0 })
     return response.data

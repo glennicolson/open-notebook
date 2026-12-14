@@ -26,6 +26,7 @@ import {
   useRestoreBackup,
 } from '@/lib/hooks/use-backup'
 import { useTranslation } from '@/lib/hooks/use-translation'
+import { useAuthStore } from '@/lib/stores/auth-store'
 import { getApiErrorMessage } from '@/lib/utils/error-handler'
 import { formatBytes } from '@/lib/utils/download'
 import { BackupInfo, RestoreResult, RestoreSource } from '@/lib/types/backup'
@@ -252,17 +253,21 @@ function RestoreDialog({ source, onClose }: RestoreDialogProps) {
   const [acknowledged, setAcknowledged] = useState(false)
   const [result, setResult] = useState<RestoreResult | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [currentPassword, setCurrentPassword] = useState('')
+  // While a login is set the server wants its password again: a browser left
+  // signed in must not be enough to replace every record.
+  const needsPassword = useAuthStore((state) => state.authRequired) === true
   const restore = useRestoreBackup()
 
   const sourceName = source.kind === 'server' ? source.name : source.file.name
 
   const handleRestore = () => {
-    if (!acknowledged) return
+    if (!acknowledged || (needsPassword && !currentPassword)) return
     setError(null)
     restore.mutate(
       // `force` is what lets the server replace a non-empty database; it is
       // only ever sent from here, after the acknowledgement.
-      { source, force: true },
+      { source, force: true, currentPassword: needsPassword ? currentPassword : undefined },
       {
         onSuccess: (data) => setResult(data),
         onError: (err: unknown) =>
@@ -342,6 +347,20 @@ function RestoreDialog({ source, onClose }: RestoreDialogProps) {
                   {t('backup.restoreConfirmCheckbox')}
                 </Label>
               </div>
+              {needsPassword && (
+                <div className="space-y-2">
+                  <Label htmlFor={`${checkboxId}-password`}>{t('loginSettings.currentPassword')}</Label>
+                  <Input
+                    id={`${checkboxId}-password`}
+                    name="restore-current-password"
+                    type="password"
+                    autoComplete="current-password"
+                    value={currentPassword}
+                    onChange={(e) => setCurrentPassword(e.target.value)}
+                    disabled={restore.isPending}
+                  />
+                </div>
+              )}
               {error && (
                 <p className="text-destructive" role="alert">{error}</p>
               )}
@@ -353,7 +372,7 @@ function RestoreDialog({ source, onClose }: RestoreDialogProps) {
               <Button
                 variant="destructive"
                 onClick={handleRestore}
-                disabled={!acknowledged || restore.isPending}
+                disabled={!acknowledged || (needsPassword && !currentPassword) || restore.isPending}
               >
                 {restore.isPending ? (
                   <>

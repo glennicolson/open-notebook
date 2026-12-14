@@ -36,6 +36,16 @@ describe('backupApi.restore', () => {
     expect(fields(requests[0])).toEqual({ backup_name: 'backup-1.tar.gz', force: 'true' })
   })
 
+  it('sends the current password when one is given', async () => {
+    await backupApi.restore({ kind: 'server', name: 'backup-1.tar.gz' }, true, 'pw')
+
+    expect(fields(requests[0])).toEqual({
+      backup_name: 'backup-1.tar.gz',
+      force: 'true',
+      current_password: 'pw',
+    })
+  })
+
   it('uploads the archive when restoring from a file', async () => {
     const file = new File(['archive'], 'elsewhere.tar.gz')
     await backupApi.restore({ kind: 'file', file }, false)

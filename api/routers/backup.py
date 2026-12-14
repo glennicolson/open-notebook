@@ -9,13 +9,14 @@ import os
 import uuid
 from typing import Any, Dict, List, Optional
 
-from fastapi import APIRouter, File, Form, UploadFile
+from fastapi import APIRouter, File, Form, Request, UploadFile
 from fastapi.responses import FileResponse
 from loguru import logger
 from pydantic import BaseModel, Field
 
 from api.auth_login import hold_login
 from api.command_service import CommandService
+from api.routers.auth import confirm_current_password
 from open_notebook.backup.archive import is_contained
 from open_notebook.backup.service import (
     backups_folder,
@@ -109,21 +110,27 @@ async def remove_backup(name: str):
 
 @router.post("/restore", response_model=RestoreResponse)
 async def restore(
+    request: Request,
     file: Optional[UploadFile] = File(None, description="A backup archive to restore"),
     backup_name: Optional[str] = Form(
         None, description="Name of a backup already in the data folder"
     ),
     force: bool = Form(False, description="Replace a database that already holds data"),
+    current_password: Optional[str] = Form(
+        None, description="The login's current password (required when a login is set)"
+    ),
 ):
     """Restore from an uploaded archive or from a backup already on the server.
 
     Refuses to replace a non-empty database unless `force` is true; with it, a
-    safety backup of the current state is written first.
+    safety backup of the current state is written first. When a login is set,
+    its current password must be sent too: a restore replaces every record.
     """
     if (file is None) == (not backup_name):
         raise InvalidInputError(
             "Provide either an uploaded backup file or the name of an existing backup"
         )
+    await confirm_current_password(request, current_password)
 
     if backup_name:
         # hold_login: the login stays enforced while the database is replaced.

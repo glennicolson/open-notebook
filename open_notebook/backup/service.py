@@ -403,6 +403,108 @@ def _first_result(response: Any) -> Dict[str, Any]:
     return result if isinstance(result, dict) else {}
 
 
+# --- what a restored database may define ---------------------------------------
+#
+# A backup is a SurrealQL script, and it brings the database's code with it:
+# events, functions, field expressions, users. Whoever uploads one could plant
+# code that runs later (an event that rewrites the login when it is put back,
+# say). After a restore the database must define exactly what this version's
+# migrations define; anything else is refused and the previous database is put
+# back.
+
+# Database-level definitions that carry code or grant access.
+_DB_CODE_KINDS = ("functions", "params", "analyzers", "accesses", "users")
+
+
+async def _definitions_of(connection: Any) -> Dict[str, Any]:
+    """The code-bearing definitions of the database the connection is using."""
+    info = _first_result(await connection.query_raw("INFO FOR DB;"))
+    definitions: Dict[str, Any] = {
+        kind: dict(info.get(kind) or {}) for kind in _DB_CODE_KINDS
+    }
+    tables: Dict[str, Dict[str, Any]] = {}
+    for name, definition in sorted((info.get("tables") or {}).items()):
+        if not _IDENTIFIER_RE.match(str(name)):
+            raise InvalidInputError(f"The backup defines a table named {name!r}.")
+        table = _first_result(await connection.query_raw(f"INFO FOR TABLE {name};"))
+        tables[name] = {
+            "definition": str(definition),
+            "events": dict(table.get("events") or {}),
+            "fields": dict(table.get("fields") or {}),
+        }
+    definitions["tables"] = tables
+    return definitions
+
+
+async def _expected_definitions() -> Dict[str, Any]:
+    """What this version's migrations define, read from a throwaway database."""
+    from surrealdb import AsyncSurreal
+
+    from open_notebook.database.async_migrate import AsyncMigrationManager
+
+    scratch = f"restore_check_{uuid.uuid4().hex[:12]}"
+    connection = AsyncSurreal(get_database_url())
+    await connection.signin(
+        {
+            "username": os.environ.get("SURREAL_USER"),
+            "password": get_database_password(),
+        }
+    )
+    try:
+        await connection.use(get_database_namespace(), scratch)
+        for migration in AsyncMigrationManager().up_migrations:
+            await connection.query(migration.sql)
+        return await _definitions_of(connection)
+    finally:
+        try:
+            await connection.query(f"REMOVE DATABASE IF EXISTS {scratch};")
+        except Exception as e:
+            logger.warning(f"Could not remove the check database {scratch}: {e}")
+        await connection.close()
+
+
+def definition_differences(
+    restored: Dict[str, Any], expected: Dict[str, Any]
+) -> List[str]:
+    """What the restored database defines that this version does not."""
+    problems: List[str] = []
+    for kind in _DB_CODE_KINDS:
+        for name, definition in sorted(restored.get(kind, {}).items()):
+            if expected.get(kind, {}).get(name) != definition:
+                problems.append(f"{kind[:-1]} {name}")
+    for table, parts in sorted(restored.get("tables", {}).items()):
+        known = expected.get("tables", {}).get(table)
+        if known is None:
+            # Tables the app writes without defining (the job queue, the
+            # migration log) are schemaless: no fields, no events, no view.
+            if (
+                parts["events"]
+                or parts["fields"]
+                or " AS " in parts["definition"].upper()
+            ):
+                problems.append(f"table {table}")
+            continue
+        if parts["definition"] != known["definition"]:
+            problems.append(f"table {table}")
+        for kind in ("events", "fields"):
+            for name, definition in sorted(parts[kind].items()):
+                if known[kind].get(name) != definition:
+                    problems.append(f"{kind[:-1]} {name} on {table}")
+    return problems
+
+
+async def _check_restored_definitions() -> None:
+    async with db_connection() as connection:
+        restored = await _definitions_of(connection)
+    problems = definition_differences(restored, await _expected_definitions())
+    if problems:
+        shown = ", ".join(problems[:6]) + (" …" if len(problems) > 6 else "")
+        raise InvalidInputError(
+            "The backup defines database code this version of Open Notebook "
+            f"does not ({shown}), so it was not restored."
+        )
+
+
 # --- create -------------------------------------------------------------------
 
 
@@ -793,6 +895,13 @@ async def restore_backup(
                     "Restored record counts differ from the backup for: "
                     + ", ".join(sorted(mismatched)[:8])
                 )
+
+            # An older backup is brought forward to this build's schema, and
+            # then must define nothing this build does not.
+            from open_notebook.database.async_migrate import AsyncMigrationManager
+
+            await AsyncMigrationManager().run_migration_up()
+            await _check_restored_definitions()
         except Exception as error:
             logger.error(f"Restore failed, putting the previous database back: {error}")
             try:
@@ -805,14 +914,14 @@ async def restore_backup(
                     f"not be put back ({rollback_error})."
                     + (f" Safety backup: {safety_name}." if safety_name else "")
                 ) from error
+            if isinstance(error, InvalidInputError):
+                raise InvalidInputError(
+                    f"{error} The previous database was put back."
+                ) from error
             raise DatabaseOperationError(
                 f"Restore failed and the previous database was put back: {error}"
             ) from error
 
-        # An older backup is brought forward to this build's schema.
-        from open_notebook.database.async_migrate import AsyncMigrationManager
-
-        await AsyncMigrationManager().run_migration_up()
         after = await schema_version()
         if await _keep_login(login_before):
             warnings.append(

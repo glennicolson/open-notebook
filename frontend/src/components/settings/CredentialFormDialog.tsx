@@ -130,8 +130,17 @@ export function CredentialFormDialog({
     }
   }
 
+  // The server refuses to point a saved key at a new address unless the key
+  // is entered again (a session alone must not be able to send it elsewhere).
+  const needsKeyForNewAddress =
+    isEditing &&
+    !!credential?.has_api_key &&
+    baseUrl.trim() !== '' &&
+    baseUrl.trim() !== (credential?.base_url || '').trim() &&
+    apiKey.trim() === ''
+
   const isValid = isEditing
-    ? true
+    ? !needsKeyForNewAddress
     : isVertex
       ? name.trim() !== '' && project.trim() !== '' && location.trim() !== ''
       : name.trim() !== '' && (!requiresApiKey || apiKey.trim() !== '')
@@ -230,7 +239,11 @@ export function CredentialFormDialog({
                   {showApiKey ? 'Hide' : 'Show'}
                 </button>
               </div>
-              {isEditing && <p className="text-xs text-muted-foreground">{t('apiKeys.apiKeyEditHint')}</p>}
+              {needsKeyForNewAddress ? (
+                <p className="text-xs text-warn" role="alert">{t('apiKeys.apiKeyNewAddressHint')}</p>
+              ) : (
+                isEditing && <p className="text-xs text-muted-foreground">{t('apiKeys.apiKeyEditHint')}</p>
+              )}
               {docsUrl && (
                 <a href={docsUrl} target="_blank" rel="noopener noreferrer" className="text-xs text-primary hover:underline">
                   {t('apiKeys.getApiKey')} &rarr;

@@ -199,8 +199,10 @@ Anyone with access to that browser profile can read the stored token and use the
 | | |
 |---|---|
 | Lifetime | 7 days without use (`OPEN_NOTEBOOK_SESSION_TTL_HOURS`, default `168`). Each use extends it, so an active browser stays signed in |
+| Absolute limit | 30 days after sign-in (`OPEN_NOTEBOOK_SESSION_MAX_DAYS`, default `30`, never shorter than the lifetime above), however often the session is used. A copied token therefore stops working on its own |
 | Storage | The `auth_session` table in SurrealDB. Only a keyed hash of the token is stored, so a database copy does not let anyone sign in, and restarting the API does not sign users out |
 | Sign out | Revokes that one session |
+| Sign out everywhere | Settings → Login → **Sign out everywhere** (`POST /api/auth/sessions/revoke-all`) ends every session, this one included. Use it after losing a device |
 | Changing the password | Invalidates every session; everyone signs in again |
 
 A validated session is trusted for up to 30 seconds before the API asks the database again. If you run several API processes, a sign-out can take that long to reach the others.
@@ -209,7 +211,13 @@ A validated session is trusted for up to 30 seconds before the API asks the data
 
 The API counts wrong passwords per client address. After 5 failures (`OPEN_NOTEBOOK_LOGIN_MAX_ATTEMPTS`) it answers `429 Too Many Requests` with a `Retry-After` header for 30 seconds (`OPEN_NOTEBOOK_LOGIN_LOCKOUT_SECONDS`). Every further failure doubles the wait, up to 15 minutes. A successful login clears the count. Sessions that are already signed in keep working during a lockout.
 
-The count is per address as the API sees it. Through the bundled UI proxy (port 8502) every browser arrives from the same address, so the lockout then applies to all new logins at once. If a reverse proxy you control sets `X-Forwarded-For`, set `OPEN_NOTEBOOK_TRUST_FORWARDED_FOR=true` to count per real client (the right-most entry is used). Leave it off otherwise: a client could avoid the lockout by sending a different header each time.
+The count is per address as the API sees it. The API server (uvicorn) takes the client address from `X-Forwarded-For` when the request comes from `127.0.0.1`, which is how the bundled UI proxy (port 8502) reaches it, and the UI proxy passes the header on. So:
+
+- With a reverse proxy in front that **replaces** `X-Forwarded-For` with the real client address (Caddy and most proxies do this for untrusted clients), the count is per device.
+- Without one, each browser's address reaches the API through the UI proxy, so the count is per device too.
+- A proxy that **passes on** the header a client sent lets that client choose its own address. It could then avoid the lockout, or lock out someone else's address. Make sure your proxy overwrites the header.
+
+`OPEN_NOTEBOOK_TRUST_FORWARDED_FOR=true` additionally reads the right-most `X-Forwarded-For` entry when the API is reached from another address (a proxy on another host). Leave it off otherwise.
 
 The counters are kept in memory and reset when the API restarts.
 
@@ -284,7 +292,7 @@ Full API documentation: `http://localhost:5055/docs` on your instance, or [API R
 
 ### Network exposure
 
-- **Don't publish SurrealDB.** The shipped compose file binds it to `127.0.0.1:8000`. It uses `root`/`root` unless you set `SURREAL_USER` and `SURREAL_PASSWORD` (in `.env`, which the compose file passes to both services).
+- **Don't publish SurrealDB, and give it a strong password.** The shipped compose file binds it to `127.0.0.1:8000`. It uses `root`/`root` unless you set `SURREAL_USER` and `SURREAL_PASSWORD` (in `.env`, which the compose file passes to both services). Change it even when the database only listens on localhost: SurrealDB answers browser requests from any website (`Access-Control-Allow-Origin: *`), so with the default password a web page you open on the same machine can read and change the whole database, login and stored credentials included. See [Changing the database password](#changing-the-database-password).
 - **The app ports are published on `127.0.0.1` by default.** The shipped compose file and the examples under `examples/` read `OPEN_NOTEBOOK_BIND_ADDRESS` (default `127.0.0.1`) for ports 8502 and 5055. Set it to `0.0.0.0` or one interface address only after setting a password. A compose file downloaded before this default existed publishes on all interfaces: check its `ports:` lines.
 - **Put a reverse proxy with HTTPS in front** and keep the app ports on localhost so only the proxy can reach them. The session token travels in a header on every request and the password in the login request, so plain HTTP exposes both. See [Reverse Proxy](reverse-proxy.md).
 
@@ -346,6 +354,27 @@ If the ownership change fails (a read-only mount, NFS with root squash), the ent
 
 The `surrealdb` service in the shipped compose file is a separate image and still runs as root (`user: root`) so it can write to its bind mount.
 
+### Changing the database password
+
+SurrealDB creates its root user from `--user`/`--pass` only when the database has none yet. For an existing database, change the stored password first, then the configuration:
+
+```bash
+# 1. Pick a password of letters and digits (a leading "-" would be read as an option).
+NEW=$(LC_ALL=C tr -dc 'A-Za-z0-9' </dev/urandom | head -c 32)
+# 2. Change it in the database, signed in with the current one.
+curl -s -u root:root -H 'Accept: application/json' -X POST \
+  --data "DEFINE USER OVERWRITE root ON ROOT PASSWORD '$NEW' ROLES OWNER;" \
+  http://127.0.0.1:8000/sql
+# 3. Put it in .env as SURREAL_PASSWORD=..., then recreate the containers.
+docker compose up -d
+```
+
+Check that the old password is refused afterwards (`curl -u root:root ... /sql` answers `401`).
+
+### Security headers
+
+Every page is sent with `Content-Security-Policy: frame-ancestors 'none'` and `X-Frame-Options: DENY` (no other site can frame the app), `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin` and a `Permissions-Policy` that turns off the camera, microphone, location, payment and USB. Neither the page server nor the API names its software (`X-Powered-By`, `Server`). There is no script policy: the pages stream inline scripts, which a policy could only allow with a per-request nonce.
+
 ### Other measures
 
 ```yaml
@@ -375,6 +404,7 @@ services:
 | Second step | Passkeys only, for the stored login only, and only at `https` or `localhost` addresses; no authenticator-app codes |
 | Stored login | The hash is in the database and in backups: protect both, and choose a password that is not guessable offline |
 | Rate limiting, lockout | Failed logins only, per client address, in memory |
+| Stolen session | Lasts at most 30 days. It cannot change the login or passkeys, restore a backup, or send a saved provider key to a new address without the password or the key itself; it can still read and change notebooks and use the stored credentials through the app |
 | Audit log | None |
 
 For single sign-on, per-user access or rate limiting, put an authenticating proxy or API gateway in front of Open Notebook.
