@@ -1,4 +1,4 @@
-import { inflateRawSync } from 'node:zlib'
+import { gunzipSync, inflateRawSync } from 'node:zlib'
 
 /**
  * Just enough of the ZIP format to check a download: the entries of an
@@ -38,4 +38,27 @@ export function readZip(buffer: Buffer): Map<string, Buffer> {
 /** Whether the bytes start like a SQLite 3 database file. */
 export function isSqlite(buffer: Buffer): boolean {
   return buffer.subarray(0, 16).toString('latin1') === 'SQLite format 3\u0000'
+}
+
+/** The files of a `.tar.gz`, in archive order. Enough for what the app writes. */
+export function readTarGz(buffer: Buffer): Array<{ name: string; data: Buffer }> {
+  const tar = gunzipSync(buffer)
+  const entries: Array<{ name: string; data: Buffer }> = []
+  let offset = 0
+  while (offset + 512 <= tar.length) {
+    const header = tar.subarray(offset, offset + 512)
+    if (header.every((byte) => byte === 0)) break
+    const text = (start: number, length: number) =>
+      header.subarray(start, start + length).toString('utf8').replace(/\0.*$/, '')
+    const size = parseInt(text(124, 12).trim() || '0', 8)
+    const prefix = text(345, 155)
+    const name = prefix ? `${prefix}/${text(0, 100)}` : text(0, 100)
+    const type = text(156, 1)
+    const start = offset + 512
+    if (type === '0' || type === '') {
+      entries.push({ name, data: tar.subarray(start, start + size) })
+    }
+    offset = start + Math.ceil(size / 512) * 512
+  }
+  return entries
 }
