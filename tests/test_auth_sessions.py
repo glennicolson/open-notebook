@@ -13,7 +13,7 @@ from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from surrealdb import AsyncSurreal
 
-from api import auth_sessions
+from api import auth_login, auth_sessions
 from api.auth import PasswordAuthMiddleware
 from api.login_rate_limit import LoginRateLimiter, client_key, login_rate_limiter
 from api.main import (
@@ -492,9 +492,7 @@ class TestUsername:
     ) -> None:
         monkeypatch.setenv("OPEN_NOTEBOOK_PASSWORD", "")
         monkeypatch.setenv("OPEN_NOTEBOOK_USERNAME", USERNAME)
-        middleware = PasswordAuthMiddleware(FastAPI())
-        assert not middleware.password
-        assert middleware.username is None
+        assert auth_login.environment_login() is None
 
 
 class TestMiddleware:

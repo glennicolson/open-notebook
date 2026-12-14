@@ -8,15 +8,13 @@ from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoin
 from starlette.responses import JSONResponse, Response
 from starlette.types import ASGIApp
 
+from api.auth_login import SOURCE_ENVIRONMENT, environment_login, get_login_config
 from api.auth_sessions import (
-    configured_username,
     looks_like_session_token,
     password_bearer_allowed,
-    session_secret,
     validate_session,
 )
 from api.login_rate_limit import client_key, login_rate_limiter
-from open_notebook.utils.encryption import get_secret_from_env
 
 
 def _unauthorized(detail: str) -> JSONResponse:
@@ -31,18 +29,22 @@ class PasswordAuthMiddleware(BaseHTTPMiddleware):
     """
     Middleware to check authentication for all API requests.
 
-    Auth is fully disabled (no hardcoded default password) if
-    OPEN_NOTEBOOK_PASSWORD is not set.
-    Supports Docker secrets via OPEN_NOTEBOOK_PASSWORD_FILE.
+    Which login is in force is asked on every request (``get_login_config``,
+    api/auth_login.py): the one in the database, the one in the environment
+    (``OPEN_NOTEBOOK_PASSWORD``, optionally with ``OPEN_NOTEBOOK_USERNAME``),
+    or none, in which case authentication is off. The database answer is
+    cached for a few seconds. When the database cannot say, the request is
+    refused with 503: an outage must never open the instance.
 
     Two kinds of ``Authorization: Bearer`` value are accepted:
 
     - a session token from ``POST /api/auth/login`` (what the web UI sends);
-    - the raw password, while ``OPEN_NOTEBOOK_ALLOW_PASSWORD_BEARER`` is on
-      (default, deprecated). Kept so API and MCP clients written before login
-      sessions keep working; wrong guesses count against the same per-client
-      lockout as the login endpoint. Never accepted when
-      ``OPEN_NOTEBOOK_USERNAME`` is set: it would bypass the username.
+    - the raw password, only for the environment login without a username and
+      while ``OPEN_NOTEBOOK_ALLOW_PASSWORD_BEARER`` is on (default,
+      deprecated). Wrong guesses count against the same per-client lockout as
+      the login endpoint. A login with a username never accepts it (it would
+      skip the username), and the database login cannot: the server does not
+      have the password to compare with.
     """
 
     def __init__(
@@ -58,15 +60,8 @@ class PasswordAuthMiddleware(BaseHTTPMiddleware):
         self.excluded_path_patterns = [
             re.compile(pattern) for pattern in (excluded_path_patterns or [])
         ]
-        self.password = get_secret_from_env("OPEN_NOTEBOOK_PASSWORD")
-        self.username = configured_username() if self.password else None
-        # What sessions are hashed with: the password, plus the username when
-        # one is set (see session_secret).
-        self.session_secret = session_secret(self.password or "", self.username)
-        # A bare password as bearer would skip the username, so that path is
-        # closed whenever a username is configured, whatever the flag says.
-        self.allow_password_bearer = password_bearer_allowed() and not self.username
-        if self.username and password_bearer_allowed():
+        from_environment = environment_login()
+        if from_environment and from_environment.username and password_bearer_allowed():
             logger.info(
                 "OPEN_NOTEBOOK_USERNAME is set: the raw password is not accepted "
                 "as a bearer token. API and MCP clients sign in through "
@@ -80,7 +75,11 @@ class PasswordAuthMiddleware(BaseHTTPMiddleware):
             "/redoc",
             "/api/auth/login",
         ]
-        if self.password and self.allow_password_bearer:
+        if (
+            from_environment
+            and from_environment.password_bearer_possible
+            and password_bearer_allowed()
+        ):
             logger.info(
                 "The raw password is still accepted as a bearer token "
                 "(deprecated). Clients should sign in through "
@@ -91,10 +90,6 @@ class PasswordAuthMiddleware(BaseHTTPMiddleware):
     async def dispatch(
         self, request: Request, call_next: RequestResponseEndpoint
     ) -> Response:
-        # Skip authentication if no password is set
-        if not self.password:
-            return await call_next(request)
-
         # Skip authentication for excluded paths
         if request.url.path in self.excluded_paths:
             return await call_next(request)
@@ -107,6 +102,20 @@ class PasswordAuthMiddleware(BaseHTTPMiddleware):
 
         # Skip authentication for CORS preflight requests (OPTIONS)
         if request.method == "OPTIONS":
+            return await call_next(request)
+
+        try:
+            config = await get_login_config()
+        except Exception as e:
+            # Fail closed: not knowing whether a login exists is not "none".
+            logger.error(f"Could not read the login configuration: {e}")
+            return JSONResponse(
+                status_code=503,
+                content={"detail": "Login configuration unavailable"},
+            )
+
+        # No login configured: authentication is off
+        if not config.enabled:
             return await call_next(request)
 
         # Check authorization header
@@ -127,7 +136,7 @@ class PasswordAuthMiddleware(BaseHTTPMiddleware):
         is_session_token = looks_like_session_token(credentials)
         if is_session_token:
             try:
-                if await validate_session(credentials, self.session_secret):
+                if await validate_session(credentials, config.session_secret):
                     return await call_next(request)
             except Exception as e:
                 # The session store is the database. Answering 401 here would
@@ -138,7 +147,11 @@ class PasswordAuthMiddleware(BaseHTTPMiddleware):
                     content={"detail": "Session store unavailable"},
                 )
 
-        if not self.allow_password_bearer:
+        if not (
+            config.source == SOURCE_ENVIRONMENT
+            and config.password_bearer_possible
+            and password_bearer_allowed()
+        ):
             return _unauthorized("Invalid or expired session")
 
         # 2. Raw password as bearer (deprecated compatibility path)
@@ -157,7 +170,7 @@ class PasswordAuthMiddleware(BaseHTTPMiddleware):
 
         # Constant-time to avoid a timing side-channel
         if secrets.compare_digest(
-            credentials.encode("latin-1"), self.password.encode("utf-8")
+            credentials.encode("latin-1"), (config.password or "").encode("utf-8")
         ):
             return await call_next(request)
 

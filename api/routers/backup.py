@@ -14,6 +14,7 @@ from fastapi.responses import FileResponse
 from loguru import logger
 from pydantic import BaseModel, Field
 
+from api.auth_login import hold_login
 from api.command_service import CommandService
 from open_notebook.backup.archive import is_contained
 from open_notebook.backup.service import (
@@ -125,7 +126,9 @@ async def restore(
         )
 
     if backup_name:
-        result = await restore_backup(resolve_backup_path(backup_name), force=force)
+        # hold_login: the login stays enforced while the database is replaced.
+        async with hold_login():
+            result = await restore_backup(resolve_backup_path(backup_name), force=force)
         return RestoreResponse(**result.to_dict())
 
     assert file is not None
@@ -141,7 +144,8 @@ async def restore(
                 if not block:
                     break
                 out.write(block)
-        result = await restore_backup(staged, force=force)
+        async with hold_login():
+            result = await restore_backup(staged, force=force)
         result.backup_name = os.path.basename(file.filename or "uploaded backup")
         return RestoreResponse(**result.to_dict())
     finally:

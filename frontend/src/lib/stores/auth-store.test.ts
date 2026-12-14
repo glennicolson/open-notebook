@@ -218,3 +218,78 @@ describe('auth store: stored password from older versions', () => {
     expect(useAuthStore.getState().isAuthenticated).toBe(true)
   })
 })
+
+describe('auth store: creating and changing the login', () => {
+  it('creates the login with the setup code and signs in with the new session', async () => {
+    useAuthStore.setState({ authRequired: false, token: 'not-required', isAuthenticated: true })
+    fetchMock.mockResolvedValue(jsonResponse(200, { token: SESSION_TOKEN }))
+
+    const result = await useAuthStore.getState().setupLogin('morgan', PASSWORD, 'the-code')
+
+    expect(result).toEqual({ ok: true })
+    const [url, init] = fetchMock.mock.calls[0]
+    expect(url).toBe('http://api.test/api/auth/setup')
+    expect(init.method).toBe('POST')
+    // The placeholder token of a server without a login is not a credential.
+    expect(init.headers).not.toHaveProperty('Authorization')
+    expect(JSON.parse(init.body)).toEqual({
+      username: 'morgan',
+      password: PASSWORD,
+      setup_code: 'the-code',
+    })
+    const state = useAuthStore.getState()
+    expect(state.token).toBe(SESSION_TOKEN)
+    expect(state.authRequired).toBe(true)
+    expect(state.usernameRequired).toBe(true)
+    expect(storedAuth()).not.toContain(PASSWORD)
+    expect(storedAuth()).not.toContain('morgan')
+    expect(storedAuth()).not.toContain('the-code')
+  })
+
+  it('reports a wrong setup code without touching the session', async () => {
+    useAuthStore.setState({ authRequired: false, token: 'not-required', isAuthenticated: true })
+    fetchMock.mockResolvedValue(jsonResponse(401, { detail: 'The setup code is not correct.' }))
+
+    const result = await useAuthStore.getState().setupLogin('morgan', PASSWORD, 'guess')
+
+    expect(result).toEqual({ ok: false, status: 401, detail: 'The setup code is not correct.' })
+    expect(useAuthStore.getState().token).toBe('not-required')
+    expect(useAuthStore.getState().isAuthenticated).toBe(true)
+  })
+
+  it('changes the login with the current session and keeps the new one', async () => {
+    useAuthStore.setState({ token: SESSION_TOKEN, isAuthenticated: true })
+    fetchMock.mockResolvedValue(jsonResponse(200, { token: 'ons_replacement' }))
+
+    const result = await useAuthStore
+      .getState()
+      .changeLogin(PASSWORD, { newPassword: 'another fine passphrase' })
+
+    expect(result).toEqual({ ok: true })
+    const [url, init] = fetchMock.mock.calls[0]
+    expect(url).toBe('http://api.test/api/auth/account')
+    expect(init.method).toBe('PUT')
+    expect(init.headers.Authorization).toBe(`Bearer ${SESSION_TOKEN}`)
+    expect(JSON.parse(init.body)).toEqual({
+      current_password: PASSWORD,
+      new_password: 'another fine passphrase',
+    })
+    expect(useAuthStore.getState().token).toBe('ons_replacement')
+    expect(storedAuth()).not.toContain('passphrase')
+  })
+
+  it('stays signed in when the current password is wrong, and passes the wait on', async () => {
+    useAuthStore.setState({ token: SESSION_TOKEN, isAuthenticated: true })
+    fetchMock.mockResolvedValueOnce(jsonResponse(401, { detail: 'nope' }))
+    fetchMock.mockResolvedValueOnce(jsonResponse(429, { detail: 'slow down' }, { 'Retry-After': '45' }))
+    fetchMock.mockRejectedValueOnce(new TypeError('Failed to fetch'))
+
+    const change = () => useAuthStore.getState().changeLogin('wrong', { newUsername: 'riley' })
+
+    expect(await change()).toMatchObject({ ok: false, status: 401 })
+    expect(await change()).toMatchObject({ ok: false, status: 429, retryAfterSeconds: 45 })
+    expect(await change()).toEqual({ ok: false, status: 0 })
+    expect(useAuthStore.getState().token).toBe(SESSION_TOKEN)
+    expect(useAuthStore.getState().isAuthenticated).toBe(true)
+  })
+})

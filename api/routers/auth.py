@@ -1,52 +1,73 @@
 """
 Authentication router for Open Notebook API.
 
-- GET  /auth/status: whether a password, and a username, are required
-- POST /auth/login:  trade the password (and username) for a session token
-- POST /auth/logout: revoke the session token sent with the request
-"""
+- GET  /auth/status:  whether a login is required, and what the form asks for
+- POST /auth/login:   trade the password (and username) for a session token
+- POST /auth/logout:  revoke the session token sent with the request
+- POST /auth/setup:   create the login, with the one-time setup code
+- GET  /auth/account: where the login comes from and its username
+- PUT  /auth/account: change the username or the password
 
-import secrets
+Where the login lives and how it is checked: api/auth_login.py (ADR-025).
+"""
 
 from fastapi import APIRouter, Request
 
+from api import auth_login
+from api.auth_login import (
+    MIN_PASSWORD_LENGTH,
+    SOURCE_DATABASE,
+    SOURCE_ENVIRONMENT,
+    SOURCE_NONE,
+    LoginConfig,
+    get_login_config,
+)
 from api.auth_sessions import (
-    configured_username,
     create_session,
     get_session_ttl_seconds,
     looks_like_session_token,
     revoke_session,
-    session_secret,
-    username_matches,
 )
 from api.login_rate_limit import client_key, login_rate_limiter
-from api.models import LoginRequest, LoginResponse, LogoutResponse
+from api.models import (
+    LoginAccountResponse,
+    LoginChangeRequest,
+    LoginRequest,
+    LoginResponse,
+    LoginSetupRequest,
+    LogoutResponse,
+)
 from open_notebook.exceptions import (
     AuthenticationError,
+    ConflictError,
     InvalidInputError,
     RateLimitError,
 )
-from open_notebook.utils.encryption import get_secret_from_env
 
 router = APIRouter(prefix="/auth", tags=["auth"])
+
+_SET_IN_CONFIGURATION = (
+    "The login is set with OPEN_NOTEBOOK_PASSWORD in the server's configuration. "
+    "Remove it there to manage the login in the app."
+)
 
 
 @router.get("/status")
 async def get_auth_status():
     """
-    Check if authentication is enabled.
-    Returns whether a password is required to access the API.
-    Supports Docker secrets via OPEN_NOTEBOOK_PASSWORD_FILE.
+    Whether a login is required, for the sign-in page. Public: it says what
+    the form must ask for and nothing about the login itself.
     """
-    auth_enabled = bool(get_secret_from_env("OPEN_NOTEBOOK_PASSWORD"))
-
+    config = await get_login_config()
     return {
-        "auth_enabled": auth_enabled,
+        "auth_enabled": config.enabled,
         # Tells the login page to ask for a username too. Says nothing about
         # what the username is.
-        "username_required": auth_enabled and configured_username() is not None,
+        "username_required": config.username_required,
+        # No login exists yet: POST /api/auth/setup can create one.
+        "setup_available": config.source == SOURCE_NONE,
         "message": "Authentication is required"
-        if auth_enabled
+        if config.enabled
         else "Authentication is disabled",
     }
 
@@ -58,48 +79,58 @@ def _too_many_attempts(retry_after: int) -> RateLimitError:
     )
 
 
-@router.post("/login", response_model=LoginResponse)
-async def login(payload: LoginRequest, request: Request):
-    """
-    Exchange the password for a session token. When a username is configured
-    (``username_required`` in GET /api/auth/status) it must be sent too.
-
-    The token is random, stored server-side as a hash and expires after
-    OPEN_NOTEBOOK_SESSION_TTL_HOURS without use. Send it as
-    ``Authorization: Bearer <token>``. Repeated wrong passwords from one
-    client are answered with 429 and a Retry-After header.
-    """
-    password = get_secret_from_env("OPEN_NOTEBOOK_PASSWORD")
-    if not password:
-        raise InvalidInputError("Authentication is disabled; no login is required")
-
-    key = client_key(request)
+def _check_not_locked_out(key: str) -> None:
     retry_after = login_rate_limiter.retry_after(key)
     if retry_after:
         raise _too_many_attempts(retry_after)
 
-    username = configured_username()
-    # Constant-time, and both are always compared, so neither the timing nor
-    # the answer says which of the two was wrong.
-    password_ok = secrets.compare_digest(
-        payload.password.encode("utf-8"), password.encode("utf-8")
-    )
-    username_ok = username is None or username_matches(payload.username, username)
-    if not (password_ok and username_ok):
-        lockout = login_rate_limiter.record_failure(key)
-        if lockout:
-            raise _too_many_attempts(lockout)
-        raise AuthenticationError(
-            "Invalid username or password" if username else "Invalid password"
-        )
 
-    login_rate_limiter.record_success(key)
-    token, expires_at = await create_session(session_secret(password, username))
+def _count_failure(key: str) -> None:
+    lockout = login_rate_limiter.record_failure(key)
+    if lockout:
+        raise _too_many_attempts(lockout)
+
+
+async def _new_session(config: LoginConfig) -> LoginResponse:
+    token, expires_at = await create_session(config.session_secret)
     return LoginResponse(
         token=token,
         expires_at=expires_at,
         expires_in=get_session_ttl_seconds(),
     )
+
+
+@router.post("/login", response_model=LoginResponse)
+async def login(payload: LoginRequest, request: Request):
+    """
+    Exchange the password for a session token. When the login has a username
+    (``username_required`` in GET /api/auth/status) it must be sent too.
+
+    The token is random, stored server-side as a hash and expires after
+    OPEN_NOTEBOOK_SESSION_TTL_HOURS without use. Send it as
+    ``Authorization: Bearer <token>``. Repeated wrong attempts from one
+    client are answered with 429 and a Retry-After header.
+    """
+    # Read past the cache: a login created a moment ago must work at once.
+    config = await get_login_config(fresh=True)
+    if not config.enabled:
+        raise InvalidInputError("Authentication is disabled; no login is required")
+
+    key = client_key(request)
+    _check_not_locked_out(key)
+
+    if not await auth_login.check_credentials(
+        config, payload.username, payload.password
+    ):
+        _count_failure(key)
+        raise AuthenticationError(
+            "Invalid username or password"
+            if config.username_required
+            else "Invalid password"
+        )
+
+    login_rate_limiter.record_success(key)
+    return await _new_session(config)
 
 
 @router.post("/logout", response_model=LogoutResponse)
@@ -110,14 +141,89 @@ async def logout(request: Request):
     A request authenticated with the raw password (deprecated) has no session
     to revoke and gets ``revoked: false``.
     """
-    password = get_secret_from_env("OPEN_NOTEBOOK_PASSWORD")
+    config = await get_login_config()
     scheme, _, credentials = request.headers.get("Authorization", "").partition(" ")
     if (
-        not password
+        not config.enabled
         or scheme.lower() != "bearer"
         or not looks_like_session_token(credentials)
     ):
         return LogoutResponse(revoked=False)
 
-    secret = session_secret(password, configured_username())
-    return LogoutResponse(revoked=await revoke_session(credentials, secret))
+    return LogoutResponse(
+        revoked=await revoke_session(credentials, config.session_secret)
+    )
+
+
+@router.post("/setup", response_model=LoginResponse)
+async def setup_login(payload: LoginSetupRequest, request: Request):
+    """
+    Create the instance's login and sign in with it.
+
+    Works once, while no login exists, and needs the one-time setup code the
+    API wrote to ``login-setup-code`` in its data folder: until a login exists
+    the instance is open, so creating one must take more than reaching the
+    page. The password is stored only as a salted scrypt hash.
+    """
+    config = await get_login_config(fresh=True)
+    if config.source == SOURCE_ENVIRONMENT:
+        raise ConflictError(_SET_IN_CONFIGURATION)
+    if config.source == SOURCE_DATABASE:
+        raise ConflictError("A login already exists. Sign in to change it.")
+
+    key = client_key(request)
+    _check_not_locked_out(key)
+    # Makes sure there is a code to compare with (the file may have been
+    # removed by hand); a code written just now cannot match this request.
+    auth_login.ensure_setup_code()
+    if not auth_login.setup_code_matches(payload.setup_code):
+        _count_failure(key)
+        raise AuthenticationError("The setup code is not correct.")
+
+    await auth_login.create_login(payload.username, payload.password)
+    login_rate_limiter.record_success(key)
+    return await _new_session(await get_login_config(fresh=True))
+
+
+@router.get("/account", response_model=LoginAccountResponse)
+async def get_login_account():
+    """Where the login comes from, for the Settings page. Never the password."""
+    config = await get_login_config(fresh=True)
+    setup_available = config.source == SOURCE_NONE
+    return LoginAccountResponse(
+        source=config.source,  # type: ignore[arg-type]
+        username=config.username,
+        can_change=config.source == SOURCE_DATABASE,
+        setup_available=setup_available,
+        setup_code_path=auth_login.ensure_setup_code() if setup_available else None,
+        password_min_length=MIN_PASSWORD_LENGTH,
+    )
+
+
+@router.put("/account", response_model=LoginResponse)
+async def change_login_account(payload: LoginChangeRequest, request: Request):
+    """
+    Change the username, the password or both. Asks for the current password
+    again, signs every session out and answers with a new session for this
+    client.
+    """
+    config = await get_login_config(fresh=True)
+    if config.source == SOURCE_ENVIRONMENT:
+        raise ConflictError(_SET_IN_CONFIGURATION)
+    if config.source != SOURCE_DATABASE:
+        raise InvalidInputError("There is no login to change yet.")
+
+    key = client_key(request)
+    _check_not_locked_out(key)
+    try:
+        await auth_login.change_login(
+            payload.current_password,
+            new_username=(payload.new_username or "").strip() or None,
+            new_password=payload.new_password or None,
+        )
+    except AuthenticationError:
+        _count_failure(key)
+        raise
+
+    login_rate_limiter.record_success(key)
+    return await _new_session(await get_login_config(fresh=True))

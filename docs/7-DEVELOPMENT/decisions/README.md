@@ -65,5 +65,6 @@ What this makes easier, what it makes harder, what to watch. (bullets)
 | [ADR-022](ADR-022-verified-citations.md) | Citations are verified against the passages the model was given, deterministically first | Accepted |
 | [ADR-023](ADR-023-scheduler-loop-in-the-worker.md) | Recurring jobs: a small scheduler loop in the worker, driven by a `schedule` table | Accepted |
 | [ADR-024](ADR-024-optional-login-username.md) | An optional username next to the shared password | Accepted |
+| [ADR-025](ADR-025-login-stored-in-the-database.md) | The login stored in the database as a password hash, created with a one-time setup code | Accepted |
 | [PDR-001](PDR-001-single-user-first.md) | Single-user first; don't preclude multi-user | Accepted |
 | [PDR-002](PDR-002-provider-agnostic-core.md) | Provider-agnostic core by default | Accepted |

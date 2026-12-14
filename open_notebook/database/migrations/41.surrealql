@@ -1,0 +1,13 @@
+-- Migration 41: the login kept in the database (ADR-025)
+--
+-- auth_login holds at most one record, auth_login:main: the username and a
+-- salted scrypt hash of the password for the instance's single shared login.
+-- The password itself is never stored, so neither a copy of the database nor
+-- a backup lets anyone sign in. It is created from the setup form or the
+-- terminal command, not from a configuration file.
+
+DEFINE TABLE IF NOT EXISTS auth_login SCHEMAFULL;
+DEFINE FIELD IF NOT EXISTS username ON auth_login TYPE string;
+DEFINE FIELD IF NOT EXISTS password_hash ON auth_login TYPE string;
+DEFINE FIELD IF NOT EXISTS created ON auth_login TYPE datetime DEFAULT time::now();
+DEFINE FIELD IF NOT EXISTS updated ON auth_login TYPE datetime DEFAULT time::now();

@@ -1,0 +1,7 @@
+-- Rollback of migration 41
+--
+-- Removes the stored login: unless OPEN_NOTEBOOK_PASSWORD is set, the
+-- instance is open again afterwards. Sessions are removed with it.
+
+DELETE auth_session;
+REMOVE TABLE IF EXISTS auth_login;

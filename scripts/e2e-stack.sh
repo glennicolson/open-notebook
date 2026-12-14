@@ -273,6 +273,12 @@ cmd_restart_api() {
   log "API restarted ($([ -n "$E2E_PASSWORD" ] && echo "password set" || echo "no password")$([ -n "$E2E_USERNAME" ] && echo ", username set"))"
 }
 
+# Deletes the login the auth-stored journey created (scripts/login.py).
+remove_stored_login() {
+  (backend_env && cd "$RUN_DIR" && "$PYTHON" "$ROOT/scripts/login.py" remove --yes) \
+    >>"$LOG_DIR/login.log" 2>&1 || log "could not remove the stored login (see $LOG_DIR/login.log)"
+}
+
 cmd_restart_web() {
   prepare_run_dir
   stop web
@@ -314,6 +320,12 @@ cmd_run() {
   # And once more with a username next to the password.
   E2E_PASSWORD="$E2E_AUTH_PASSWORD" E2E_USERNAME="$E2E_AUTH_USERNAME" cmd_restart_api
   (cd "$ROOT/frontend" && npx playwright test --project=auth-username "$@") || status=$?
+  # Last, the login kept in the database: no password in the configuration,
+  # the journey creates the login itself with the one-time setup code.
+  E2E_PASSWORD="" E2E_USERNAME="" cmd_restart_api
+  (cd "$ROOT/frontend" && npx playwright test --project=auth-stored "$@") || status=$?
+  # Leave the database open again, for a rerun on kept data (E2E_KEEP_DATA=1).
+  remove_stored_login
   return "$status"
 }
 

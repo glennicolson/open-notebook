@@ -249,8 +249,9 @@ env_file_content() {
 # must be entered again. Back it up separately from your data folders.
 OPEN_NOTEBOOK_ENCRYPTION_KEY=$1
 
-# Optional: require a password to open the app. Set one before making the
-# app reachable from other devices.
+# The login: create it in the app (Settings > Login), where the password is
+# stored only as a hash. Do that before making the app reachable from other
+# devices. Alternative: a plain-text password here.
 # OPEN_NOTEBOOK_PASSWORD=
 # Optional, with a password: also ask for this username at sign-in.
 # OPEN_NOTEBOOK_USERNAME=

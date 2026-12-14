@@ -10,6 +10,16 @@ const AUTH_NOT_REQUIRED_TOKEN = 'not-required'
 // Version of the persisted `auth-storage` entry (see `migrate` below).
 const AUTH_STORAGE_VERSION = 1
 
+/** Outcome of creating or changing the login (POST /auth/setup, PUT /auth/account). */
+export interface LoginChangeResult {
+  ok: boolean
+  /** HTTP status of a refusal; 0 when the server could not be reached. */
+  status?: number
+  /** The server's own explanation, when it gave one. */
+  detail?: string
+  retryAfterSeconds?: number
+}
+
 interface AuthState {
   isAuthenticated: boolean
   token: string | null
@@ -26,8 +36,56 @@ interface AuthState {
   setHasHydrated: (state: boolean) => void
   checkAuthRequired: () => Promise<boolean>
   login: (password: string, username?: string) => Promise<boolean>
+  /** Creates the login (stored as a hash on the server) and signs in with it. */
+  setupLogin: (username: string, password: string, setupCode: string) => Promise<LoginChangeResult>
+  /** Changes the username or password; this browser gets a new session. */
+  changeLogin: (
+    currentPassword: string,
+    changes: { newUsername?: string; newPassword?: string }
+  ) => Promise<LoginChangeResult>
   logout: () => void
   checkAuth: () => Promise<boolean>
+}
+
+// Raw fetch, like login(): these requests carry a password, a refusal must be
+// shown in the form (the axios interceptor would sign the user out on 401),
+// and nothing typed here is ever stored.
+async function sendCredentials(
+  method: 'POST' | 'PUT',
+  path: string,
+  body: Record<string, string>,
+  token?: string | null
+): Promise<LoginChangeResult & { token?: string }> {
+  try {
+    const apiUrl = await getApiUrl()
+    const headers: Record<string, string> = { 'Content-Type': 'application/json' }
+    if (token && token !== AUTH_NOT_REQUIRED_TOKEN) {
+      headers['Authorization'] = `Bearer ${token}`
+    }
+    const response = await fetch(`${apiUrl}${path}`, {
+      method,
+      headers,
+      body: JSON.stringify(body),
+    })
+    const data: { token?: unknown; detail?: unknown } = await response.json().catch(() => ({}))
+    if (response.ok && typeof data.token === 'string' && data.token) {
+      return { ok: true, token: data.token }
+    }
+    const result: LoginChangeResult = {
+      ok: false,
+      status: response.ok ? 500 : response.status,
+      detail: typeof data.detail === 'string' ? data.detail : undefined,
+    }
+    if (response.status === 429) {
+      const retryAfter = Number(response.headers.get('Retry-After'))
+      result.retryAfterSeconds =
+        Number.isFinite(retryAfter) && retryAfter > 0 ? Math.ceil(retryAfter) : 30
+    }
+    return result
+  } catch (error) {
+    console.error('Network error while saving the login:', error)
+    return { ok: false, status: 0 }
+  }
 }
 
 export const useAuthStore = create<AuthState>()(
@@ -171,6 +229,42 @@ export const useAuthStore = create<AuthState>()(
           })
           return false
         }
+      },
+
+      setupLogin: async (username, password, setupCode) => {
+        const { token, ...result } = await sendCredentials('POST', '/api/auth/setup', {
+          username,
+          password,
+          setup_code: setupCode,
+        })
+        if (result.ok && token) {
+          set({
+            isAuthenticated: true,
+            token,
+            authRequired: true,
+            usernameRequired: true,
+            lastAuthCheck: Date.now(),
+            error: null,
+          })
+        }
+        return result
+      },
+
+      changeLogin: async (currentPassword, changes) => {
+        const body: Record<string, string> = { current_password: currentPassword }
+        if (changes.newUsername) body.new_username = changes.newUsername
+        if (changes.newPassword) body.new_password = changes.newPassword
+        const { token, ...result } = await sendCredentials(
+          'PUT',
+          '/api/auth/account',
+          body,
+          get().token
+        )
+        if (result.ok && token) {
+          // Every session was signed out on the server; this is the new one.
+          set({ isAuthenticated: true, token, lastAuthCheck: Date.now(), error: null })
+        }
+        return result
       },
 
       logout: () => {

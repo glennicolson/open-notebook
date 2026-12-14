@@ -23,7 +23,7 @@ async def test_lifespan_warns_for_public_key_and_missing_password(monkeypatch):
         pass
 
     assert any("public example value" in message for message in warnings)
-    assert any("OPEN_NOTEBOOK_PASSWORD not set" in message for message in warnings)
+    assert any("No login is set" in message for message in warnings)
 
 
 @pytest.mark.asyncio

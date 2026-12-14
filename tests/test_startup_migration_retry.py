@@ -135,7 +135,7 @@ async def test_lifespan_warns_when_password_unset(monkeypatch):
 
     warnings = await _run_lifespan_capturing_warnings(monkeypatch)
 
-    assert any("OPEN_NOTEBOOK_PASSWORD not set" in w for w in warnings)
+    assert any("No login is set" in w for w in warnings)
 
 
 @pytest.mark.asyncio

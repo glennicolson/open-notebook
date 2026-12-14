@@ -244,6 +244,51 @@ async def _run_database_migrations() -> None:
         logger.info("Database is already at the latest version. No migrations needed.")
 
 
+async def _report_login_state() -> None:
+    """Say at startup whether a login protects the instance, and from where."""
+    from api import auth_login
+
+    try:
+        config = await auth_login.get_login_config(fresh=True)
+        stored = await auth_login.load_stored_login()
+    except Exception as e:
+        logger.error(f"Could not read the login configuration: {e}")
+        return
+
+    if config.source == auth_login.SOURCE_DATABASE:
+        logger.info("Login required (stored in the database as a hash).")
+        auth_login.clear_setup_code()
+        return
+    if config.source == auth_login.SOURCE_ENVIRONMENT:
+        logger.info(
+            "Login required (OPEN_NOTEBOOK_PASSWORD). The password is kept in "
+            "plain text in the configuration; to store only a hash, remove it "
+            "and create the login in Settings or with "
+            "`uv run python scripts/login.py set`."
+        )
+        if stored is not None:
+            logger.warning(
+                "OPEN_NOTEBOOK_PASSWORD is set, so the login stored in the "
+                "database is ignored."
+            )
+        return
+
+    code_path = auth_login.ensure_setup_code()
+    logger.warning(
+        "No login is set. Authentication is disabled: anyone who can reach the "
+        "API or the UI can use the app and its stored provider keys. Create a "
+        "login in Settings > Login"
+        + (f" with the one-time setup code in {code_path}" if code_path else "")
+        + ", or run `uv run python scripts/login.py set`. Until then, keep the "
+        "published ports bound to 127.0.0.1."
+    )
+    if get_secret_from_env("OPEN_NOTEBOOK_USERNAME"):
+        logger.warning(
+            "OPEN_NOTEBOOK_USERNAME is set without OPEN_NOTEBOOK_PASSWORD: "
+            "it has no effect."
+        )
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """
@@ -269,22 +314,6 @@ async def lifespan(app: FastAPI):
             "re-create provider configurations after changing it."
         )
 
-    # Security check: Password. Auth is off without it, which is fine on your
-    # own machine but not on anything reachable from a network.
-    if not get_secret_from_env("OPEN_NOTEBOOK_PASSWORD"):
-        logger.warning(
-            "OPEN_NOTEBOOK_PASSWORD not set. Authentication is disabled: anyone "
-            "who can reach the API or the UI can use the app and its stored "
-            "provider keys. Set OPEN_NOTEBOOK_PASSWORD for any deployment "
-            "reachable from another machine, or bind the published ports to "
-            "127.0.0.1."
-        )
-        if get_secret_from_env("OPEN_NOTEBOOK_USERNAME"):
-            logger.warning(
-                "OPEN_NOTEBOOK_USERNAME is set without OPEN_NOTEBOOK_PASSWORD: "
-                "it has no effect, the login stays off."
-            )
-
     # Run database migrations
 
     try:
@@ -294,6 +323,9 @@ async def lifespan(app: FastAPI):
         logger.exception(e)
         # Fail fast - don't start the API with an outdated database schema
         raise RuntimeError(f"Failed to run database migrations: {str(e)}") from e
+
+    # Security check: the login. Needs the migrated schema, so it runs here.
+    await _report_login_state()
 
     # One-time, idempotent import of pre-ADR-021 chat history (SQLite file)
     # into SurrealDB. Never raises; the file is renamed, not deleted.
@@ -359,6 +391,9 @@ app.add_middleware(
         "/redoc",
         "/api/auth/status",
         "/api/auth/login",
+        # Creating the first login: guarded by the one-time setup code, and
+        # refused once a login exists.
+        "/api/auth/setup",
         "/api/config",
     ],
     # Private podcast feeds: a podcast app can't send the password, so these

@@ -251,6 +251,18 @@ restore:
 	@test -n "$(FILE)" || (echo "Usage: make restore FILE=path/to/backup.tar.gz [FORCE=1]"; exit 2)
 	@uv run python scripts/restore.py "$(FILE)" $(if $(FORCE),--force,)
 
+# The login (username + password, stored in the database as a hash).
+# Docs: docs/5-CONFIGURATION/security.md
+.PHONY: login login-status login-remove
+login:
+	@uv run python scripts/login.py set
+
+login-status:
+	@uv run python scripts/login.py status
+
+login-remove:
+	@uv run python scripts/login.py remove
+
 # === Cleanup ===
 clean-cache:
 	@echo "🧹 Cleaning cache directories..."

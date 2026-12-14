@@ -656,6 +656,40 @@ async def _fail_interrupted_jobs() -> int:
         return 0
 
 
+async def _current_login() -> Optional[Dict[str, Any]]:
+    """The stored login (api/auth_login.py, table auth_login), if there is one."""
+    try:
+        rows = await repo_query(
+            "SELECT username, password_hash FROM type::thing('auth_login', 'main')"
+        )
+    except Exception as e:
+        logger.warning(f"Could not read the current login before restoring: {e}")
+        return None
+    row = rows[0] if rows else None
+    if not isinstance(row, dict) or not row.get("password_hash"):
+        return None
+    return {"username": row.get("username"), "password_hash": row["password_hash"]}
+
+
+async def _keep_login(login_before: Optional[Dict[str, Any]]) -> bool:
+    """
+    Put the login this installation had before the restore back in place.
+
+    Returns True when the backup carried a different login that was replaced.
+    An installation without a login takes the backup's, so a restore onto a
+    new machine comes back protected as it was.
+    """
+    if login_before is None:
+        return False
+    restored = await _current_login()
+    await repo_query(
+        "UPSERT type::thing('auth_login', 'main') SET username = $username, "
+        "password_hash = $password_hash, updated = time::now()",
+        login_before,
+    )
+    return restored is not None and restored != login_before
+
+
 async def restore_backup(
     archive_path: str, *, force: bool = False, safety_backup: bool = True
 ) -> RestoreResult:
@@ -693,6 +727,11 @@ async def restore_backup(
         extracted = os.path.join(workdir, "extracted")
         extract_archive(archive_path, extracted)
         export_file = os.path.join(extracted, *EXPORT_PATH.split("/"))
+
+        # The login belongs to this installation, not to the data: an older
+        # backup must not bring back a password that was changed since, nor
+        # switch the login off.
+        login_before = await _current_login()
 
         # Whatever is there now, keep a way back until the import has worked.
         rollback_file = os.path.join(workdir, "rollback.surql")
@@ -734,6 +773,11 @@ async def restore_backup(
 
         await AsyncMigrationManager().run_migration_up()
         after = await schema_version()
+        if await _keep_login(login_before):
+            warnings.append(
+                "The login of this installation was kept; the one in the "
+                "backup was not restored."
+            )
 
         files_restored = _restore_files(extracted)
         relinked = await _relink_uploads()

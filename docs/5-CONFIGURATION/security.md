@@ -74,9 +74,59 @@ Values that are not encrypted at all (from versions before credential encryption
 
 ## Password Protection
 
-### When to use it
+Open Notebook has one shared login. There are two ways to set it:
 
-Set a password for any deployment reachable from something other than your own machine: a cloud host, a shared LAN, a reverse proxy on the internet. Without `OPEN_NOTEBOOK_PASSWORD` (or `OPEN_NOTEBOOK_PASSWORD_FILE`), authentication is off and anyone who can reach ports 8502 or 5055 can use the app and its stored provider keys. While the password is unset, the API logs a warning at startup and the **Settings** page shows a banner.
+| | Where the password is kept | How you set it |
+|---|---|---|
+| **Stored login** (recommended) | In the database, as a salted scrypt hash. The password itself is stored nowhere and cannot be read back | In the app (Settings → Login) or with a terminal command |
+| **Configured password** | In plain text, in `.env`, `docker-compose.yml` or a Docker secret | `OPEN_NOTEBOOK_PASSWORD`, optionally with `OPEN_NOTEBOOK_USERNAME` |
+
+With neither, authentication is off: anyone who can reach ports 8502 or 5055 can use the app and its stored provider keys. Set a login for any deployment reachable from something other than your own machine: a cloud host, a shared LAN, a reverse proxy on the internet. The API logs a warning at startup while there is none.
+
+If both exist, the configured password is the one in force and the stored login is ignored (the API log says so). To move from a configured password to a stored login, remove `OPEN_NOTEBOOK_PASSWORD` and `OPEN_NOTEBOOK_USERNAME` from the configuration, restart, and create the login as below.
+
+### The stored login
+
+**Create it in the app.** Open Settings → Login, choose a username and a password of at least 10 characters, and enter the **setup code**. The setup code is a one-time code the API writes to `login-setup-code` in its data folder when it starts without a login. The page shows the file's path, never the code:
+
+```bash
+# Docker
+docker compose exec open_notebook cat /app/data/login-setup-code
+# From source, in the repository root
+cat data/login-setup-code
+```
+
+The code is there because until a login exists the app is open, and whoever creates the login owns the instance. Reaching the page must not be enough; reading a file on the server is. The file is readable by its owner only and is deleted as soon as a login exists.
+
+**Or create it from a terminal**, which needs no code:
+
+```bash
+# Docker
+docker compose exec open_notebook uv run python scripts/login.py set
+# From source
+make login          # or: uv run python scripts/login.py set
+```
+
+It asks for the username and the password (typed twice, not shown). The password is never taken from the command line. For automation, pipe it in: `scripts/login.py set --username NAME --password-stdin`.
+
+**Change it** in Settings → Login: enter the current password, then a new username, a new password, or both. Saving signs out every other device.
+
+**Forgot the password?** Run the same `set` command again. Whoever can run it can already read the database, so it does not ask for the old password. Everyone is signed out.
+
+**Turn it off** with `make login-remove` (`scripts/login.py remove`); `make login-status` says whether a login is set and where it comes from.
+
+What to know:
+
+- It is still **one shared login**, not an account per person: everyone who signs in sees the same notebooks.
+- The username ignores case and surrounding spaces. A wrong username and a wrong password get the same answer and both count toward the [lockout](#failed-login-lockout).
+- **The password is not a bearer token.** The server cannot compare a value it does not have, so `Authorization: Bearer <password>` is always refused with a stored login. Scripts sign in at `POST /api/auth/login` and send the session token. The [MCP server](mcp-integration.md) sends the bare password, so it needs a configured password instead.
+- A change made from the terminal reaches a running API within about 15 seconds.
+- [Backups](backup-restore.md) contain the hash, not the password. Restoring a backup keeps the login the installation has now; an installation without one takes the backup's.
+- If the database cannot be reached, the API answers `503` rather than letting requests through.
+
+### A password in the configuration
+
+Use this when the login must come from the deployment's configuration (an unattended install, a Docker secret, the MCP server). The password then sits in that configuration as plain text; anyone who can read the file has the login. Without `OPEN_NOTEBOOK_PASSWORD` (or `OPEN_NOTEBOOK_PASSWORD_FILE`) and without a stored login, authentication is off. While the password is unset, the API logs a warning at startup and the **Settings** page shows a banner.
 
 With Docker Compose, set it in the same `.env` file, using a different value from the key. Editing `docker-compose.yml` is a valid alternative.
 
@@ -284,10 +334,11 @@ services:
 
 | Area | Current behavior |
 |------|------------------|
-| Users | One shared password, no accounts or roles |
+| Users | One shared login, no accounts or roles |
 | Password in transit | Sent in the login request (and on every request by clients that still use it as the bearer token): use HTTPS |
 | Session token in the browser | Stored in `localStorage` until Sign Out or expiry; readable by anyone with access to that browser profile |
-| Sessions | One shared password, so sessions are not tied to a person; no list of active sessions in the UI |
+| Sessions | One shared login, so sessions are not tied to a person; no list of active sessions in the UI |
+| Stored login | The hash is in the database and in backups: protect both, and choose a password that is not guessable offline |
 | Rate limiting, lockout | Failed logins only, per client address, in memory |
 | Audit log | None |
 
@@ -296,6 +347,10 @@ For single sign-on, per-user access or rate limiting, put an authenticating prox
 ---
 
 ## Troubleshooting
+
+### I forgot the password
+
+With a stored login, set a new one from a terminal on the server: `make login` (Docker: `docker compose exec open_notebook uv run python scripts/login.py set`). With a configured password, read or change `OPEN_NOTEBOOK_PASSWORD` in the configuration.
 
 ### The login keeps failing
 

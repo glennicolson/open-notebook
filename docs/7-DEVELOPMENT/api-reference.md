@@ -35,7 +35,7 @@ Outside `/api`: `GET /health` returns `{"status": "healthy"}`, and `GET /` retur
 
 ## Authentication
 
-If `OPEN_NOTEBOOK_PASSWORD` (or `OPEN_NOTEBOOK_PASSWORD_FILE`) is set, every request needs:
+If a login is set (a [stored login](../5-CONFIGURATION/security.md#the-stored-login), or `OPEN_NOTEBOOK_PASSWORD` / `OPEN_NOTEBOOK_PASSWORD_FILE`), every request needs:
 
 ```
 Authorization: Bearer <session token>
@@ -47,7 +47,10 @@ Get a session token by logging in, and revoke it when done:
 |---|---|---|---|
 | `POST` | `/api/auth/login` | `{"password": "..."}` | `{"token", "token_type": "bearer", "expires_at", "expires_in"}` |
 | `POST` | `/api/auth/logout` | none (send the token in the header) | `{"revoked": true}` |
-| `GET` | `/api/auth/status` | | `{"auth_enabled", "username_required", "message"}` |
+| `GET` | `/api/auth/status` | | `{"auth_enabled", "username_required", "setup_available", "message"}` |
+| `POST` | `/api/auth/setup` | `{"username", "password", "setup_code"}` | Creates the stored login (once; `409` when a login exists, `401` for a wrong code) and answers like `/login` |
+| `GET` | `/api/auth/account` | | `{"source": "none" \| "environment" \| "database", "username", "can_change", "setup_available", "setup_code_path", "password_min_length"}` |
+| `PUT` | `/api/auth/account` | `{"current_password", "new_username"?, "new_password"?}` | Changes the stored login, signs every session out and answers like `/login` |
 
 ```bash
 TOKEN=$(curl -s -X POST http://localhost:5055/api/auth/login \
@@ -60,7 +63,9 @@ curl http://localhost:5055/api/notebooks -H "Authorization: Bearer $TOKEN"
 - **Deprecated:** the password itself is still accepted as the bearer token while `OPEN_NOTEBOOK_ALLOW_PASSWORD_BEARER` is `true` (the default for now), so the `-H "Authorization: Bearer $OPEN_NOTEBOOK_PASSWORD"` examples below keep working. New clients should log in instead.
 - Wrong passwords (through either path) are counted per client address: after `OPEN_NOTEBOOK_LOGIN_MAX_ATTEMPTS` (default 5) the API answers `429` with a `Retry-After` header, and the wait doubles with every further failure.
 - When `OPEN_NOTEBOOK_USERNAME` is set (`username_required` is `true`), the login body is `{"username": "...", "password": "..."}`, a wrong half answers `401` "Invalid username or password", and the password alone is never accepted as the bearer token.
-- If no password is set, auth is disabled and all requests pass; `POST /api/auth/login` then returns `400`.
+- With a stored login the password is never accepted as the bearer token, whatever `OPEN_NOTEBOOK_ALLOW_PASSWORD_BEARER` says: only a hash of it exists on the server. Sign in and send the session token.
+- If the API cannot reach the database to see whether a login exists, it answers `503` (`Login configuration unavailable`).
+- If no login is set, auth is disabled and all requests pass; `POST /api/auth/login` then returns `400`.
 - These paths never need auth: `/`, `/health`, `/docs`, `/redoc`, `/openapi.json`, `/api/auth/status`, `/api/auth/login`, `/api/config`. `OPTIONS` (CORS preflight) requests also pass.
 - A missing, malformed or wrong header returns `401`. `503` means the session could not be checked because the database is unreachable.
 - Non-ASCII passwords are supported; send them UTF-8 encoded.

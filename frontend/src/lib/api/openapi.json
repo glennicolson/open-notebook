@@ -4384,10 +4384,110 @@
         "title": "LibrarySessionWithMessagesResponse",
         "type": "object"
       },
+      "LoginAccountResponse": {
+        "properties": {
+          "can_change": {
+            "description": "Whether PUT /api/auth/account can change this login",
+            "title": "Can Change",
+            "type": "boolean"
+          },
+          "password_min_length": {
+            "title": "Password Min Length",
+            "type": "integer"
+          },
+          "setup_available": {
+            "description": "Whether POST /api/auth/setup can create a login now",
+            "title": "Setup Available",
+            "type": "boolean"
+          },
+          "setup_code_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where on the server the one-time setup code is (the path, never the code)",
+            "title": "Setup Code Path"
+          },
+          "source": {
+            "description": "Where the login in force comes from: the database, the OPEN_NOTEBOOK_PASSWORD setting, or nowhere (authentication off)",
+            "enum": [
+              "none",
+              "environment",
+              "database"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "username": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The login's username, if any",
+            "title": "Username"
+          }
+        },
+        "required": [
+          "source",
+          "can_change",
+          "setup_available",
+          "password_min_length"
+        ],
+        "title": "LoginAccountResponse",
+        "type": "object"
+      },
+      "LoginChangeRequest": {
+        "properties": {
+          "current_password": {
+            "maxLength": 1024,
+            "minLength": 1,
+            "title": "Current Password",
+            "type": "string"
+          },
+          "new_password": {
+            "anyOf": [
+              {
+                "maxLength": 1024,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "New Password"
+          },
+          "new_username": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "New Username"
+          }
+        },
+        "required": [
+          "current_password"
+        ],
+        "title": "LoginChangeRequest",
+        "type": "object"
+      },
       "LoginRequest": {
         "properties": {
           "password": {
             "description": "The instance password",
+            "maxLength": 1024,
             "minLength": 1,
             "title": "Password",
             "type": "string"
@@ -4402,7 +4502,7 @@
                 "type": "null"
               }
             ],
-            "description": "The instance username. Required when OPEN_NOTEBOOK_USERNAME is set (see GET /api/auth/status); ignored otherwise.",
+            "description": "The instance username. Required when the login has one (`username_required` in GET /api/auth/status); ignored otherwise.",
             "title": "Username"
           }
         },
@@ -4443,6 +4543,36 @@
           "expires_in"
         ],
         "title": "LoginResponse",
+        "type": "object"
+      },
+      "LoginSetupRequest": {
+        "properties": {
+          "password": {
+            "maxLength": 1024,
+            "minLength": 1,
+            "title": "Password",
+            "type": "string"
+          },
+          "setup_code": {
+            "description": "The one-time code from the `login-setup-code` file in the server's data folder",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Setup Code",
+            "type": "string"
+          },
+          "username": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Username",
+            "type": "string"
+          }
+        },
+        "required": [
+          "username",
+          "password",
+          "setup_code"
+        ],
+        "title": "LoginSetupRequest",
         "type": "object"
       },
       "LogoutResponse": {
@@ -10285,9 +10415,73 @@
         ]
       }
     },
+    "/api/auth/account": {
+      "get": {
+        "description": "Where the login comes from, for the Settings page. Never the password.",
+        "operationId": "get_login_account_api_auth_account_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginAccountResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Login Account",
+        "tags": [
+          "auth",
+          "auth"
+        ]
+      },
+      "put": {
+        "description": "Change the username, the password or both. Asks for the current password\nagain, signs every session out and answers with a new session for this\nclient.",
+        "operationId": "change_login_account_api_auth_account_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginChangeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Change Login Account",
+        "tags": [
+          "auth",
+          "auth"
+        ]
+      }
+    },
     "/api/auth/login": {
       "post": {
-        "description": "Exchange the password for a session token. When a username is configured\n(``username_required`` in GET /api/auth/status) it must be sent too.\n\nThe token is random, stored server-side as a hash and expires after\nOPEN_NOTEBOOK_SESSION_TTL_HOURS without use. Send it as\n``Authorization: Bearer <token>``. Repeated wrong passwords from one\nclient are answered with 429 and a Retry-After header.",
+        "description": "Exchange the password for a session token. When the login has a username\n(``username_required`` in GET /api/auth/status) it must be sent too.\n\nThe token is random, stored server-side as a hash and expires after\nOPEN_NOTEBOOK_SESSION_TTL_HOURS without use. Send it as\n``Authorization: Bearer <token>``. Repeated wrong attempts from one\nclient are answered with 429 and a Retry-After header.",
         "operationId": "login_api_auth_login_post",
         "requestBody": {
           "content": {
@@ -10351,9 +10545,52 @@
         ]
       }
     },
+    "/api/auth/setup": {
+      "post": {
+        "description": "Create the instance's login and sign in with it.\n\nWorks once, while no login exists, and needs the one-time setup code the\nAPI wrote to ``login-setup-code`` in its data folder: until a login exists\nthe instance is open, so creating one must take more than reaching the\npage. The password is stored only as a salted scrypt hash.",
+        "operationId": "setup_login_api_auth_setup_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginSetupRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Setup Login",
+        "tags": [
+          "auth",
+          "auth"
+        ]
+      }
+    },
     "/api/auth/status": {
       "get": {
-        "description": "Check if authentication is enabled.\nReturns whether a password is required to access the API.\nSupports Docker secrets via OPEN_NOTEBOOK_PASSWORD_FILE.",
+        "description": "Whether a login is required, for the sign-in page. Public: it says what\nthe form must ask for and nothing about the login itself.",
         "operationId": "get_auth_status_api_auth_status_get",
         "responses": {
           "200": {

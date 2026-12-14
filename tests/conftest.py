@@ -9,6 +9,8 @@ import os
 import sys
 from pathlib import Path
 
+import pytest
+
 # Ensure password auth is disabled for tests BEFORE any imports
 # The PasswordAuthMiddleware skips auth when this env var is not set
 # Set to empty string instead of deleting to prevent it from being reloaded
@@ -33,9 +35,6 @@ else:
 # Add the project root to the Python path
 project_root = Path(__file__).parent.parent
 sys.path.insert(0, str(project_root))
-
-
-import pytest  # noqa: E402
 
 
 @pytest.fixture(autouse=True)
@@ -64,3 +63,27 @@ def _isolated_observability(monkeypatch):
     finally:
         recorder.set_sink(None)
         local_only.reset_cached_state()
+
+
+@pytest.fixture(autouse=True)
+def _no_stored_login(monkeypatch, tmp_path):
+    """
+    The auth middleware asks the database whether a login is stored
+    (api/auth_login.py). The suite runs without a database, so the default
+    answer is "none"; tests of the stored login replace this.
+    """
+    try:
+        from api import auth_login
+    except Exception:
+        yield
+        return
+
+    async def no_login():
+        return None
+
+    monkeypatch.setattr(auth_login, "load_stored_login", no_login)
+    # The one-time setup code goes to a scratch folder, not the real data folder.
+    monkeypatch.setattr(auth_login, "DATA_FOLDER", str(tmp_path / "data"))
+    auth_login.invalidate_login_cache()
+    yield
+    auth_login.invalidate_login_cache()

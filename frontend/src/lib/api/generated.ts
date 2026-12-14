@@ -180,6 +180,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/auth/account": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Login Account
+         * @description Where the login comes from, for the Settings page. Never the password.
+         */
+        get: operations["get_login_account_api_auth_account_get"];
+        /**
+         * Change Login Account
+         * @description Change the username, the password or both. Asks for the current password
+         *     again, signs every session out and answers with a new session for this
+         *     client.
+         */
+        put: operations["change_login_account_api_auth_account_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/login": {
         parameters: {
             query?: never;
@@ -191,12 +217,12 @@ export interface paths {
         put?: never;
         /**
          * Login
-         * @description Exchange the password for a session token. When a username is configured
+         * @description Exchange the password for a session token. When the login has a username
          *     (``username_required`` in GET /api/auth/status) it must be sent too.
          *
          *     The token is random, stored server-side as a hash and expires after
          *     OPEN_NOTEBOOK_SESSION_TTL_HOURS without use. Send it as
-         *     ``Authorization: Bearer <token>``. Repeated wrong passwords from one
+         *     ``Authorization: Bearer <token>``. Repeated wrong attempts from one
          *     client are answered with 429 and a Retry-After header.
          */
         post: operations["login_api_auth_login_post"];
@@ -229,6 +255,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/auth/setup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Setup Login
+         * @description Create the instance's login and sign in with it.
+         *
+         *     Works once, while no login exists, and needs the one-time setup code the
+         *     API wrote to ``login-setup-code`` in its data folder: until a login exists
+         *     the instance is open, so creating one must take more than reaching the
+         *     page. The password is stored only as a salted scrypt hash.
+         */
+        post: operations["setup_login_api_auth_setup_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/status": {
         parameters: {
             query?: never;
@@ -238,9 +289,8 @@ export interface paths {
         };
         /**
          * Get Auth Status
-         * @description Check if authentication is enabled.
-         *     Returns whether a password is required to access the API.
-         *     Supports Docker secrets via OPEN_NOTEBOOK_PASSWORD_FILE.
+         * @description Whether a login is required, for the sign-in page. Public: it says what
+         *     the form must ask for and nothing about the login itself.
          */
         get: operations["get_auth_status_api_auth_status_get"];
         put?: never;
@@ -4839,6 +4889,46 @@ export interface components {
             /** Updated */
             updated: string;
         };
+        /** LoginAccountResponse */
+        LoginAccountResponse: {
+            /**
+             * Can Change
+             * @description Whether PUT /api/auth/account can change this login
+             */
+            can_change: boolean;
+            /** Password Min Length */
+            password_min_length: number;
+            /**
+             * Setup Available
+             * @description Whether POST /api/auth/setup can create a login now
+             */
+            setup_available: boolean;
+            /**
+             * Setup Code Path
+             * @description Where on the server the one-time setup code is (the path, never the code)
+             */
+            setup_code_path?: string | null;
+            /**
+             * Source
+             * @description Where the login in force comes from: the database, the OPEN_NOTEBOOK_PASSWORD setting, or nowhere (authentication off)
+             * @enum {string}
+             */
+            source: "none" | "environment" | "database";
+            /**
+             * Username
+             * @description The login's username, if any
+             */
+            username?: string | null;
+        };
+        /** LoginChangeRequest */
+        LoginChangeRequest: {
+            /** Current Password */
+            current_password: string;
+            /** New Password */
+            new_password?: string | null;
+            /** New Username */
+            new_username?: string | null;
+        };
         /** LoginRequest */
         LoginRequest: {
             /**
@@ -4848,7 +4938,7 @@ export interface components {
             password: string;
             /**
              * Username
-             * @description The instance username. Required when OPEN_NOTEBOOK_USERNAME is set (see GET /api/auth/status); ignored otherwise.
+             * @description The instance username. Required when the login has one (`username_required` in GET /api/auth/status); ignored otherwise.
              */
             username?: string | null;
         };
@@ -4876,6 +4966,18 @@ export interface components {
              * @default bearer
              */
             token_type?: string;
+        };
+        /** LoginSetupRequest */
+        LoginSetupRequest: {
+            /** Password */
+            password: string;
+            /**
+             * Setup Code
+             * @description The one-time code from the `login-setup-code` file in the server's data folder
+             */
+            setup_code: string;
+            /** Username */
+            username: string;
         };
         /** LogoutResponse */
         LogoutResponse: {
@@ -7507,6 +7609,59 @@ export interface operations {
             };
         };
     };
+    get_login_account_api_auth_account_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoginAccountResponse"];
+                };
+            };
+        };
+    };
+    change_login_account_api_auth_account_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LoginChangeRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoginResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     login_api_auth_login_post: {
         parameters: {
             query?: never;
@@ -7556,6 +7711,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LogoutResponse"];
+                };
+            };
+        };
+    };
+    setup_login_api_auth_setup_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LoginSetupRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoginResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

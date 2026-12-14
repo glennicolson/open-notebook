@@ -39,7 +39,7 @@ export default defineConfig({
     {
       // Everything that runs without a password.
       name: 'main',
-      testIgnore: /auth(-username)?\.spec\.ts/,
+      testIgnore: /auth(-username|-stored)?\.spec\.ts/,
       use: { ...devices['Desktop Chrome'] },
     },
     {
@@ -52,6 +52,12 @@ export default defineConfig({
       // Signing in with a username as well: the API also has OPEN_NOTEBOOK_USERNAME.
       name: 'auth-username',
       testMatch: /auth-username\.spec\.ts/,
+      use: { ...devices['Desktop Chrome'] },
+    },
+    {
+      // The login kept in the database: no password in the API's configuration.
+      name: 'auth-stored',
+      testMatch: /auth-stored\.spec\.ts/,
       use: { ...devices['Desktop Chrome'] },
     },
   ],

@@ -851,15 +851,61 @@ class RegisterModelData(BaseModel):
 
 # Login sessions (api/routers/auth.py)
 class LoginRequest(BaseModel):
-    password: str = Field(..., min_length=1, description="The instance password")
+    password: str = Field(
+        ..., min_length=1, max_length=1024, description="The instance password"
+    )
     username: Optional[str] = Field(
         None,
         max_length=200,
         description=(
-            "The instance username. Required when OPEN_NOTEBOOK_USERNAME is "
-            "set (see GET /api/auth/status); ignored otherwise."
+            "The instance username. Required when the login has one "
+            "(`username_required` in GET /api/auth/status); ignored otherwise."
         ),
     )
+
+
+class LoginSetupRequest(BaseModel):
+    username: str = Field(..., min_length=1, max_length=200)
+    password: str = Field(..., min_length=1, max_length=1024)
+    setup_code: str = Field(
+        ...,
+        min_length=1,
+        max_length=200,
+        description=(
+            "The one-time code from the `login-setup-code` file in the "
+            "server's data folder"
+        ),
+    )
+
+
+class LoginChangeRequest(BaseModel):
+    current_password: str = Field(..., min_length=1, max_length=1024)
+    new_username: Optional[str] = Field(None, max_length=200)
+    new_password: Optional[str] = Field(None, max_length=1024)
+
+
+class LoginAccountResponse(BaseModel):
+    source: Literal["none", "environment", "database"] = Field(
+        ...,
+        description=(
+            "Where the login in force comes from: the database, the "
+            "OPEN_NOTEBOOK_PASSWORD setting, or nowhere (authentication off)"
+        ),
+    )
+    username: Optional[str] = Field(None, description="The login's username, if any")
+    can_change: bool = Field(
+        ..., description="Whether PUT /api/auth/account can change this login"
+    )
+    setup_available: bool = Field(
+        ..., description="Whether POST /api/auth/setup can create a login now"
+    )
+    setup_code_path: Optional[str] = Field(
+        None,
+        description=(
+            "Where on the server the one-time setup code is (the path, never the code)"
+        ),
+    )
+    password_min_length: int
 
 
 class LoginResponse(BaseModel):
