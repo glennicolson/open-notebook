@@ -28,7 +28,7 @@ One row per model call and per outbound content-processing request, in the `usag
 - **The content.** No prompt, no response, no document text, no audio, no error message. Only sizes and the fingerprint. The fingerprint lets you see that the same text was sent twice; it cannot be turned back into the text.
 - **The full URL of a page you add.** A web fetch stores the host, and the size and fingerprint of the address.
 - **API keys**, headers, or anything else about the credential.
-- **Requests that carry none of your content**: listing a provider's models, the provider and credential connection checks that only call a provider's model-list endpoint, and the check for a new Open Notebook version (see [Known limits](#known-limits)).
+- **Requests that carry none of your content**: listing a provider's models, the provider and credential connection checks that only call a provider's model-list endpoint (a check that local-only mode refuses is listed, as blocked), and the check for a new Open Notebook version (see [Known limits](#known-limits)).
 
 Rows older than the retention period (90 days by default, 1 to 3650) are deleted about once an hour by whichever process is writing records. Change the period, or turn recording off, on the Privacy page. `OPEN_NOTEBOOK_USAGE_TRACKING=false` turns recording off for the whole installation and locks that switch.
 
@@ -69,7 +69,7 @@ Not local: everything else, including link-local addresses, a name that cannot b
 | URL engine `jina`, or `firecrawl` / `crawl4ai` pointing at a remote server | Refused. Self-hosted Firecrawl or Crawl4AI on a local address, and Crawl4AI driving its own browser, are allowed |
 | Docling image description sent to a vision endpoint | Refused unless the endpoint is local |
 | LangSmith tracing (`LANGSMITH_TRACING=true`) to a non-local endpoint | Switched off in the process, with a warning in the log |
-| Testing a model or a credential from Manage → Models | Refused for a non-local provider, and the test says so |
+| Testing a model or a credential from Manage → Models | Refused for a non-local provider before any connection is made, and the test says so. This includes the checks that only call a model-list endpoint (OpenAI-compatible, Anthropic-compatible, Ollama, oMLX, Azure): they would send the API key |
 | Source discovery searches (arXiv, Semantic Scholar, OpenAlex, Crossref, SearXNG) | Refused for every provider that is not on a local address: a search sends your topic, or queries derived from it and from your source titles. The run goes on with the providers that are local (a SearXNG instance of your own) and says which ones it skipped |
 
 A refused request fails with a configuration error (HTTP 422) that names the provider and the host, for example:
@@ -100,7 +100,7 @@ Local-only mode is a guard inside the application. It decides by destination add
 - **A local proxy or gateway counts as local.** If you point a provider at LiteLLM, an nginx proxy or an Ollama instance that itself forwards to a cloud service, Open Notebook sees a local address and cannot see what it forwards. The same applies to an outbound `HTTP_PROXY`.
 - **Redirects.** A page you add may redirect to another host; the ledger lists the host you asked for.
 - **DNS.** Whether a name is local is cached for five minutes. A name that changes from a private to a public address is noticed after that.
-- **Requests that carry no content are not governed**: listing a provider's models, connection checks that only call a provider's model-list endpoint (they send the API key to the endpoint you configured), the check for a new version on GitHub, and the optional runtime downloads (Docling, Crawl4AI, model weights for `transformers`).
+- **Requests that carry no content are not governed**: listing a provider's models (the **Models** button on a configuration, which sends the API key to the endpoint you configured), the check for a new version on GitHub, and the optional runtime downloads (Docling, Crawl4AI, model weights for `transformers`).
 - **LangSmith tracing is not in the ledger.** When it is enabled and local-only mode is off, prompts and source content go to LangSmith without a ledger row. Local-only mode switches it off.
 - **The `auto` URL engine is listed once.** When local-only mode is off and `auto` falls back from one hosted engine to another, the ledger lists the first engine it tries.
 - **Docling image description** is listed with the size of the whole file, an upper bound on what was sent.

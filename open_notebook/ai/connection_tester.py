@@ -86,6 +86,27 @@ def normalize_anthropic_compatible_base_url(base_url: str) -> str:
     return normalized_url if normalized_url.endswith("/v1") else f"{normalized_url}/v1"
 
 
+async def _refuse_non_local_check(url: str, provider: str) -> None:
+    """Local-only mode (ADR-017): refuse a connection check to a non-local host.
+
+    A connection check carries no content, but it does send the API key to the
+    endpoint, and in local-only mode nothing may leave for a host that is not
+    local. Raises LocalOnlyError before any connection is made (and lists the
+    refusal in the ledger); the callers report its message as the test result.
+    """
+    from open_notebook.observability.context import usage_scope
+    from open_notebook.observability.destinations import destination_for_url
+    from open_notebook.observability.local_only import enforce_destination
+
+    with usage_scope(feature="connection_test"):
+        await enforce_destination(
+            destination_for_url(url),
+            kind="fetch",
+            provider=provider,
+            what=f"the connection test for '{provider}'",
+        )
+
+
 async def _test_azure_connection(
     endpoint: Optional[str] = None,
     api_key: Optional[str] = None,
@@ -110,6 +131,7 @@ async def _test_azure_connection(
 
     # Strip trailing slash to avoid double-slash in URL
     test_endpoint = test_endpoint.rstrip("/")
+    await _refuse_non_local_check(test_endpoint, "azure")
 
     try:
         # Pin DNS at request time (closes rebinding TOCTOU left by validate_url alone).
@@ -157,6 +179,7 @@ async def _test_azure_connection(
 
 async def _test_ollama_connection(base_url: str) -> Tuple[bool, str]:
     """Test Ollama server connectivity."""
+    await _refuse_non_local_check(base_url, "ollama")
     try:
         # Pin DNS at request time (closes rebinding TOCTOU left by validate_url alone).
         target = await prepare_pinned_http_target(
@@ -209,6 +232,7 @@ async def _test_openai_compatible_connection(
     base_url: str, api_key: Optional[str] = None
 ) -> Tuple[bool, str]:
     """Test OpenAI-compatible server connectivity."""
+    await _refuse_non_local_check(base_url, "openai_compatible")
     try:
         # Pin DNS at request time (closes rebinding TOCTOU left by validate_url alone).
         trimmed = base_url.rstrip("/")
@@ -265,6 +289,7 @@ async def _test_anthropic_compatible_connection(
     base_url: str, api_key: Optional[str] = None
 ) -> Tuple[bool, str]:
     """Test Anthropic-compatible server connectivity."""
+    await _refuse_non_local_check(base_url, "anthropic_compatible")
     try:
         normalized_base_url = normalize_anthropic_compatible_base_url(base_url)
         models_url = f"{normalized_base_url}/models"
