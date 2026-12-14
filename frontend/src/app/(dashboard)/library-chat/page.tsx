@@ -1,11 +1,12 @@
 'use client'
 
-import { useCallback, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { AppShell } from '@/components/layout/AppShell'
 import { ChatPanel } from '@/components/sources/ChatPanel'
 import { LibraryChatSessionList } from '@/components/library-chat/LibraryChatSessionList'
 import { NewLibraryChatDialog } from '@/components/library-chat/NewLibraryChatDialog'
 import { describeScope } from '@/components/library-chat/scope'
+import { useAnswerVerifications } from '@/lib/hooks/use-citation-verification'
 import { useLibraryChat } from '@/lib/hooks/use-library-chat'
 import { useNotebooks } from '@/lib/hooks/use-notebooks'
 import { useCollections } from '@/lib/hooks/use-collections'
@@ -24,6 +25,14 @@ export default function LibraryChatPage() {
     (scope: LibraryScope | undefined) => describeScope(scope, t, { notebooks, collections }),
     [t, notebooks, collections]
   )
+
+  // Citations are checked against the passages retrieved for each question.
+  // The server rebuilds them from the session, so the session is the scope.
+  const verificationScope = useMemo(
+    () => (chat.currentSessionId ? { sessionId: chat.currentSessionId } : undefined),
+    [chat.currentSessionId]
+  )
+  const verificationFor = useAnswerVerifications(verificationScope, chat.messages, chat.isSending)
 
   const currentScope = chat.currentSession?.scope
   // "Save to note" needs one notebook to save into; it has one only when the
@@ -67,6 +76,7 @@ export default function LibraryChatPage() {
               modelOverride={chat.currentSession?.model_override ?? chat.pendingModelOverride ?? undefined}
               onModelChange={(model) => chat.setModelOverride(model ?? null)}
               notebookId={singleNotebookId}
+              verificationFor={verificationFor}
             />
           </div>
         </div>
