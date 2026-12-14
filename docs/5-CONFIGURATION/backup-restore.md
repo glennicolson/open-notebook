@@ -97,7 +97,7 @@ Sources keep working when the data folder is in a different place: restore updat
 ## Requirements and limits
 
 - Backup and restore talk to SurrealDB over its HTTP endpoint, derived from `SURREAL_URL` (`ws://host:8000/rpc` → `http://host:8000`). The database user needs permission to export and import the database; the default root user has it. Embedded URLs (`mem://`, `rocksdb://`) are not supported.
-- Restore drops and re-creates the database named in `SURREAL_DATABASE`. Nothing outside that database is touched.
+- Restore empties the database named in `SURREAL_DATABASE` (every table, function and analyzer in it) and loads the backup into it. The database itself is kept, and nothing outside it is touched.
 - A restore needs free disk space for the archive, its extracted contents, and a temporary export of the current database.
 - There is no built-in schedule. For nightly backups, run `scripts/backup.py` from cron and prune old files yourself.
 

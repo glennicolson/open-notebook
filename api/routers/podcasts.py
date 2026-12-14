@@ -1,3 +1,4 @@
+import re
 from typing import List, Optional
 
 from fastapi import APIRouter, HTTPException
@@ -11,11 +12,17 @@ from api.podcast_service import (
     PodcastService,
 )
 from open_notebook.ai.models import Model
-from open_notebook.exceptions import OpenNotebookError
+from open_notebook.exceptions import NotFoundError, OpenNotebookError
 from open_notebook.podcasts.audio_paths import resolve_contained_audio_path
 from open_notebook.podcasts.models import PodcastEpisode
 
 router = APIRouter()
+
+# A job id is a command record id, with or without its table prefix. Anything
+# else (a client sending "None" or "undefined") is not a job: answer 404, not
+# the 500 the lookup would raise.
+_JOB_ID_RE = re.compile(r"^(command:)?[A-Za-z0-9_⟨⟩-]{1,64}$")
+_NOT_AN_ID = frozenset({"none", "null", "undefined"})
 
 # Model reference fields stored in the denormalized profile snapshots on an
 # episode, mapped to the resolved display fields the frontend renders
@@ -157,6 +164,11 @@ async def generate_podcast(request: PodcastGenerationRequest):
 @router.get("/podcasts/jobs/{job_id}")
 async def get_podcast_job_status(job_id: str):
     """Get the status of a podcast generation job"""
+    if (
+        not _JOB_ID_RE.match(job_id)
+        or job_id.lower().removeprefix("command:") in _NOT_AN_ID
+    ):
+        raise NotFoundError("Podcast job not found")
     try:
         status_data = await PodcastService.get_job_status(job_id)
         return status_data

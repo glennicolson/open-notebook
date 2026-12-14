@@ -268,7 +268,9 @@ export default function NotebookPage() {
 
             {/* Notes / Studio Column */}
             <div className={cn(
-              'flex min-h-0 flex-col transition-all duration-150',
+              // min-w-0: a wide artifact in the Studio must not widen this
+              // column and push the chat off the right edge
+              'flex min-h-0 min-w-0 flex-col transition-all duration-150',
               notesCollapsed ? 'w-12 flex-shrink-0' : 'flex-none basis-1/3'
             )}>
               {!notesCollapsed && (

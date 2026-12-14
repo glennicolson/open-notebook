@@ -152,3 +152,14 @@ def test_a_validation_error_becomes_a_short_user_message():
     except ValidationError as error:
         message = _first_validation_message(error)
     assert message.startswith("Invalid num_segments:")
+
+
+@pytest.mark.parametrize("job_id", ["None", "undefined", "command:", "a b", "x" * 80])
+def test_a_malformed_podcast_job_id_is_not_found(job_id):
+    """A client bug that sends "None" used to surface as a 500."""
+    from fastapi.testclient import TestClient
+
+    from api.main import app
+
+    response = TestClient(app).get(f"/api/podcasts/jobs/{job_id}")
+    assert response.status_code == 404

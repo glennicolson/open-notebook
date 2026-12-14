@@ -340,24 +340,66 @@ async def user_record_count() -> int:
     return sum(counts.get(table, 0) for table in USER_TABLES)
 
 
+_FUNCTION_NAME_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*(?:::[A-Za-z_][A-Za-z0-9_]*)*$")
+
+# What INFO FOR DB lists and how each kind is removed. The app's migrations
+# define tables (with their fields, indexes and events), functions and one
+# analyzer; params are covered because a restored dump may define them.
+_REMOVABLE: Tuple[Tuple[str, str, "re.Pattern[str]"], ...] = (
+    ("tables", "REMOVE TABLE IF EXISTS {name};", _IDENTIFIER_RE),
+    ("functions", "REMOVE FUNCTION IF EXISTS fn::{name};", _FUNCTION_NAME_RE),
+    ("analyzers", "REMOVE ANALYZER IF EXISTS {name};", _IDENTIFIER_RE),
+    ("params", "REMOVE PARAM IF EXISTS ${name};", _IDENTIFIER_RE),
+)
+
+
 async def _reset_database() -> None:
-    """Drop and re-create the current database (definitions and data)."""
-    database = get_database_name()
-    if not _IDENTIFIER_RE.match(database):
-        raise ConfigurationError(
-            "Restore needs a database name made of letters, digits and "
-            f"underscores; SURREAL_DATABASE is {database!r}."
-        )
+    """Empty the current database in place: every table, function, analyzer
+    and param it defines, and with the tables all data.
+
+    The database itself is kept. Removing and re-defining it looks simpler and
+    fails on any database with real content: SurrealDB reclaims a removed
+    database's data in the background and refuses to reuse its name until that
+    is done, which left a restore with neither the old data nor the new.
+    """
     async with db_connection() as connection:
-        response = await connection.query_raw(
-            f"REMOVE DATABASE IF EXISTS {database}; "
-            f"DEFINE DATABASE IF NOT EXISTS {database};"
-        )
-    for statement in (response or {}).get("result") or []:
-        if isinstance(statement, dict) and statement.get("status") == "ERR":
+        info = _first_result(await connection.query_raw("INFO FOR DB;"))
+        statements: List[str] = []
+        for kind, template, pattern in _REMOVABLE:
+            for name in sorted((info.get(kind) or {}).keys()):
+                if not pattern.match(str(name)):
+                    # Refuse before anything is removed.
+                    raise ConfigurationError(
+                        f"Restore cannot empty the database: it holds a {kind[:-1]} "
+                        f"with a name it will not put into a statement ({name!r})."
+                    )
+                statements.append(template.format(name=name))
+        if statements:
+            response = await connection.query_raw(" ".join(statements))
+            for statement in (response or {}).get("result") or []:
+                if isinstance(statement, dict) and statement.get("status") == "ERR":
+                    raise DatabaseOperationError(
+                        f"Could not reset the database: {statement.get('result')}"
+                    )
+        left = _first_result(await connection.query_raw("INFO FOR DB;"))
+        remaining = sorted((left.get("tables") or {}).keys())
+        if remaining:
             raise DatabaseOperationError(
-                f"Could not reset the database: {statement.get('result')}"
+                "Could not reset the database: these tables are still there: "
+                + ", ".join(remaining[:10])
             )
+
+
+def _first_result(response: Any) -> Dict[str, Any]:
+    """The result of the first statement of a raw query, or raise its error."""
+    statements = (response or {}).get("result") or []
+    first = statements[0] if statements else {}
+    if isinstance(first, dict) and first.get("status") == "ERR":
+        raise DatabaseOperationError(
+            f"Could not read the database's definitions: {first.get('result')}"
+        )
+    result = first.get("result") if isinstance(first, dict) else None
+    return result if isinstance(result, dict) else {}
 
 
 # --- create -------------------------------------------------------------------

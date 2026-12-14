@@ -361,6 +361,14 @@ DEFAULT_TEST_VOICES = {
 }
 
 
+UNKNOWN_TEST_VOICE_MESSAGE = (
+    "The test asked for the voice '{voice}' and the server answered: {error}. "
+    "Speech servers other than OpenAI's use their own voice names, so this "
+    "can fail for a model that works: check it by generating audio with a "
+    "speaker profile that uses one of the server's voices."
+)
+
+
 def _generate_test_wav() -> io.BytesIO:
     """Generate a minimal 0.5s silence WAV file in memory (16kHz, 16-bit mono)."""
     sample_rate = 16000
@@ -594,9 +602,26 @@ async def test_individual_model(model) -> Tuple[bool, str]:
             if not voice:
                 voice = "alloy"  # fallback
 
-            audio = await esp_model.agenerate_speech(
-                text="Hello from Open Notebook", voice=voice
-            )
+            try:
+                audio = await esp_model.agenerate_speech(
+                    text="Hello from Open Notebook", voice=voice
+                )
+            except Exception as e:
+                from open_notebook.observability.local_only import LocalOnlyError
+
+                # An OpenAI-compatible speech server names its own voices
+                # (Kokoro: af_heart, am_michael …) and need not list them, so
+                # the test voice can be refused by a model that works.
+                if model.provider != "openai_compatible" or isinstance(
+                    e, LocalOnlyError
+                ):
+                    raise
+                logger.debug(
+                    f"TTS test with voice {voice!r} failed for {model.id}: {e}"
+                )
+                return False, UNKNOWN_TEST_VOICE_MESSAGE.format(
+                    voice=voice, error=_normalize_error_message(str(e))[1]
+                )
             if audio and hasattr(audio, "content"):
                 size = len(audio.content)
                 return True, f"Audio generated: {size} bytes"

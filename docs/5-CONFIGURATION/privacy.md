@@ -60,6 +60,12 @@ While it is on, a small **Local only** badge shows at the bottom of the sidebar.
 
 Not local: everything else, including link-local addresses, a name that cannot be resolved, a name that resolves to even one public address, and a model whose endpoint cannot be determined.
 
+### Addresses on your own network are never sent to a hosted reader
+
+In every mode, not only local-only: when the URL engine is `auto` and the address you add is on this machine or your private network (`localhost`, `192.168.x.x`, a name that resolves only to private addresses), the page is fetched directly. A hosted reader such as Jina could not reach it anyway, and would be told the address. An engine you chose explicitly is used as chosen.
+
+A direct fetch identifies itself as `OpenNotebook/<version> (+https://github.com/lfnovo/open-notebook)`. Some sites, Wikipedia among them, refuse clients that do not say who they are. Set `OPEN_NOTEBOOK_USER_AGENT` to send something else.
+
 ### What is refused
 
 | Request | In local-only mode |

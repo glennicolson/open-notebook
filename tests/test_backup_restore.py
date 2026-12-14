@@ -17,6 +17,7 @@ from fastapi.testclient import TestClient
 
 from open_notebook.backup import archive, service
 from open_notebook.exceptions import (
+    ConfigurationError,
     ConflictError,
     DatabaseOperationError,
     InvalidInputError,
@@ -637,3 +638,93 @@ def test_restore_rejects_an_upload_that_is_not_a_backup(client, data, db):
 
     assert response.status_code == 400
     assert os.listdir(data["backups"]) == []
+
+
+# --- emptying the database before a restore -------------------------------------
+
+
+class _CatalogConnection:
+    """A connection whose INFO FOR DB reflects what has been removed so far."""
+
+    def __init__(self, catalog, stuck=()):
+        self.catalog = {
+            kind: dict.fromkeys(names, "") for kind, names in catalog.items()
+        }
+        self.stuck = set(stuck)
+        self.queries: list[str] = []
+
+    async def query_raw(self, query, params=None):
+        self.queries.append(query)
+        if query.startswith("INFO FOR DB"):
+            return {"result": [{"status": "OK", "result": self.catalog}]}
+        results = []
+        for statement in filter(None, (part.strip() for part in query.split(";"))):
+            words = statement.split()
+            kind = {"TABLE": "tables", "FUNCTION": "functions"}.get(
+                words[1], words[1].lower() + "s"
+            )
+            name = words[-1].removeprefix("fn::").removeprefix("$")
+            if name not in self.stuck:
+                self.catalog.get(kind, {}).pop(name, None)
+            results.append({"status": "OK", "result": None})
+        return {"result": results}
+
+
+def _use_connection(monkeypatch, connection):
+    from contextlib import asynccontextmanager
+
+    @asynccontextmanager
+    async def fake_connection():
+        yield connection
+
+    monkeypatch.setattr(service, "db_connection", fake_connection)
+
+
+@pytest.mark.asyncio
+async def test_reset_empties_the_database_without_removing_it(monkeypatch):
+    connection = _CatalogConnection(
+        {
+            "tables": ["source", "note"],
+            "functions": ["text_search", "vector::search"],
+            "analyzers": ["my_analyzer"],
+            "params": ["limit"],
+        }
+    )
+    _use_connection(monkeypatch, connection)
+
+    await service._reset_database()
+
+    sent = " ".join(connection.queries)
+    # Removing the database fails on real data: its name cannot be reused
+    # until the engine has reclaimed it, long after the restore needs it.
+    assert "REMOVE DATABASE" not in sent and "DEFINE DATABASE" not in sent
+    assert "REMOVE TABLE IF EXISTS source;" in sent
+    assert "REMOVE FUNCTION IF EXISTS fn::vector::search;" in sent
+    assert "REMOVE ANALYZER IF EXISTS my_analyzer;" in sent
+    assert "REMOVE PARAM IF EXISTS $limit;" in sent
+    assert not any(connection.catalog.values())
+
+
+@pytest.mark.asyncio
+async def test_reset_refuses_a_name_it_cannot_quote_before_removing_anything(
+    monkeypatch,
+):
+    connection = _CatalogConnection({"tables": ["source", "bad name; REMOVE"]})
+    _use_connection(monkeypatch, connection)
+
+    with pytest.raises(ConfigurationError):
+        await service._reset_database()
+
+    assert all(q.startswith("INFO FOR DB") for q in connection.queries)
+    assert "source" in connection.catalog["tables"]
+
+
+@pytest.mark.asyncio
+async def test_reset_fails_loudly_when_a_table_survives(monkeypatch):
+    connection = _CatalogConnection({"tables": ["source", "note"]}, stuck={"note"})
+    _use_connection(monkeypatch, connection)
+
+    with pytest.raises(DatabaseOperationError) as error:
+        await service._reset_database()
+
+    assert "note" in str(error.value)
