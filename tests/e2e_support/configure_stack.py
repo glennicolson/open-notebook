@@ -28,7 +28,9 @@ MODELS = (
 )
 
 
-def call(api: str, method: str, path: str, body: Optional[Dict[str, Any]] = None) -> Any:
+def call(
+    api: str, method: str, path: str, body: Optional[Dict[str, Any]] = None
+) -> Any:
     request = urllib.request.Request(
         f"{api}/api{path}",
         method=method,
@@ -40,7 +42,9 @@ def call(api: str, method: str, path: str, body: Optional[Dict[str, Any]] = None
             raw = response.read()
     except urllib.error.HTTPError as error:
         detail = error.read().decode("utf-8", "replace")
-        raise SystemExit(f"{method} {path} failed with {error.code}: {detail}") from error
+        raise SystemExit(
+            f"{method} {path} failed with {error.code}: {detail}"
+        ) from error
     return json.loads(raw) if raw else None
 
 
@@ -94,6 +98,18 @@ def main() -> None:
             "large_context_model": ids["language"],
             "default_embedding_model": ids["embedding"],
             "default_text_to_speech_model": ids["text_to_speech"],
+        },
+    )
+    # Fetch pages directly. The default "auto" engine hands the address to a
+    # hosted service (Jina) first, and the suite must never leave this machine.
+    # Text the user pastes is embedded without asking, as the journeys expect.
+    call(
+        api,
+        "PUT",
+        "/settings",
+        {
+            "default_content_processing_engine_url": "simple",
+            "default_embedding_option": "always",
         },
     )
     print(f"configured {api} with credential {credential['id']} and models {ids}")

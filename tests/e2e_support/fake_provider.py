@@ -115,7 +115,9 @@ def sentences(text: str) -> List[str]:
     return result
 
 
-def best_sentence(candidates: Iterable[Tuple[str, str]], question: str) -> Tuple[str, str]:
+def best_sentence(
+    candidates: Iterable[Tuple[str, str]], question: str
+) -> Tuple[str, str]:
     """The ``(ref_id, sentence)`` sharing most words with the question.
 
     Ties go to the earliest candidate, so the answer does not depend on dict
@@ -165,7 +167,9 @@ def passages_in(node: Any, inherited: str = "") -> List[Tuple[str, str]]:
     found: List[Tuple[str, str]] = []
     if isinstance(node, dict):
         raw_id = node.get("id")
-        ref_id = str(raw_id) if isinstance(raw_id, str) and _REF_RE.match(raw_id) else ""
+        ref_id = (
+            str(raw_id) if isinstance(raw_id, str) and _REF_RE.match(raw_id) else ""
+        )
         owner = ref_id or inherited
         for key in _TEXT_KEYS:
             value = node.get(key)
@@ -194,7 +198,9 @@ def passages_from_text(text: str) -> List[Tuple[str, str]]:
     found = []
     matches = list(_REF_RE.finditer(text))
     for position, match in enumerate(matches):
-        stop = matches[position + 1].start() if position + 1 < len(matches) else len(text)
+        stop = (
+            matches[position + 1].start() if position + 1 < len(matches) else len(text)
+        )
         found.append((match.group(1), text[match.end() : stop]))
     return found
 
@@ -290,7 +296,9 @@ class _Pool:
         values: List[str] = []
         for offset in range(count):
             _source_id, sentence = self.current(offset)
-            values.append(sentence if sentence not in values else f"Option {offset + 1}")
+            values.append(
+                sentence if sentence not in values else f"Option {offset + 1}"
+            )
         return values
 
     def text_for(self, key: str, schema: Dict[str, Any], nested: bool = False) -> str:
@@ -327,7 +335,9 @@ def artifact_reply(system: str, user: str) -> str:
     pool = _Pool(sources)
     if "Return one JSON object" in system:
         schema_text = section(
-            system, "It must validate against this JSON Schema:", "Write in the language"
+            system,
+            "It must validate against this JSON Schema:",
+            "Write in the language",
         )
         try:
             schema = json.loads(schema_text)
@@ -355,7 +365,9 @@ def _plain(text: str) -> str:
 def entailment_reply(system: str) -> str:
     verdicts = []
     for match in re.finditer(
-        r"## Item (\d+)\s+CLAIM:(.*?)EVIDENCE:(.*?)(?=## Item \d+|# OUTPUT)", system, re.S
+        r"## Item (\d+)\s+CLAIM:(.*?)EVIDENCE:(.*?)(?=## Item \d+|# OUTPUT)",
+        system,
+        re.S,
     ):
         claim, evidence = set(words(match.group(2))), set(words(match.group(3)))
         share = len(claim & evidence) / len(claim) if claim else 0.0
@@ -374,7 +386,11 @@ def podcast_reply(system: str, user: str) -> Optional[str]:
     """Outline and transcript for the podcast templates (JSON in both cases)."""
     text = system + "\n" + user
     lowered = text.lower()
-    if "outline" in lowered and "segments" in lowered and "transcript" not in lowered[:400]:
+    if (
+        "outline" in lowered
+        and "segments" in lowered
+        and "transcript" not in lowered[:400]
+    ):
         return json.dumps(
             {
                 "segments": [
@@ -440,16 +456,23 @@ def reply_for(messages: List[Dict[str, Any]]) -> str:
 
     if "Here are the answers you received for each of your queries." in prompt:
         answers = section(
-            prompt, "Here are the answers you received for each of your queries.", "# YOUR JOB"
+            prompt,
+            "Here are the answers you received for each of your queries.",
+            "# YOUR JOB",
         )
         parsed = parse_structure(answers)
         if isinstance(parsed, list):
-            found = list(dict.fromkeys(str(a).strip() for a in parsed if str(a).strip()))
+            found = list(
+                dict.fromkeys(str(a).strip() for a in parsed if str(a).strip())
+            )
             return "\n\n".join(found) or "No answer could be found in the documents."
         return answers or "No answer could be found in the documents."
 
     if "# HOW THE SOURCES ARRIVE" in system:
-        if "Your previous reply could not be used" in last_user and len(user_messages) > 1:
+        if (
+            "Your previous reply could not be used" in last_user
+            and len(user_messages) > 1
+        ):
             return artifact_reply(system, user_messages[0])
         return artifact_reply(system, last_user)
 
@@ -458,14 +481,18 @@ def reply_for(messages: List[Dict[str, Any]]) -> str:
         return f"{topic} overview\n{topic} methods\n{topic} recent findings"
 
     if "You write the briefing of a research notebook" in system:
-        titles = re.findall(r"(?im)^(?:#+\s*|\d+[.)]\s*|[-*]\s*)?(?:title:\s*)(.+)$", last_user)
+        titles = re.findall(
+            r"(?im)^(?:#+\s*|\d+[.)]\s*|[-*]\s*)?(?:title:\s*)(.+)$", last_user
+        )
         lines = [
             "New material arrived in this notebook since the last briefing.",
             "",
             "## What's new",
         ]
         for title in titles or ["New item"]:
-            lines.append(f"- **{title.strip()}**: added to the notebook in this period.")
+            lines.append(
+                f"- **{title.strip()}**: added to the notebook in this period."
+            )
         return "\n".join(lines)
 
     podcast = podcast_reply(system, last_user)
@@ -578,7 +605,9 @@ _lock = threading.Lock()
 
 def _record(method: str, path: str, body: Any) -> None:
     with _lock:
-        _requests.append({"method": method, "path": path, "body": body, "at": time.time()})
+        _requests.append(
+            {"method": method, "path": path, "body": body, "at": time.time()}
+        )
 
 
 def _usage(prompt: str, completion: str) -> Dict[str, int]:
@@ -640,7 +669,12 @@ class Handler(BaseHTTPRequestHandler):
                 {
                     "object": "list",
                     "data": [
-                        {"id": name, "object": "model", "created": created, "owned_by": "fake"}
+                        {
+                            "id": name,
+                            "object": "model",
+                            "created": created,
+                            "owned_by": "fake",
+                        }
                         for name in (CHAT_MODEL, EMBEDDING_MODEL, TTS_MODEL)
                     ],
                 }
@@ -714,7 +748,9 @@ class Handler(BaseHTTPRequestHandler):
         content = reply_for(messages)
         model = body.get("model") or CHAT_MODEL
         usage = _usage("".join(message_text(m) for m in messages), content)
-        completion_id = "chatcmpl-" + hashlib.sha1(content.encode("utf-8")).hexdigest()[:16]
+        completion_id = (
+            "chatcmpl-" + hashlib.sha1(content.encode("utf-8")).hexdigest()[:16]
+        )
         created = 1_700_000_000
         if not body.get("stream"):
             self._json(
@@ -745,7 +781,9 @@ class Handler(BaseHTTPRequestHandler):
             self.wfile.write(f"data: {json.dumps(payload)}\n\n".encode("utf-8"))
             self.wfile.flush()
 
-        def chunk(delta: Dict[str, Any], finish: Optional[str] = None) -> Dict[str, Any]:
+        def chunk(
+            delta: Dict[str, Any], finish: Optional[str] = None
+        ) -> Dict[str, Any]:
             return {
                 "id": completion_id,
                 "object": "chat.completion.chunk",
@@ -797,7 +835,9 @@ def main() -> None:
         help="Seconds between streamed tokens (default 0.01)",
     )
     args = parser.parse_args()
-    server = serve(args.host, args.port, verbose=args.verbose, token_delay=args.token_delay)
+    server = serve(
+        args.host, args.port, verbose=args.verbose, token_delay=args.token_delay
+    )
     print(f"Fake provider listening on http://{args.host}:{args.port}", flush=True)
     try:
         server.serve_forever()
