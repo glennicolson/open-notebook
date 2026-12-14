@@ -115,6 +115,17 @@ def main() -> None:
             "default_embedding_option": "always",
         },
     )
+    # Source discovery searches the fake provider's SearXNG-shaped endpoint and
+    # nothing else: the public catalogs (arXiv, Crossref, ...) stay off.
+    call(
+        api,
+        "PUT",
+        "/discovery/settings",
+        {
+            "searxng_url": args.provider.rstrip("/").removesuffix("/v1"),
+            "enabled_providers": ["searxng"],
+        },
+    )
     # Podcast profiles that use the fake models. The built-in profiles ship
     # without models, as on a new installation, and are left that way.
     speakers = {p["name"]: p for p in call(api, "GET", "/speaker-profiles")}
