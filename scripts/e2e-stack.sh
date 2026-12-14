@@ -61,6 +61,8 @@ backend_env() {
   export SURREAL_DATABASE="open_notebook_e2e"
   export OPEN_NOTEBOOK_ENCRYPTION_KEY="e2e-only-encryption-key"
   export OPEN_NOTEBOOK_PASSWORD="$E2E_PASSWORD"
+  # The login journey triggers the lockout and then waits it out.
+  export OPEN_NOTEBOOK_LOGIN_LOCKOUT_SECONDS="${E2E_LOCKOUT_SECONDS:-4}"
   export OPEN_NOTEBOOK_WATCH_DIRS="$E2E_WATCH_DIR"
   export OPEN_NOTEBOOK_PUBLIC_URL="$WEB_URL"
   export OPEN_NOTEBOOK_SCHEDULER_INTERVAL="5"
