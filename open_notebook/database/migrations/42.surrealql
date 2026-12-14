@@ -1,0 +1,31 @@
+-- Migration 42: passkeys as the second step of the stored login (ADR-026)
+--
+-- auth_passkey: one record per registered passkey. Holds the credential's
+-- public key, never a secret: the private key stays in the authenticator.
+-- A passkey belongs to one web address (origin); it is only offered there.
+-- auth_recovery_code: SHA-256 of each unused one-time recovery code.
+-- auth_challenge: short-lived state between the two requests of a passkey
+-- ceremony and between the password step and the second step of a sign-in.
+
+DEFINE TABLE IF NOT EXISTS auth_passkey SCHEMAFULL;
+DEFINE FIELD IF NOT EXISTS credential_id ON auth_passkey TYPE string;
+DEFINE FIELD IF NOT EXISTS public_key ON auth_passkey TYPE string;
+DEFINE FIELD IF NOT EXISTS sign_count ON auth_passkey TYPE int DEFAULT 0;
+DEFINE FIELD IF NOT EXISTS name ON auth_passkey TYPE string;
+DEFINE FIELD IF NOT EXISTS rp_id ON auth_passkey TYPE string;
+DEFINE FIELD IF NOT EXISTS origin ON auth_passkey TYPE string;
+DEFINE FIELD IF NOT EXISTS transports ON auth_passkey TYPE array<string> DEFAULT [];
+DEFINE FIELD IF NOT EXISTS created ON auth_passkey TYPE datetime DEFAULT time::now();
+DEFINE FIELD IF NOT EXISTS last_used ON auth_passkey TYPE option<datetime>;
+
+DEFINE TABLE IF NOT EXISTS auth_recovery_code SCHEMAFULL;
+DEFINE FIELD IF NOT EXISTS created ON auth_recovery_code TYPE datetime DEFAULT time::now();
+
+DEFINE TABLE IF NOT EXISTS auth_challenge SCHEMAFULL;
+DEFINE FIELD IF NOT EXISTS purpose ON auth_challenge TYPE string;
+DEFINE FIELD IF NOT EXISTS challenge ON auth_challenge TYPE string;
+DEFINE FIELD IF NOT EXISTS origin ON auth_challenge TYPE string;
+DEFINE FIELD IF NOT EXISTS rp_id ON auth_challenge TYPE string;
+DEFINE FIELD IF NOT EXISTS failures ON auth_challenge TYPE int DEFAULT 0;
+DEFINE FIELD IF NOT EXISTS expires_at ON auth_challenge TYPE datetime;
+DEFINE INDEX IF NOT EXISTS idx_auth_challenge_expires ON auth_challenge FIELDS expires_at;

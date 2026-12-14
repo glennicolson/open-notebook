@@ -99,7 +99,7 @@ test('create the login in Settings, then change its password', async ({ page, re
   await test.step('changing the password needs the current one', async () => {
     await page.goto('/settings')
     await expect(page.getByLabel('Username')).toHaveValue(USERNAME)
-    await page.getByLabel('Current password').fill('not the password')
+    await page.locator('input[name="current-password"]').fill('not the password')
     await page.getByLabel('New password').fill(SECOND_PASSWORD)
     await page.getByLabel('Repeat password').fill(SECOND_PASSWORD)
     await page.getByRole('button', { name: 'Save changes' }).click()
@@ -110,7 +110,7 @@ test('create the login in Settings, then change its password', async ({ page, re
   })
 
   await test.step('the new password replaces the old one and signs other devices out', async () => {
-    await page.getByLabel('Current password').fill(FIRST_PASSWORD)
+    await page.locator('input[name="current-password"]').fill(FIRST_PASSWORD)
     await page.getByRole('button', { name: 'Save changes' }).click()
     await expect(page.getByText('Login changed. Other devices were signed out.')).toBeVisible()
 

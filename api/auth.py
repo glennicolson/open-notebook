@@ -136,8 +136,7 @@ class PasswordAuthMiddleware(BaseHTTPMiddleware):
         is_session_token = looks_like_session_token(credentials)
         if is_session_token:
             try:
-                if await validate_session(credentials, config.session_secret):
-                    return await call_next(request)
+                valid = await validate_session(credentials, config.session_secret)
             except Exception as e:
                 # The session store is the database. Answering 401 here would
                 # sign the user out because of an outage, so say what it is.
@@ -146,6 +145,10 @@ class PasswordAuthMiddleware(BaseHTTPMiddleware):
                     status_code=503,
                     content={"detail": "Session store unavailable"},
                 )
+            # Outside the try: an error in the request itself is not an
+            # outage of the session store.
+            if valid:
+                return await call_next(request)
 
         if not (
             config.source == SOURCE_ENVIRONMENT

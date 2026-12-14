@@ -12,13 +12,14 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { AlertCircle } from 'lucide-react'
 import { LoadingSpinner } from '@/components/common/LoadingSpinner'
 import { useTranslation } from '@/lib/hooks/use-translation'
+import { SecondStepForm } from './SecondStepForm'
 
 export function LoginForm() {
   const { t, language } = useTranslation()
   const [password, setPassword] = useState('')
   const [username, setUsername] = useState('')
   const { login, isLoading, error } = useAuth()
-  const { authRequired, usernameRequired, checkAuthRequired, hasHydrated, isAuthenticated, retryAfterSeconds } = useAuthStore()
+  const { authRequired, usernameRequired, checkAuthRequired, hasHydrated, isAuthenticated, retryAfterSeconds, secondStep } = useAuthStore()
   const [isCheckingAuth, setIsCheckingAuth] = useState(true)
   const [configInfo, setConfigInfo] = useState<{ apiUrl: string; version: string; buildTime: string } | null>(null)
   const router = useRouter()
@@ -126,6 +127,11 @@ export function LoginForm() {
         </Card>
       </div>
     )
+  }
+
+  // The password was accepted and the login has passkeys: one more step.
+  if (secondStep) {
+    return <SecondStepForm />
   }
 
   const handleSubmit = async (e: React.FormEvent) => {

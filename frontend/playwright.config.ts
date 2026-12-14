@@ -39,7 +39,7 @@ export default defineConfig({
     {
       // Everything that runs without a password.
       name: 'main',
-      testIgnore: /auth(-username|-stored)?\.spec\.ts/,
+      testIgnore: /auth(-username|-stored|-passkey)?\.spec\.ts/,
       use: { ...devices['Desktop Chrome'] },
     },
     {
@@ -59,6 +59,14 @@ export default defineConfig({
       name: 'auth-stored',
       testMatch: /auth-stored\.spec\.ts/,
       use: { ...devices['Desktop Chrome'] },
+    },
+    {
+      // Passkeys as the second step of the stored login, with Chromium's
+      // virtual authenticator. Opened at `localhost`: a passkey cannot belong
+      // to an IP address.
+      name: 'auth-passkey',
+      testMatch: /auth-passkey\.spec\.ts/,
+      use: { ...devices['Desktop Chrome'], baseURL: baseURL.replace('//127.0.0.1', '//localhost') },
     },
   ],
 })

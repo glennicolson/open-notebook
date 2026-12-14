@@ -19,6 +19,9 @@ os.environ["OPEN_NOTEBOOK_USERNAME"] = ""
 # The app under test is built without Prometheus metrics, whatever the
 # developer's own .env says (set before .env is loaded, which does not override).
 os.environ["OPEN_NOTEBOOK_METRICS_ENABLED"] = "false"
+# Likewise the public address of a developer's own instance: links are built
+# from the request unless a test sets this itself.
+os.environ["OPEN_NOTEBOOK_PUBLIC_URL"] = ""
 
 # Load environment variables from .env file
 # This must be done BEFORE any imports that depend on environment variables

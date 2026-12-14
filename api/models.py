@@ -921,6 +921,110 @@ class LogoutResponse(BaseModel):
     revoked: bool = Field(..., description="Whether a session was revoked")
 
 
+class SecondStepChallenge(BaseModel):
+    """Sent instead of a session when the login has passkeys."""
+
+    token: str = Field(
+        ..., description="Send it back with the passkey answer or a recovery code"
+    )
+    expires_in: int = Field(..., description="Seconds the token stays valid")
+    passkey_options: Optional[Dict[str, Any]] = Field(
+        None,
+        description=(
+            "WebAuthn request options for navigator.credentials.get(), or null "
+            "when no passkey is registered for the address the page is open at"
+        ),
+    )
+    passkey_origins: List[str] = Field(
+        default_factory=list,
+        description="The addresses the login's passkeys work at",
+    )
+
+
+class LoginStartResponse(BaseModel):
+    """Answer of POST /api/auth/login: a session, or the second step to take."""
+
+    token: Optional[str] = Field(
+        None, description="Session token; absent while a second step is pending"
+    )
+    token_type: str = Field("bearer", description="Always 'bearer'")
+    expires_at: Optional[datetime] = Field(
+        None, description="When the session expires unless it is used again"
+    )
+    expires_in: Optional[int] = Field(None, description="Session lifetime in seconds")
+    second_step: Optional[SecondStepChallenge] = Field(
+        None, description="Present when the password was right and a passkey is needed"
+    )
+
+
+class PasskeySignInRequest(BaseModel):
+    second_step_token: str = Field(..., max_length=200)
+    credential: Dict[str, Any] = Field(
+        ...,
+        description="The PublicKeyCredential from navigator.credentials.get(), as JSON",
+    )
+
+
+class RecoveryCodeSignInRequest(BaseModel):
+    second_step_token: str = Field(..., max_length=200)
+    code: str = Field(..., max_length=100, description="One unused recovery code")
+
+
+class CurrentPasswordRequest(BaseModel):
+    current_password: str = Field(..., max_length=1024)
+
+
+class PasskeyInfo(BaseModel):
+    id: str
+    name: str
+    origin: str = Field(..., description="The address this passkey works at")
+    created: Optional[datetime] = None
+    last_used: Optional[datetime] = None
+
+
+class PasskeyListResponse(BaseModel):
+    available: bool = Field(
+        ..., description="Whether passkeys can be managed: only for a stored login"
+    )
+    passkeys: List[PasskeyInfo] = Field(default_factory=list)
+    recovery_codes_left: int = 0
+    max_passkeys: int = 0
+
+
+class PasskeyRegistrationOptionsResponse(BaseModel):
+    registration_token: str
+    options: Dict[str, Any] = Field(
+        ..., description="WebAuthn creation options for navigator.credentials.create()"
+    )
+
+
+class PasskeyRegistrationRequest(BaseModel):
+    registration_token: str = Field(..., max_length=200)
+    credential: Dict[str, Any] = Field(
+        ...,
+        description="The PublicKeyCredential from navigator.credentials.create(), as JSON",
+    )
+    name: Optional[str] = Field(
+        None, max_length=200, description="A label, e.g. the device"
+    )
+
+
+class PasskeyAddedResponse(BaseModel):
+    passkey: PasskeyInfo
+    recovery_codes: Optional[List[str]] = Field(
+        None,
+        description="Shown once, when the first passkey switches the second step on",
+    )
+    session: Optional[LoginResponse] = Field(
+        None,
+        description="A new session for this client when every other one was signed out",
+    )
+
+
+class RecoveryCodesResponse(BaseModel):
+    recovery_codes: List[str]
+
+
 class RegisterModelsRequest(BaseModel):
     """Request to register discovered models."""
 

@@ -5,6 +5,7 @@ import { SettingsForm } from './components/SettingsForm'
 import { DiscoverySettingsCard } from '@/components/settings/DiscoverySettingsCard'
 import { BackupRestoreCard } from './components/BackupRestoreCard'
 import { LoginSettingsCard } from './components/LoginSettingsCard'
+import { PasskeysSettingsCard } from './components/PasskeysSettingsCard'
 import { useSettings } from '@/lib/hooks/use-settings'
 import { Button } from '@/components/ui/button'
 import { RefreshCw } from 'lucide-react'
@@ -28,6 +29,7 @@ export default function SettingsPage() {
             </div>
 
             <div className="mb-6"><LoginSettingsCard /></div>
+            <div className="mb-6"><PasskeysSettingsCard /></div>
             <SettingsForm />
             <DiscoverySettingsCard />
             <CitationSettingsCard />

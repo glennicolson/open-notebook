@@ -174,6 +174,9 @@ class LoginConfig:
     password_hash: Optional[str] = None
     # Key the session tokens are hashed with (api.auth_sessions).
     session_secret: str = ""
+    # The database login has passkeys: the password alone does not sign in
+    # (api.auth_passkeys, ADR-026).
+    second_step: bool = False
 
     @property
     def enabled(self) -> bool:
@@ -194,6 +197,9 @@ class LoginConfig:
 class StoredLogin:
     username: str
     password_hash: str
+    # How many passkeys are registered. Above zero, signing in takes a second
+    # step. Read with the login so both are cached, and held, together.
+    passkeys: int = 0
 
 
 _NOT_LOADED = object()
@@ -225,7 +231,14 @@ async def load_stored_login() -> Optional[StoredLogin]:
         return None
     if not username or not password_hash:
         return None
-    return StoredLogin(username=username, password_hash=password_hash)
+    counted = await repo_query("SELECT count() AS n FROM auth_passkey GROUP ALL")
+    first = counted[0] if counted else None
+    passkeys = first.get("n", 0) if isinstance(first, dict) else 0
+    return StoredLogin(
+        username=username,
+        password_hash=password_hash,
+        passkeys=passkeys if isinstance(passkeys, int) else 0,
+    )
 
 
 async def _stored_login(fresh: bool = False) -> Optional[StoredLogin]:
@@ -281,6 +294,7 @@ async def get_login_config(fresh: bool = False) -> LoginConfig:
         username=stored.username,
         password_hash=stored.password_hash,
         session_secret=_database_session_secret(stored),
+        second_step=stored.passkeys > 0,
     )
 
 
@@ -332,8 +346,12 @@ async def check_credentials(
 
 
 async def _forget_sessions() -> None:
-    """Sign everyone out: the old sessions could not be validated any more."""
+    """
+    Sign everyone out: the old sessions could not be validated any more. A
+    sign-in that had only got as far as the password ends with them (ADR-026).
+    """
     await repo_query("DELETE auth_session")
+    await repo_query("DELETE auth_challenge RETURN NONE")
     auth_sessions.clear_session_cache()
 
 
@@ -416,13 +434,19 @@ async def change_login(
     invalidate_login_cache()
     await _forget_sessions()
     logger.info("The login was changed; every session was signed out.")
-    return StoredLogin(username=name, password_hash=password_hash)
+    return StoredLogin(
+        username=name, password_hash=password_hash, passkeys=stored.passkeys
+    )
 
 
 async def remove_login() -> bool:
     """Delete the stored login. True when there was one."""
     existed = await load_stored_login() is not None
     await repo_query("DELETE type::thing('auth_login', 'main')")
+    # The second step belongs to the login: without one there is nothing for
+    # a passkey or a recovery code to be the second step of.
+    for table in ("auth_passkey", "auth_recovery_code", "auth_challenge"):
+        await repo_query(f"DELETE {table} RETURN NONE")
     invalidate_login_cache()
     await _forget_sessions()
     return existed

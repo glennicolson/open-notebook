@@ -7,13 +7,17 @@ Authentication router for Open Notebook API.
 - POST /auth/setup:   create the login, with the one-time setup code
 - GET  /auth/account: where the login comes from and its username
 - PUT  /auth/account: change the username or the password
+- POST /auth/login/passkey, /auth/login/recovery: the second step of a sign-in
+- GET  /auth/passkeys, POST /auth/passkeys/options, POST /auth/passkeys,
+  POST /auth/passkeys/{id}/remove, POST /auth/recovery-codes: managing it
 
 Where the login lives and how it is checked: api/auth_login.py (ADR-025).
+Passkeys and recovery codes: api/auth_passkeys.py (ADR-026).
 """
 
 from fastapi import APIRouter, Request
 
-from api import auth_login
+from api import auth_login, auth_passkeys
 from api.auth_login import (
     MIN_PASSWORD_LENGTH,
     SOURCE_DATABASE,
@@ -30,12 +34,23 @@ from api.auth_sessions import (
 )
 from api.login_rate_limit import client_key, login_rate_limiter
 from api.models import (
+    CurrentPasswordRequest,
     LoginAccountResponse,
     LoginChangeRequest,
     LoginRequest,
     LoginResponse,
     LoginSetupRequest,
+    LoginStartResponse,
     LogoutResponse,
+    PasskeyAddedResponse,
+    PasskeyInfo,
+    PasskeyListResponse,
+    PasskeyRegistrationOptionsResponse,
+    PasskeyRegistrationRequest,
+    PasskeySignInRequest,
+    RecoveryCodeSignInRequest,
+    RecoveryCodesResponse,
+    SecondStepChallenge,
 )
 from open_notebook.exceptions import (
     AuthenticationError,
@@ -100,11 +115,14 @@ async def _new_session(config: LoginConfig) -> LoginResponse:
     )
 
 
-@router.post("/login", response_model=LoginResponse)
+@router.post("/login", response_model=LoginStartResponse)
 async def login(payload: LoginRequest, request: Request):
     """
     Exchange the password for a session token. When the login has a username
     (``username_required`` in GET /api/auth/status) it must be sent too.
+
+    A login with passkeys answers with ``second_step`` instead of a token:
+    finish at POST /api/auth/login/passkey or /api/auth/login/recovery.
 
     The token is random, stored server-side as a hash and expires after
     OPEN_NOTEBOOK_SESSION_TTL_HOURS without use. Send it as
@@ -129,6 +147,72 @@ async def login(payload: LoginRequest, request: Request):
             else "Invalid password"
         )
 
+    if config.second_step:
+        # The password was right, which is not enough: no session yet, and
+        # the failure count stays until the second step has answered.
+        step = await auth_passkeys.begin_second_step(request.headers.get("origin"))
+        return LoginStartResponse(
+            second_step=SecondStepChallenge(
+                token=step.token,
+                expires_in=auth_passkeys.CHALLENGE_TTL_SECONDS,
+                passkey_options=step.passkey_options,
+                passkey_origins=step.passkey_origins,
+            )
+        )
+
+    login_rate_limiter.record_success(key)
+    session = await _new_session(config)
+    return LoginStartResponse(
+        token=session.token,
+        expires_at=session.expires_at,
+        expires_in=session.expires_in,
+    )
+
+
+async def _second_step_login(request: Request) -> tuple[LoginConfig, str]:
+    """The login a second step belongs to, and the client it is counted against."""
+    config = await get_login_config(fresh=True)
+    if config.source != SOURCE_DATABASE or not config.second_step:
+        raise InvalidInputError("This login has no second step.")
+    key = client_key(request)
+    _check_not_locked_out(key)
+    return config, key
+
+
+@router.post("/login/passkey", response_model=LoginResponse)
+async def login_with_passkey(payload: PasskeySignInRequest, request: Request):
+    """
+    Second step of a sign-in: the passkey's answer to ``passkey_options``
+    from POST /api/auth/login. The token works once.
+    """
+    config, key = await _second_step_login(request)
+    try:
+        await auth_passkeys.finish_with_passkey(
+            payload.second_step_token, payload.credential
+        )
+    except AuthenticationError:
+        _count_failure(key)
+        raise
+    login_rate_limiter.record_success(key)
+    return await _new_session(config)
+
+
+@router.post("/login/recovery", response_model=LoginResponse)
+async def login_with_recovery_code(
+    payload: RecoveryCodeSignInRequest, request: Request
+):
+    """
+    Second step of a sign-in without a passkey: one unused recovery code.
+    Each code works once.
+    """
+    config, key = await _second_step_login(request)
+    try:
+        await auth_passkeys.finish_with_recovery_code(
+            payload.second_step_token, payload.code
+        )
+    except AuthenticationError:
+        _count_failure(key)
+        raise
     login_rate_limiter.record_success(key)
     return await _new_session(config)
 
@@ -227,3 +311,105 @@ async def change_login_account(payload: LoginChangeRequest, request: Request):
 
     login_rate_limiter.record_success(key)
     return await _new_session(await get_login_config(fresh=True))
+
+
+# --- passkeys: the second step ----------------------------------------------------
+
+
+def _passkey_info(passkey: auth_passkeys.Passkey) -> PasskeyInfo:
+    return PasskeyInfo(
+        id=passkey.id,
+        name=passkey.name,
+        origin=passkey.origin,
+        created=passkey.created,
+        last_used=passkey.last_used,
+    )
+
+
+async def _stored_login_with_password(request: Request, password: str) -> LoginConfig:
+    """
+    The stored login, once the current password has been typed again: a
+    browser left signed in must not be enough to change how sign-in works.
+    """
+    config = await get_login_config(fresh=True)
+    if config.source == SOURCE_ENVIRONMENT:
+        raise ConflictError(_SET_IN_CONFIGURATION)
+    if config.source != SOURCE_DATABASE:
+        raise InvalidInputError("Create the login first; passkeys are its second step.")
+    key = client_key(request)
+    _check_not_locked_out(key)
+    if not await auth_login.check_credentials(config, config.username, password):
+        _count_failure(key)
+        raise AuthenticationError("The current password is not correct.")
+    login_rate_limiter.record_success(key)
+    return config
+
+
+@router.get("/passkeys", response_model=PasskeyListResponse)
+async def list_passkeys():
+    """The login's passkeys and how many recovery codes are left."""
+    config = await get_login_config(fresh=True)
+    if config.source != SOURCE_DATABASE:
+        return PasskeyListResponse(available=False)
+    return PasskeyListResponse(
+        available=True,
+        passkeys=[_passkey_info(p) for p in await auth_passkeys.list_passkeys()],
+        recovery_codes_left=await auth_passkeys.recovery_codes_left(),
+        max_passkeys=auth_passkeys.MAX_PASSKEYS,
+    )
+
+
+@router.post("/passkeys/options", response_model=PasskeyRegistrationOptionsResponse)
+async def passkey_registration_options(
+    payload: CurrentPasswordRequest, request: Request
+):
+    """
+    First half of adding a passkey: options for navigator.credentials.create().
+    The passkey will work at the address the page is open at (the request's
+    Origin), which must be https or localhost.
+    """
+    config = await _stored_login_with_password(request, payload.current_password)
+    token, options = await auth_passkeys.begin_registration(
+        config.username or "", request.headers.get("origin")
+    )
+    return PasskeyRegistrationOptionsResponse(registration_token=token, options=options)
+
+
+@router.post("/passkeys", response_model=PasskeyAddedResponse)
+async def add_passkey(payload: PasskeyRegistrationRequest):
+    """
+    Second half of adding a passkey. The first one switches the second step
+    on: every other session is signed out, this client gets a new one, and
+    the recovery codes are returned once.
+    """
+    passkey, codes = await auth_passkeys.finish_registration(
+        payload.registration_token, payload.credential, payload.name
+    )
+    session = None
+    if codes is not None:
+        session = await _new_session(await get_login_config(fresh=True))
+    return PasskeyAddedResponse(
+        passkey=_passkey_info(passkey), recovery_codes=codes, session=session
+    )
+
+
+@router.post("/passkeys/{passkey_id}/remove", response_model=LoginResponse)
+async def remove_passkey(
+    passkey_id: str, payload: CurrentPasswordRequest, request: Request
+):
+    """
+    Remove a passkey. Signs every session out and answers with a new one for
+    this client. Removing the last one switches the second step off.
+    """
+    await _stored_login_with_password(request, payload.current_password)
+    await auth_passkeys.remove_passkey(passkey_id)
+    return await _new_session(await get_login_config(fresh=True))
+
+
+@router.post("/recovery-codes", response_model=RecoveryCodesResponse)
+async def new_recovery_codes(payload: CurrentPasswordRequest, request: Request):
+    """Replace the recovery codes. The old ones stop working."""
+    await _stored_login_with_password(request, payload.current_password)
+    return RecoveryCodesResponse(
+        recovery_codes=await auth_passkeys.regenerate_recovery_codes()
+    )

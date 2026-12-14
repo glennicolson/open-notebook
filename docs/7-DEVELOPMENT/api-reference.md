@@ -51,6 +51,15 @@ Get a session token by logging in, and revoke it when done:
 | `POST` | `/api/auth/setup` | `{"username", "password", "setup_code"}` | Creates the stored login (once; `409` when a login exists, `401` for a wrong code) and answers like `/login` |
 | `GET` | `/api/auth/account` | | `{"source": "none" \| "environment" \| "database", "username", "can_change", "setup_available", "setup_code_path", "password_min_length"}` |
 | `PUT` | `/api/auth/account` | `{"current_password", "new_username"?, "new_password"?}` | Changes the stored login, signs every session out and answers like `/login` |
+| `POST` | `/api/auth/login/passkey` | `{"second_step_token", "credential"}` | Second step: the passkey's answer (WebAuthn assertion as JSON). Answers like `/login`; the token works once |
+| `POST` | `/api/auth/login/recovery` | `{"second_step_token", "code"}` | Second step: a one-time recovery code. Answers like `/login` |
+| `GET` | `/api/auth/passkeys` | | `{"available", "passkeys": [{"id", "name", "origin", "created", "last_used"}], "recovery_codes_left", "max_passkeys"}` |
+| `POST` | `/api/auth/passkeys/options` | `{"current_password"}` | `{"registration_token", "options"}` for `navigator.credentials.create()`; the page's `Origin` becomes the passkey's address |
+| `POST` | `/api/auth/passkeys` | `{"registration_token", "credential", "name"?}` | `{"passkey", "recovery_codes", "session"}`; codes and a new session only with the first passkey |
+| `POST` | `/api/auth/passkeys/{id}/remove` | `{"current_password"}` | Removes it, signs every session out and answers like `/login` |
+| `POST` | `/api/auth/recovery-codes` | `{"current_password"}` | `{"recovery_codes"}`: ten new codes, the old ones stop working |
+
+When the stored login has passkeys ([ADR-026](decisions/ADR-026-passkeys-as-second-step.md)), `POST /api/auth/login` answers `200` with `"token": null` and `"second_step": {"token", "expires_in", "passkey_options", "passkey_origins"}`. `passkey_options` is `null` when no passkey belongs to the request's `Origin`. The passkey endpoints answer `409` for a login set in the configuration.
 
 ```bash
 TOKEN=$(curl -s -X POST http://localhost:5055/api/auth/login \

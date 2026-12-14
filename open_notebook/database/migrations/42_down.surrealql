@@ -1,0 +1,5 @@
+-- Removing passkeys turns the second step off, so every session ends too.
+DELETE auth_session;
+REMOVE TABLE IF EXISTS auth_challenge;
+REMOVE TABLE IF EXISTS auth_recovery_code;
+REMOVE TABLE IF EXISTS auth_passkey;

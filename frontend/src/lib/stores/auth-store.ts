@@ -3,6 +3,7 @@ import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import apiClient from '@/lib/api/client'
 import { getApiUrl } from '@/lib/config'
+import { createPasskey, PasskeyError, PasskeyErrorKind } from '@/lib/webauthn'
 
 // Placeholder stored while the server has no password set.
 const AUTH_NOT_REQUIRED_TOKEN = 'not-required'
@@ -20,6 +21,27 @@ export interface LoginChangeResult {
   retryAfterSeconds?: number
 }
 
+/**
+ * The step between a right password and a session, for a login with passkeys
+ * (POST /auth/login answered with `second_step`). Lives in memory only.
+ */
+export interface SecondStep {
+  token: string
+  /** When the token stops working (ms since epoch). */
+  expiresAt: number
+  /** What to hand to the browser; null when no passkey belongs to this address. */
+  passkeyOptions: Record<string, unknown> | null
+  /** The addresses the login's passkeys work at. */
+  passkeyOrigins: string[]
+}
+
+export interface PasskeyChangeResult extends LoginChangeResult {
+  /** Shown once: after the first passkey, or when new codes were asked for. */
+  recoveryCodes?: string[]
+  /** The browser's side failed (prompt closed, already registered, …). */
+  passkeyError?: PasskeyErrorKind
+}
+
 interface AuthState {
   isAuthenticated: boolean
   token: string | null
@@ -33,6 +55,8 @@ interface AuthState {
   authRequired: boolean | null
   /** The server also asks for a username (OPEN_NOTEBOOK_USERNAME is set). */
   usernameRequired: boolean
+  /** Set while the password was accepted and the passkey is still owed. */
+  secondStep: SecondStep | null
   setHasHydrated: (state: boolean) => void
   checkAuthRequired: () => Promise<boolean>
   login: (password: string, username?: string) => Promise<boolean>
@@ -43,6 +67,18 @@ interface AuthState {
     currentPassword: string,
     changes: { newUsername?: string; newPassword?: string }
   ) => Promise<LoginChangeResult>
+  /** Finishes signing in with the passkey's answer (see `getPasskey`). */
+  finishWithPasskey: (credential: Record<string, unknown>) => Promise<LoginChangeResult>
+  /** Finishes signing in with a one-time recovery code. */
+  finishWithRecoveryCode: (code: string) => Promise<LoginChangeResult>
+  /** Back to the password form. */
+  cancelSecondStep: (error?: string | null) => void
+  /** Registers a passkey on this device for the address the page is open at. */
+  addPasskey: (currentPassword: string, name: string) => Promise<PasskeyChangeResult>
+  /** Removes a passkey; every device is signed out, this one gets a new session. */
+  removePasskey: (id: string, currentPassword: string) => Promise<LoginChangeResult>
+  /** Replaces the recovery codes; the old ones stop working. */
+  newRecoveryCodes: (currentPassword: string) => Promise<PasskeyChangeResult>
   logout: () => void
   checkAuth: () => Promise<boolean>
 }
@@ -50,12 +86,12 @@ interface AuthState {
 // Raw fetch, like login(): these requests carry a password, a refusal must be
 // shown in the form (the axios interceptor would sign the user out on 401),
 // and nothing typed here is ever stored.
-async function sendCredentials(
+async function sendSecret<T extends object>(
   method: 'POST' | 'PUT',
   path: string,
-  body: Record<string, string>,
+  body: Record<string, unknown>,
   token?: string | null
-): Promise<LoginChangeResult & { token?: string }> {
+): Promise<LoginChangeResult & { data?: T }> {
   try {
     const apiUrl = await getApiUrl()
     const headers: Record<string, string> = { 'Content-Type': 'application/json' }
@@ -67,13 +103,13 @@ async function sendCredentials(
       headers,
       body: JSON.stringify(body),
     })
-    const data: { token?: unknown; detail?: unknown } = await response.json().catch(() => ({}))
-    if (response.ok && typeof data.token === 'string' && data.token) {
-      return { ok: true, token: data.token }
+    const data: { detail?: unknown } = await response.json().catch(() => ({}))
+    if (response.ok) {
+      return { ok: true, data: data as T }
     }
     const result: LoginChangeResult = {
       ok: false,
-      status: response.ok ? 500 : response.status,
+      status: response.status,
       detail: typeof data.detail === 'string' ? data.detail : undefined,
     }
     if (response.status === 429) {
@@ -86,6 +122,21 @@ async function sendCredentials(
     console.error('Network error while saving the login:', error)
     return { ok: false, status: 0 }
   }
+}
+
+/** `sendSecret` for the requests that are answered with a session token. */
+async function sendCredentials(
+  method: 'POST' | 'PUT',
+  path: string,
+  body: Record<string, unknown>,
+  token?: string | null
+): Promise<LoginChangeResult & { token?: string }> {
+  const { data, ...result } = await sendSecret<{ token?: unknown }>(method, path, body, token)
+  if (!result.ok) return result
+  if (typeof data?.token === 'string' && data.token) {
+    return { ok: true, token: data.token }
+  }
+  return { ok: false, status: 500 }
 }
 
 export const useAuthStore = create<AuthState>()(
@@ -101,6 +152,7 @@ export const useAuthStore = create<AuthState>()(
       hasHydrated: false,
       authRequired: null,
       usernameRequired: false,
+      secondStep: null,
 
       setHasHydrated: (state: boolean) => {
         set({ hasHydrated: state })
@@ -144,7 +196,7 @@ export const useAuthStore = create<AuthState>()(
       },
 
       login: async (password: string, username?: string) => {
-        set({ isLoading: true, error: null, retryAfterSeconds: null })
+        set({ isLoading: true, error: null, retryAfterSeconds: null, secondStep: null })
         try {
           const apiUrl = await getApiUrl()
 
@@ -161,7 +213,36 @@ export const useAuthStore = create<AuthState>()(
           })
 
           if (response.ok) {
-            const data: { token?: unknown } = await response.json()
+            const data: {
+              token?: unknown
+              second_step?: {
+                token?: unknown
+                expires_in?: unknown
+                passkey_options?: Record<string, unknown> | null
+                passkey_origins?: unknown
+              } | null
+            } = await response.json()
+            const step = data.second_step
+            if (step && typeof step.token === 'string' && step.token) {
+              // The password was right, and the login has passkeys: no session
+              // yet. LoginForm shows the second step from this.
+              const seconds = Number(step.expires_in)
+              set({
+                secondStep: {
+                  token: step.token,
+                  expiresAt: Date.now() + (Number.isFinite(seconds) && seconds > 0 ? seconds : 300) * 1000,
+                  passkeyOptions: step.passkey_options ?? null,
+                  passkeyOrigins: Array.isArray(step.passkey_origins)
+                    ? step.passkey_origins.filter((o): o is string => typeof o === 'string')
+                    : [],
+                },
+                isLoading: false,
+                isAuthenticated: false,
+                token: null,
+                error: null,
+              })
+              return false
+            }
             if (typeof data.token !== 'string' || !data.token) {
               set({
                 error: 'Server error. Please try again later.',
@@ -265,6 +346,111 @@ export const useAuthStore = create<AuthState>()(
           set({ isAuthenticated: true, token, lastAuthCheck: Date.now(), error: null })
         }
         return result
+      },
+
+      finishWithPasskey: async (credential) => {
+        const step = get().secondStep
+        if (!step) return { ok: false, status: 401 }
+        const { token, ...result } = await sendCredentials('POST', '/api/auth/login/passkey', {
+          second_step_token: step.token,
+          credential,
+        })
+        if (result.ok && token) {
+          set({
+            isAuthenticated: true,
+            token,
+            secondStep: null,
+            lastAuthCheck: Date.now(),
+            error: null,
+            retryAfterSeconds: null,
+          })
+        }
+        return result
+      },
+
+      finishWithRecoveryCode: async (code) => {
+        const step = get().secondStep
+        if (!step) return { ok: false, status: 401 }
+        const { token, ...result } = await sendCredentials('POST', '/api/auth/login/recovery', {
+          second_step_token: step.token,
+          code,
+        })
+        if (result.ok && token) {
+          set({
+            isAuthenticated: true,
+            token,
+            secondStep: null,
+            lastAuthCheck: Date.now(),
+            error: null,
+            retryAfterSeconds: null,
+          })
+        }
+        return result
+      },
+
+      cancelSecondStep: (error = null) => {
+        set({ secondStep: null, error, retryAfterSeconds: null, isLoading: false })
+      },
+
+      addPasskey: async (currentPassword, name) => {
+        const started = await sendSecret<{
+          registration_token?: string
+          options?: Record<string, unknown>
+        }>('POST', '/api/auth/passkeys/options', { current_password: currentPassword }, get().token)
+        if (!started.ok) return started
+        if (!started.data?.registration_token || !started.data.options) {
+          return { ok: false, status: 500 }
+        }
+
+        let credential: Record<string, unknown>
+        try {
+          credential = await createPasskey(started.data.options)
+        } catch (error) {
+          const kind = error instanceof PasskeyError ? error.kind : 'failed'
+          return { ok: false, passkeyError: kind }
+        }
+
+        const { data, ...result } = await sendSecret<{
+          recovery_codes?: string[] | null
+          session?: { token?: string } | null
+        }>(
+          'POST',
+          '/api/auth/passkeys',
+          { registration_token: started.data.registration_token, credential, name },
+          get().token
+        )
+        if (!result.ok) return result
+        // The first passkey ends every session opened with the password alone,
+        // this one included: the answer carries its replacement.
+        if (data?.session?.token) {
+          set({ isAuthenticated: true, token: data.session.token, lastAuthCheck: Date.now() })
+        }
+        return { ok: true, recoveryCodes: data?.recovery_codes ?? undefined }
+      },
+
+      removePasskey: async (id, currentPassword) => {
+        const { token, ...result } = await sendCredentials(
+          'POST',
+          `/api/auth/passkeys/${encodeURIComponent(id)}/remove`,
+          { current_password: currentPassword },
+          get().token
+        )
+        if (result.ok && token) {
+          set({ isAuthenticated: true, token, lastAuthCheck: Date.now(), error: null })
+        }
+        return result
+      },
+
+      newRecoveryCodes: async (currentPassword) => {
+        const { data, ...result } = await sendSecret<{ recovery_codes?: string[] }>(
+          'POST',
+          '/api/auth/recovery-codes',
+          { current_password: currentPassword },
+          get().token
+        )
+        if (!result.ok) return result
+        if (!Array.isArray(data?.recovery_codes)) return { ok: false, status: 500 }
+        return { ok: true, recoveryCodes: data.recovery_codes }
       },
 
       logout: () => {

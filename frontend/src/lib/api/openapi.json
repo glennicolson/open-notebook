@@ -2997,6 +2997,20 @@
         "title": "CredentialResponse",
         "type": "object"
       },
+      "CurrentPasswordRequest": {
+        "properties": {
+          "current_password": {
+            "maxLength": 1024,
+            "title": "Current Password",
+            "type": "string"
+          }
+        },
+        "required": [
+          "current_password"
+        ],
+        "title": "CurrentPasswordRequest",
+        "type": "object"
+      },
       "DailyStat": {
         "properties": {
           "again": {
@@ -4575,6 +4589,67 @@
         "title": "LoginSetupRequest",
         "type": "object"
       },
+      "LoginStartResponse": {
+        "description": "Answer of POST /api/auth/login: a session, or the second step to take.",
+        "properties": {
+          "expires_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the session expires unless it is used again",
+            "title": "Expires At"
+          },
+          "expires_in": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Session lifetime in seconds",
+            "title": "Expires In"
+          },
+          "second_step": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SecondStepChallenge"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Present when the password was right and a passkey is needed"
+          },
+          "token": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Session token; absent while a second step is pending",
+            "title": "Token"
+          },
+          "token_type": {
+            "default": "bearer",
+            "description": "Always 'bearer'",
+            "title": "Token Type",
+            "type": "string"
+          }
+        },
+        "title": "LoginStartResponse",
+        "type": "object"
+      },
       "LogoutResponse": {
         "properties": {
           "revoked": {
@@ -5366,6 +5441,198 @@
           "text"
         ],
         "title": "PassageInput",
+        "type": "object"
+      },
+      "PasskeyAddedResponse": {
+        "properties": {
+          "passkey": {
+            "$ref": "#/components/schemas/PasskeyInfo"
+          },
+          "recovery_codes": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Shown once, when the first passkey switches the second step on",
+            "title": "Recovery Codes"
+          },
+          "session": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LoginResponse"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A new session for this client when every other one was signed out"
+          }
+        },
+        "required": [
+          "passkey"
+        ],
+        "title": "PasskeyAddedResponse",
+        "type": "object"
+      },
+      "PasskeyInfo": {
+        "properties": {
+          "created": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "last_used": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Used"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "origin": {
+            "description": "The address this passkey works at",
+            "title": "Origin",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "origin"
+        ],
+        "title": "PasskeyInfo",
+        "type": "object"
+      },
+      "PasskeyListResponse": {
+        "properties": {
+          "available": {
+            "description": "Whether passkeys can be managed: only for a stored login",
+            "title": "Available",
+            "type": "boolean"
+          },
+          "max_passkeys": {
+            "default": 0,
+            "title": "Max Passkeys",
+            "type": "integer"
+          },
+          "passkeys": {
+            "items": {
+              "$ref": "#/components/schemas/PasskeyInfo"
+            },
+            "title": "Passkeys",
+            "type": "array"
+          },
+          "recovery_codes_left": {
+            "default": 0,
+            "title": "Recovery Codes Left",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "available"
+        ],
+        "title": "PasskeyListResponse",
+        "type": "object"
+      },
+      "PasskeyRegistrationOptionsResponse": {
+        "properties": {
+          "options": {
+            "additionalProperties": true,
+            "description": "WebAuthn creation options for navigator.credentials.create()",
+            "title": "Options",
+            "type": "object"
+          },
+          "registration_token": {
+            "title": "Registration Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "registration_token",
+          "options"
+        ],
+        "title": "PasskeyRegistrationOptionsResponse",
+        "type": "object"
+      },
+      "PasskeyRegistrationRequest": {
+        "properties": {
+          "credential": {
+            "additionalProperties": true,
+            "description": "The PublicKeyCredential from navigator.credentials.create(), as JSON",
+            "title": "Credential",
+            "type": "object"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A label, e.g. the device",
+            "title": "Name"
+          },
+          "registration_token": {
+            "maxLength": 200,
+            "title": "Registration Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "registration_token",
+          "credential"
+        ],
+        "title": "PasskeyRegistrationRequest",
+        "type": "object"
+      },
+      "PasskeySignInRequest": {
+        "properties": {
+          "credential": {
+            "additionalProperties": true,
+            "description": "The PublicKeyCredential from navigator.credentials.get(), as JSON",
+            "title": "Credential",
+            "type": "object"
+          },
+          "second_step_token": {
+            "maxLength": 200,
+            "title": "Second Step Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "second_step_token",
+          "credential"
+        ],
+        "title": "PasskeySignInRequest",
         "type": "object"
       },
       "PodcastEpisodeResponse": {
@@ -6525,6 +6792,43 @@
         "title": "RecentlyViewedResponse",
         "type": "object"
       },
+      "RecoveryCodeSignInRequest": {
+        "properties": {
+          "code": {
+            "description": "One unused recovery code",
+            "maxLength": 100,
+            "title": "Code",
+            "type": "string"
+          },
+          "second_step_token": {
+            "maxLength": 200,
+            "title": "Second Step Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "second_step_token",
+          "code"
+        ],
+        "title": "RecoveryCodeSignInRequest",
+        "type": "object"
+      },
+      "RecoveryCodesResponse": {
+        "properties": {
+          "recovery_codes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Recovery Codes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "recovery_codes"
+        ],
+        "title": "RecoveryCodesResponse",
+        "type": "object"
+      },
       "RegisterModelData": {
         "description": "A model to register with user-specified type.",
         "properties": {
@@ -6828,6 +7132,48 @@
           "search_type"
         ],
         "title": "SearchResponse",
+        "type": "object"
+      },
+      "SecondStepChallenge": {
+        "description": "Sent instead of a session when the login has passkeys.",
+        "properties": {
+          "expires_in": {
+            "description": "Seconds the token stays valid",
+            "title": "Expires In",
+            "type": "integer"
+          },
+          "passkey_options": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "WebAuthn request options for navigator.credentials.get(), or null when no passkey is registered for the address the page is open at",
+            "title": "Passkey Options"
+          },
+          "passkey_origins": {
+            "description": "The addresses the login's passkeys work at",
+            "items": {
+              "type": "string"
+            },
+            "title": "Passkey Origins",
+            "type": "array"
+          },
+          "token": {
+            "description": "Send it back with the passkey answer or a recovery code",
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token",
+          "expires_in"
+        ],
+        "title": "SecondStepChallenge",
         "type": "object"
       },
       "SendMessageRequest": {
@@ -10481,13 +10827,56 @@
     },
     "/api/auth/login": {
       "post": {
-        "description": "Exchange the password for a session token. When the login has a username\n(``username_required`` in GET /api/auth/status) it must be sent too.\n\nThe token is random, stored server-side as a hash and expires after\nOPEN_NOTEBOOK_SESSION_TTL_HOURS without use. Send it as\n``Authorization: Bearer <token>``. Repeated wrong attempts from one\nclient are answered with 429 and a Retry-After header.",
+        "description": "Exchange the password for a session token. When the login has a username\n(``username_required`` in GET /api/auth/status) it must be sent too.\n\nA login with passkeys answers with ``second_step`` instead of a token:\nfinish at POST /api/auth/login/passkey or /api/auth/login/recovery.\n\nThe token is random, stored server-side as a hash and expires after\nOPEN_NOTEBOOK_SESSION_TTL_HOURS without use. Send it as\n``Authorization: Bearer <token>``. Repeated wrong attempts from one\nclient are answered with 429 and a Retry-After header.",
         "operationId": "login_api_auth_login_post",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/LoginRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginStartResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Login",
+        "tags": [
+          "auth",
+          "auth"
+        ]
+      }
+    },
+    "/api/auth/login/passkey": {
+      "post": {
+        "description": "Second step of a sign-in: the passkey's answer to ``passkey_options``\nfrom POST /api/auth/login. The token works once.",
+        "operationId": "login_with_passkey_api_auth_login_passkey_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasskeySignInRequest"
               }
             }
           },
@@ -10515,7 +10904,50 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Login",
+        "summary": "Login With Passkey",
+        "tags": [
+          "auth",
+          "auth"
+        ]
+      }
+    },
+    "/api/auth/login/recovery": {
+      "post": {
+        "description": "Second step of a sign-in without a passkey: one unused recovery code.\nEach code works once.",
+        "operationId": "login_with_recovery_code_api_auth_login_recovery_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecoveryCodeSignInRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Login With Recovery Code",
         "tags": [
           "auth",
           "auth"
@@ -10539,6 +10971,210 @@
           }
         },
         "summary": "Logout",
+        "tags": [
+          "auth",
+          "auth"
+        ]
+      }
+    },
+    "/api/auth/passkeys": {
+      "get": {
+        "description": "The login's passkeys and how many recovery codes are left.",
+        "operationId": "list_passkeys_api_auth_passkeys_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PasskeyListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Passkeys",
+        "tags": [
+          "auth",
+          "auth"
+        ]
+      },
+      "post": {
+        "description": "Second half of adding a passkey. The first one switches the second step\non: every other session is signed out, this client gets a new one, and\nthe recovery codes are returned once.",
+        "operationId": "add_passkey_api_auth_passkeys_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasskeyRegistrationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PasskeyAddedResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Passkey",
+        "tags": [
+          "auth",
+          "auth"
+        ]
+      }
+    },
+    "/api/auth/passkeys/options": {
+      "post": {
+        "description": "First half of adding a passkey: options for navigator.credentials.create().\nThe passkey will work at the address the page is open at (the request's\nOrigin), which must be https or localhost.",
+        "operationId": "passkey_registration_options_api_auth_passkeys_options_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CurrentPasswordRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PasskeyRegistrationOptionsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Passkey Registration Options",
+        "tags": [
+          "auth",
+          "auth"
+        ]
+      }
+    },
+    "/api/auth/passkeys/{passkey_id}/remove": {
+      "post": {
+        "description": "Remove a passkey. Signs every session out and answers with a new one for\nthis client. Removing the last one switches the second step off.",
+        "operationId": "remove_passkey_api_auth_passkeys__passkey_id__remove_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "passkey_id",
+            "required": true,
+            "schema": {
+              "title": "Passkey Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CurrentPasswordRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove Passkey",
+        "tags": [
+          "auth",
+          "auth"
+        ]
+      }
+    },
+    "/api/auth/recovery-codes": {
+      "post": {
+        "description": "Replace the recovery codes. The old ones stop working.",
+        "operationId": "new_recovery_codes_api_auth_recovery_codes_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CurrentPasswordRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecoveryCodesResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "New Recovery Codes",
         "tags": [
           "auth",
           "auth"

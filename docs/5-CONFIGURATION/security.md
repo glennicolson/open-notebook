@@ -124,6 +124,40 @@ What to know:
 - [Backups](backup-restore.md) contain the hash, not the password. Restoring a backup keeps the login the installation has now; an installation without one takes the backup's.
 - If the database cannot be reached, the API answers `503` rather than letting requests through.
 
+### Passkeys: a second step
+
+A stored login can ask for a **passkey** after the password: Touch ID or Face ID, Windows Hello, a phone, or a security key. While at least one passkey is registered, the password alone does not sign in, so a password that leaked or was guessed is not enough.
+
+**Adding one.** Open Settings → Passkeys **at the address you use every day**, enter the current password, give the passkey a name and choose *Add a passkey*. The browser asks for your fingerprint, face or key.
+
+- With the first passkey the app shows **ten recovery codes, once**. Save them somewhere other than the device that holds the passkey (a password manager, a printout). Each code signs in one time, after the password, when no passkey is at hand.
+- Adding the first passkey signs every other device out. Add a second passkey on another device if you can: it is the comfortable spare.
+
+**Where passkeys work.** Browsers offer them only on `https://` pages and on `http://localhost`. A passkey also belongs to the address it was added at: one added at `https://notebook.example.com` does not work at `http://localhost:8502` or at another name for the same server. Settings shows the address next to each passkey. At any other address the sign-in page says where the passkeys work and takes a recovery code instead. If you open the app as `http://192.168.x.x:8502`, put it behind HTTPS first ([reverse proxy](reverse-proxy.md)).
+
+**Signing in.** Username and password as before; then the browser asks for the passkey by itself. *Use a recovery code instead* is under the button.
+
+**Removing one.** Settings → Passkeys → *Remove*, with the current password. Every device is signed out, because a lost device is the usual reason. Removing the last passkey switches the second step off and deletes the recovery codes.
+
+**Lost every passkey and the codes?** From a terminal on the server:
+
+```bash
+make login-passkeys-off
+# Docker
+docker compose exec open_notebook uv run python scripts/login.py passkeys-off
+```
+
+That removes all passkeys and recovery codes and signs everyone out; the password then signs in alone again. `make login-status` lists the passkeys.
+
+What to know:
+
+- The server stores a public key per passkey and hashes of the recovery codes. Neither can be used to sign in. [Backups](backup-restore.md) contain the same, and a restore keeps the passkeys the installation has now.
+- A wrong passkey answer or recovery code counts toward the [lockout](#failed-login-lockout), like a wrong password.
+- Passkeys belong to the stored login. A password in the configuration (below) takes precedence over it and is not asked for a passkey.
+- Scripts that sign in at `POST /api/auth/login` with the password get no session once a passkey exists. Use the configured password for automation.
+
+Design and rationale: [ADR-026](../7-DEVELOPMENT/decisions/ADR-026-passkeys-as-second-step.md).
+
 ### A password in the configuration
 
 Use this when the login must come from the deployment's configuration (an unattended install, a Docker secret, the MCP server). The password then sits in that configuration as plain text; anyone who can read the file has the login. Without `OPEN_NOTEBOOK_PASSWORD` (or `OPEN_NOTEBOOK_PASSWORD_FILE`) and without a stored login, authentication is off. While the password is unset, the API logs a warning at startup and the **Settings** page shows a banner.
@@ -338,6 +372,7 @@ services:
 | Password in transit | Sent in the login request (and on every request by clients that still use it as the bearer token): use HTTPS |
 | Session token in the browser | Stored in `localStorage` until Sign Out or expiry; readable by anyone with access to that browser profile |
 | Sessions | One shared login, so sessions are not tied to a person; no list of active sessions in the UI |
+| Second step | Passkeys only, for the stored login only, and only at `https` or `localhost` addresses; no authenticator-app codes |
 | Stored login | The hash is in the database and in backups: protect both, and choose a password that is not guessable offline |
 | Rate limiting, lockout | Failed logins only, per client address, in memory |
 | Audit log | None |
@@ -351,6 +386,14 @@ For single sign-on, per-user access or rate limiting, put an authenticating prox
 ### I forgot the password
 
 With a stored login, set a new one from a terminal on the server: `make login` (Docker: `docker compose exec open_notebook uv run python scripts/login.py set`). With a configured password, read or change `OPEN_NOTEBOOK_PASSWORD` in the configuration.
+
+### I lost the device with my passkey
+
+Sign in with the password and one of the recovery codes, then remove the passkey in Settings → Passkeys and add a new one. Without a code, run `make login-passkeys-off` on the server ([Passkeys](#passkeys-a-second-step)).
+
+### The passkey prompt does not appear, or says there is no passkey
+
+The page must be open at the address the passkey was added at, over `https` (or at `localhost`). Settings → Passkeys shows that address. A browser profile or device that does not hold the passkey cannot answer: use a recovery code, or add a passkey on that device once you are in.
 
 ### The login keeps failing
 

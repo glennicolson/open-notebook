@@ -8,6 +8,13 @@ vi.mock('@/lib/api/client', () => ({
   default: { get: vi.fn() },
 }))
 
+const createPasskey = vi.hoisted(() => vi.fn())
+vi.mock('@/lib/webauthn', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/webauthn')>()),
+  createPasskey,
+}))
+
+import { PasskeyError } from '@/lib/webauthn'
 import { useAuthStore } from './auth-store'
 
 const PASSWORD = 'correct horse battery staple'
@@ -40,6 +47,7 @@ beforeEach(() => {
     isCheckingAuth: false,
     authRequired: true,
     usernameRequired: false,
+    secondStep: null,
   })
 })
 
@@ -291,5 +299,189 @@ describe('auth store: creating and changing the login', () => {
     expect(await change()).toEqual({ ok: false, status: 0 })
     expect(useAuthStore.getState().token).toBe(SESSION_TOKEN)
     expect(useAuthStore.getState().isAuthenticated).toBe(true)
+  })
+})
+
+describe('auth store: the passkey step of signing in', () => {
+  const STEP = {
+    token: 'onc_second_step',
+    expires_in: 300,
+    passkey_options: { challenge: 'BAUG', rpId: 'notebook.example.com' },
+    passkey_origins: ['https://notebook.example.com'],
+  }
+
+  async function passwordAccepted() {
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse(200, { token: null, token_type: 'bearer', second_step: STEP })
+    )
+    return useAuthStore.getState().login(PASSWORD, 'morgan')
+  }
+
+  it('is not signed in after the password alone', async () => {
+    const before = Date.now()
+    expect(await passwordAccepted()).toBe(false)
+
+    const state = useAuthStore.getState()
+    expect(state.isAuthenticated).toBe(false)
+    expect(state.token).toBeNull()
+    expect(state.error).toBeNull()
+    expect(state.secondStep?.token).toBe('onc_second_step')
+    expect(state.secondStep?.passkeyOptions).toEqual(STEP.passkey_options)
+    expect(state.secondStep?.passkeyOrigins).toEqual(['https://notebook.example.com'])
+    expect(state.secondStep?.expiresAt).toBeGreaterThanOrEqual(before + 300_000)
+    // Nothing of the half-finished sign-in is kept in the browser.
+    expect(storedAuth()).not.toContain('onc_second_step')
+  })
+
+  it('signs in with the answer of the passkey', async () => {
+    await passwordAccepted()
+    fetchMock.mockResolvedValueOnce(jsonResponse(200, { token: SESSION_TOKEN }))
+
+    const result = await useAuthStore.getState().finishWithPasskey({ id: 'CgsM' })
+
+    expect(result).toEqual({ ok: true })
+    const [url, init] = fetchMock.mock.calls[1]
+    expect(url).toBe('http://api.test/api/auth/login/passkey')
+    expect(JSON.parse(init.body)).toEqual({
+      second_step_token: 'onc_second_step',
+      credential: { id: 'CgsM' },
+    })
+    const state = useAuthStore.getState()
+    expect(state.token).toBe(SESSION_TOKEN)
+    expect(state.isAuthenticated).toBe(true)
+    expect(state.secondStep).toBeNull()
+  })
+
+  it('signs in with a recovery code, and keeps the step open after a typo', async () => {
+    await passwordAccepted()
+    fetchMock.mockResolvedValueOnce(jsonResponse(401, { detail: 'The recovery code is not correct.' }))
+
+    const typo = await useAuthStore.getState().finishWithRecoveryCode('aaaa-bbbb-cccc-dddd')
+    expect(typo.ok).toBe(false)
+    expect(typo.status).toBe(401)
+    expect(useAuthStore.getState().secondStep).not.toBeNull()
+
+    fetchMock.mockResolvedValueOnce(jsonResponse(200, { token: SESSION_TOKEN }))
+    const result = await useAuthStore.getState().finishWithRecoveryCode('abcd-efgh-jkmn-pqrs')
+    expect(result).toEqual({ ok: true })
+    expect(JSON.parse(fetchMock.mock.calls[2][1].body)).toEqual({
+      second_step_token: 'onc_second_step',
+      code: 'abcd-efgh-jkmn-pqrs',
+    })
+    expect(useAuthStore.getState().token).toBe(SESSION_TOKEN)
+  })
+
+  it('passes the lockout on', async () => {
+    await passwordAccepted()
+    fetchMock.mockResolvedValueOnce(jsonResponse(429, { detail: 'slow down' }, { 'Retry-After': '30' }))
+    const result = await useAuthStore.getState().finishWithRecoveryCode('nope')
+    expect(result).toMatchObject({ ok: false, status: 429, retryAfterSeconds: 30 })
+  })
+
+  it('goes back to the password form', async () => {
+    await passwordAccepted()
+    useAuthStore.getState().cancelSecondStep('too slow')
+    expect(useAuthStore.getState().secondStep).toBeNull()
+    expect(useAuthStore.getState().error).toBe('too slow')
+  })
+
+  it('does nothing without a step to finish', async () => {
+    expect(await useAuthStore.getState().finishWithPasskey({})).toEqual({ ok: false, status: 401 })
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('a new attempt forgets the previous step', async () => {
+    await passwordAccepted()
+    fetchMock.mockResolvedValueOnce(jsonResponse(401, { detail: 'no' }))
+    await useAuthStore.getState().login('wrong')
+    expect(useAuthStore.getState().secondStep).toBeNull()
+  })
+})
+
+describe('auth store: managing passkeys', () => {
+  beforeEach(() => {
+    createPasskey.mockReset()
+    useAuthStore.setState({ token: 'ons_old_session', isAuthenticated: true })
+  })
+
+  it('registers the first passkey and adopts the new session', async () => {
+    fetchMock
+      .mockResolvedValueOnce(
+        jsonResponse(200, { registration_token: 'onc_reg', options: { challenge: 'BAUG' } })
+      )
+      .mockResolvedValueOnce(
+        jsonResponse(200, {
+          passkey: { id: 'p1', name: 'Laptop', origin: 'https://notebook.example.com' },
+          recovery_codes: ['abcd-efgh-jkmn-pqrs'],
+          session: { token: SESSION_TOKEN },
+        })
+      )
+    createPasskey.mockResolvedValue({ id: 'CgsM' })
+
+    const result = await useAuthStore.getState().addPasskey(PASSWORD, 'Laptop')
+
+    expect(result).toEqual({ ok: true, recoveryCodes: ['abcd-efgh-jkmn-pqrs'] })
+    const [optionsUrl, optionsInit] = fetchMock.mock.calls[0]
+    expect(optionsUrl).toBe('http://api.test/api/auth/passkeys/options')
+    expect(optionsInit.headers.Authorization).toBe('Bearer ons_old_session')
+    expect(JSON.parse(optionsInit.body)).toEqual({ current_password: PASSWORD })
+    expect(createPasskey).toHaveBeenCalledWith({ challenge: 'BAUG' })
+    const [addUrl, addInit] = fetchMock.mock.calls[1]
+    expect(addUrl).toBe('http://api.test/api/auth/passkeys')
+    // The password proved who is asking once; it is not sent again.
+    expect(JSON.parse(addInit.body)).toEqual({
+      registration_token: 'onc_reg',
+      credential: { id: 'CgsM' },
+      name: 'Laptop',
+    })
+    expect(useAuthStore.getState().token).toBe(SESSION_TOKEN)
+    expect(storedAuth()).not.toContain(PASSWORD)
+    expect(storedAuth()).not.toContain('abcd-efgh')
+  })
+
+  it('keeps the session when another passkey is added', async () => {
+    fetchMock
+      .mockResolvedValueOnce(jsonResponse(200, { registration_token: 'onc_reg', options: {} }))
+      .mockResolvedValueOnce(
+        jsonResponse(200, { passkey: { id: 'p2' }, recovery_codes: null, session: null })
+      )
+    createPasskey.mockResolvedValue({ id: 'x' })
+
+    const result = await useAuthStore.getState().addPasskey(PASSWORD, 'Phone')
+
+    expect(result).toEqual({ ok: true, recoveryCodes: undefined })
+    expect(useAuthStore.getState().token).toBe('ons_old_session')
+  })
+
+  it('stops at a wrong password, before the browser is asked', async () => {
+    fetchMock.mockResolvedValueOnce(jsonResponse(401, { detail: 'no' }))
+    const result = await useAuthStore.getState().addPasskey('wrong', 'Laptop')
+    expect(result).toMatchObject({ ok: false, status: 401 })
+    expect(createPasskey).not.toHaveBeenCalled()
+    expect(useAuthStore.getState().token).toBe('ons_old_session')
+  })
+
+  it('reports a closed prompt without calling the server again', async () => {
+    fetchMock.mockResolvedValueOnce(jsonResponse(200, { registration_token: 'onc_reg', options: {} }))
+    createPasskey.mockRejectedValue(new PasskeyError('cancelled'))
+    const result = await useAuthStore.getState().addPasskey(PASSWORD, 'Laptop')
+    expect(result).toEqual({ ok: false, passkeyError: 'cancelled' })
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('removes a passkey and adopts the new session', async () => {
+    fetchMock.mockResolvedValueOnce(jsonResponse(200, { token: SESSION_TOKEN }))
+    const result = await useAuthStore.getState().removePasskey('p/1', PASSWORD)
+    expect(result).toEqual({ ok: true })
+    expect(fetchMock.mock.calls[0][0]).toBe('http://api.test/api/auth/passkeys/p%2F1/remove')
+    expect(useAuthStore.getState().token).toBe(SESSION_TOKEN)
+  })
+
+  it('returns new recovery codes without storing them', async () => {
+    fetchMock.mockResolvedValueOnce(jsonResponse(200, { recovery_codes: ['wxyz-wxyz-wxyz-wxyz'] }))
+    const result = await useAuthStore.getState().newRecoveryCodes(PASSWORD)
+    expect(result).toEqual({ ok: true, recoveryCodes: ['wxyz-wxyz-wxyz-wxyz'] })
+    expect(fetchMock.mock.calls[0][0]).toBe('http://api.test/api/auth/recovery-codes')
+    expect(storedAuth()).not.toContain('wxyz')
   })
 })

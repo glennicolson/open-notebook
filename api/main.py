@@ -391,6 +391,10 @@ app.add_middleware(
         "/redoc",
         "/api/auth/status",
         "/api/auth/login",
+        # The second step of a sign-in: each needs the token the password
+        # step handed out, and a passkey answer or an unused recovery code.
+        "/api/auth/login/passkey",
+        "/api/auth/login/recovery",
         # Creating the first login: guarded by the one-time setup code, and
         # refused once a login exists.
         "/api/auth/setup",

@@ -63,7 +63,7 @@ Two checks run before anything is changed:
 
 The archive is also verified against its manifest. If a file is missing, added or changed, restore stops before touching the database. If the database import itself fails, the previous database is put back.
 
-**The login is kept.** A [stored login](security.md#the-stored-login) belongs to the installation: restoring a backup does not bring back an older password or switch the login off, and the app keeps asking for the current login while the database is being replaced. An installation that has no login takes the one in the backup. You are signed out by a restore and sign in again with the current login.
+**The login is kept.** A [stored login](security.md#the-stored-login) belongs to the installation, together with its [passkeys and recovery codes](security.md#passkeys-a-second-step): restoring a backup does not bring back an older password, removed passkeys or used codes, and does not switch the login or its second step off, and the app keeps asking for the current login while the database is being replaced. An installation that has no login takes the one in the backup. You are signed out by a restore and sign in again with the current login.
 
 > **Restart after every restore.** Restoring replaces the database underneath the running app. The API keeps working, but the background worker stops receiving jobs until it is restarted: source processing, embedding, podcasts and new backups stay queued. Restart Open Notebook (`docker compose restart`, or `make stop-all && make start-all`) once the restore has finished. The restore result repeats this.
 

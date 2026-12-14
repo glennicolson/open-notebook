@@ -7,6 +7,8 @@ Run from the repository root with the same environment the API uses
     uv run python scripts/login.py set       # create it, or reset a forgotten password
     uv run python scripts/login.py status
     uv run python scripts/login.py remove    # turn the login off again
+    uv run python scripts/login.py passkeys-off   # lost the passkey device:
+                                                  # sign in with the password alone again
 
 `set` asks for the username and the password; the password is never taken
 from the command line, where the shell history and the process list would
@@ -64,7 +66,7 @@ def _read_credentials(args: argparse.Namespace) -> tuple[str, str]:
 
 
 async def _run(args: argparse.Namespace) -> int:
-    from api import auth_login
+    from api import auth_login, auth_passkeys
     from open_notebook.exceptions import OpenNotebookError
 
     try:
@@ -76,6 +78,17 @@ async def _run(args: argparse.Namespace) -> int:
             elif config.source == auth_login.SOURCE_DATABASE:
                 print(f"Login required. Username: {config.username}")
                 print("Stored in the database; the password is kept as a hash.")
+                passkeys = await auth_passkeys.list_passkeys()
+                if passkeys:
+                    codes = await auth_passkeys.recovery_codes_left()
+                    print(
+                        f"Second step: {len(passkeys)} passkey(s), "
+                        f"{codes} recovery code(s) left."
+                    )
+                    for passkey in passkeys:
+                        print(f"  - {passkey.name} ({passkey.origin})")
+                else:
+                    print("Second step: off (no passkey).")
             else:
                 print("Login required, set with OPEN_NOTEBOOK_PASSWORD.")
                 if stored is not None:
@@ -110,6 +123,27 @@ async def _run(args: argparse.Namespace) -> int:
             if auth_login.environment_login() is not None:
                 print(ENVIRONMENT_NOTE)
             return 0
+
+        if args.command == "passkeys-off":
+            if not args.yes:
+                if not sys.stdin.isatty():
+                    raise SystemExit("Pass --yes to remove the passkeys unattended.")
+                answer = input(
+                    "Remove every passkey and recovery code? Signing in will "
+                    "take the password alone. [y/N] "
+                )
+                if answer.strip().lower() not in ("y", "yes"):
+                    print("Nothing changed.")
+                    return 1
+            removed = await auth_passkeys.remove_all()
+            if removed:
+                print(
+                    f"Removed {removed} passkey(s) and the recovery codes. "
+                    "Everyone was signed out; the password alone signs in now."
+                )
+            else:
+                print("There were no passkeys.")
+            return 0
     except OpenNotebookError as e:
         print(f"Error: {e}", file=sys.stderr)
         return 2
@@ -129,6 +163,10 @@ def main() -> int:
     commands.add_parser("status", help="say whether a login is set")
     remove_parser = commands.add_parser("remove", help="turn the login off")
     remove_parser.add_argument("--yes", action="store_true", help="do not ask")
+    passkeys_parser = commands.add_parser(
+        "passkeys-off", help="remove the passkeys: sign in with the password alone"
+    )
+    passkeys_parser.add_argument("--yes", action="store_true", help="do not ask")
     return asyncio.run(_run(parser.parse_args()))
 
 

@@ -253,7 +253,7 @@ restore:
 
 # The login (username + password, stored in the database as a hash).
 # Docs: docs/5-CONFIGURATION/security.md
-.PHONY: login login-status login-remove
+.PHONY: login login-status login-remove login-passkeys-off
 login:
 	@uv run python scripts/login.py set
 
@@ -262,6 +262,10 @@ login-status:
 
 login-remove:
 	@uv run python scripts/login.py remove
+
+# Lost the device with the passkey: sign in with the password alone again
+login-passkeys-off:
+	@uv run python scripts/login.py passkeys-off
 
 # === Cleanup ===
 clean-cache:

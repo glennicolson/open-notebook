@@ -43,6 +43,7 @@ from open_notebook.config import (
 from open_notebook.database.batch import repo_query_all
 from open_notebook.database.repository import (
     db_connection,
+    ensure_record_id,
     get_database_name,
     get_database_namespace,
     get_database_password,
@@ -656,24 +657,41 @@ async def _fail_interrupted_jobs() -> int:
         return 0
 
 
+# The second step of the login (api/auth_passkeys.py) is kept with it.
+_SECOND_STEP_TABLES = ("auth_passkey", "auth_recovery_code")
+
+
 async def _current_login() -> Optional[Dict[str, Any]]:
-    """The stored login (api/auth_login.py, table auth_login), if there is one."""
+    """
+    The stored login (api/auth_login.py, table auth_login), if there is one,
+    with its passkeys and recovery codes.
+    """
     try:
         rows = await repo_query(
             "SELECT username, password_hash FROM type::thing('auth_login', 'main')"
         )
+        row = rows[0] if rows else None
+        if not isinstance(row, dict) or not row.get("password_hash"):
+            return None
+        second_step = {
+            table: await repo_query(f"SELECT * FROM {table}")
+            for table in _SECOND_STEP_TABLES
+        }
     except Exception as e:
         logger.warning(f"Could not read the current login before restoring: {e}")
         return None
-    row = rows[0] if rows else None
-    if not isinstance(row, dict) or not row.get("password_hash"):
-        return None
-    return {"username": row.get("username"), "password_hash": row["password_hash"]}
+    return {
+        "username": row.get("username"),
+        "password_hash": row["password_hash"],
+        "second_step": second_step,
+    }
 
 
 async def _keep_login(login_before: Optional[Dict[str, Any]]) -> bool:
     """
-    Put the login this installation had before the restore back in place.
+    Put the login this installation had before the restore back in place,
+    passkeys and recovery codes included: an old backup must not bring back
+    an old password, nor switch the second step off or on.
 
     Returns True when the backup carried a different login that was replaced.
     An installation without a login takes the backup's, so a restore onto a
@@ -685,9 +703,32 @@ async def _keep_login(login_before: Optional[Dict[str, Any]]) -> bool:
     await repo_query(
         "UPSERT type::thing('auth_login', 'main') SET username = $username, "
         "password_hash = $password_hash, updated = time::now()",
-        login_before,
+        {
+            "username": login_before["username"],
+            "password_hash": login_before["password_hash"],
+        },
     )
-    return restored is not None and restored != login_before
+    for table, rows in (login_before.get("second_step") or {}).items():
+        await repo_query(f"DELETE {table} RETURN NONE")
+        # An unset optional field reads back as None, which is not a value
+        # the schema accepts on the way in, and the id reads back as text.
+        kept = [
+            {
+                key: ensure_record_id(value) if key == "id" else value
+                for key, value in row.items()
+                if value is not None
+            }
+            for row in rows
+            if isinstance(row, dict)
+        ]
+        if kept:
+            await repo_query(f"INSERT INTO {table} $rows RETURN NONE", {"rows": kept})
+    await repo_query("DELETE auth_challenge RETURN NONE")
+
+    def identity(login: Dict[str, Any]) -> tuple:
+        return login.get("username"), login.get("password_hash")
+
+    return restored is not None and identity(restored) != identity(login_before)
 
 
 async def restore_backup(

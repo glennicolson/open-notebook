@@ -220,12 +220,57 @@ export interface paths {
          * @description Exchange the password for a session token. When the login has a username
          *     (``username_required`` in GET /api/auth/status) it must be sent too.
          *
+         *     A login with passkeys answers with ``second_step`` instead of a token:
+         *     finish at POST /api/auth/login/passkey or /api/auth/login/recovery.
+         *
          *     The token is random, stored server-side as a hash and expires after
          *     OPEN_NOTEBOOK_SESSION_TTL_HOURS without use. Send it as
          *     ``Authorization: Bearer <token>``. Repeated wrong attempts from one
          *     client are answered with 429 and a Retry-After header.
          */
         post: operations["login_api_auth_login_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/login/passkey": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Login With Passkey
+         * @description Second step of a sign-in: the passkey's answer to ``passkey_options``
+         *     from POST /api/auth/login. The token works once.
+         */
+        post: operations["login_with_passkey_api_auth_login_passkey_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/login/recovery": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Login With Recovery Code
+         * @description Second step of a sign-in without a passkey: one unused recovery code.
+         *     Each code works once.
+         */
+        post: operations["login_with_recovery_code_api_auth_login_recovery_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -249,6 +294,95 @@ export interface paths {
          *     to revoke and gets ``revoked: false``.
          */
         post: operations["logout_api_auth_logout_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/passkeys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Passkeys
+         * @description The login's passkeys and how many recovery codes are left.
+         */
+        get: operations["list_passkeys_api_auth_passkeys_get"];
+        put?: never;
+        /**
+         * Add Passkey
+         * @description Second half of adding a passkey. The first one switches the second step
+         *     on: every other session is signed out, this client gets a new one, and
+         *     the recovery codes are returned once.
+         */
+        post: operations["add_passkey_api_auth_passkeys_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/passkeys/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Passkey Registration Options
+         * @description First half of adding a passkey: options for navigator.credentials.create().
+         *     The passkey will work at the address the page is open at (the request's
+         *     Origin), which must be https or localhost.
+         */
+        post: operations["passkey_registration_options_api_auth_passkeys_options_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/passkeys/{passkey_id}/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Remove Passkey
+         * @description Remove a passkey. Signs every session out and answers with a new one for
+         *     this client. Removing the last one switches the second step off.
+         */
+        post: operations["remove_passkey_api_auth_passkeys__passkey_id__remove_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/recovery-codes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * New Recovery Codes
+         * @description Replace the recovery codes. The old ones stop working.
+         */
+        post: operations["new_recovery_codes_api_auth_recovery_codes_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4334,6 +4468,11 @@ export interface components {
             /** Updated */
             updated: string;
         };
+        /** CurrentPasswordRequest */
+        CurrentPasswordRequest: {
+            /** Current Password */
+            current_password: string;
+        };
         /** DailyStat */
         DailyStat: {
             /** Again */
@@ -4979,6 +5118,35 @@ export interface components {
             /** Username */
             username: string;
         };
+        /**
+         * LoginStartResponse
+         * @description Answer of POST /api/auth/login: a session, or the second step to take.
+         */
+        LoginStartResponse: {
+            /**
+             * Expires At
+             * @description When the session expires unless it is used again
+             */
+            expires_at?: string | null;
+            /**
+             * Expires In
+             * @description Session lifetime in seconds
+             */
+            expires_in?: number | null;
+            /** @description Present when the password was right and a passkey is needed */
+            second_step?: components["schemas"]["SecondStepChallenge"] | null;
+            /**
+             * Token
+             * @description Session token; absent while a second step is pending
+             */
+            token?: string | null;
+            /**
+             * Token Type
+             * @description Always 'bearer'
+             * @default bearer
+             */
+            token_type?: string;
+        };
         /** LogoutResponse */
         LogoutResponse: {
             /**
@@ -5375,6 +5543,94 @@ export interface components {
             text: string;
             /** Title */
             title?: string | null;
+        };
+        /** PasskeyAddedResponse */
+        PasskeyAddedResponse: {
+            passkey: components["schemas"]["PasskeyInfo"];
+            /**
+             * Recovery Codes
+             * @description Shown once, when the first passkey switches the second step on
+             */
+            recovery_codes?: string[] | null;
+            /** @description A new session for this client when every other one was signed out */
+            session?: components["schemas"]["LoginResponse"] | null;
+        };
+        /** PasskeyInfo */
+        PasskeyInfo: {
+            /** Created */
+            created?: string | null;
+            /** Id */
+            id: string;
+            /** Last Used */
+            last_used?: string | null;
+            /** Name */
+            name: string;
+            /**
+             * Origin
+             * @description The address this passkey works at
+             */
+            origin: string;
+        };
+        /** PasskeyListResponse */
+        PasskeyListResponse: {
+            /**
+             * Available
+             * @description Whether passkeys can be managed: only for a stored login
+             */
+            available: boolean;
+            /**
+             * Max Passkeys
+             * @default 0
+             */
+            max_passkeys?: number;
+            /** Passkeys */
+            passkeys?: components["schemas"]["PasskeyInfo"][];
+            /**
+             * Recovery Codes Left
+             * @default 0
+             */
+            recovery_codes_left?: number;
+        };
+        /** PasskeyRegistrationOptionsResponse */
+        PasskeyRegistrationOptionsResponse: {
+            /**
+             * Options
+             * @description WebAuthn creation options for navigator.credentials.create()
+             */
+            options: {
+                [key: string]: unknown;
+            };
+            /** Registration Token */
+            registration_token: string;
+        };
+        /** PasskeyRegistrationRequest */
+        PasskeyRegistrationRequest: {
+            /**
+             * Credential
+             * @description The PublicKeyCredential from navigator.credentials.create(), as JSON
+             */
+            credential: {
+                [key: string]: unknown;
+            };
+            /**
+             * Name
+             * @description A label, e.g. the device
+             */
+            name?: string | null;
+            /** Registration Token */
+            registration_token: string;
+        };
+        /** PasskeySignInRequest */
+        PasskeySignInRequest: {
+            /**
+             * Credential
+             * @description The PublicKeyCredential from navigator.credentials.get(), as JSON
+             */
+            credential: {
+                [key: string]: unknown;
+            };
+            /** Second Step Token */
+            second_step_token: string;
         };
         /** PodcastEpisodeResponse */
         PodcastEpisodeResponse: {
@@ -5849,6 +6105,21 @@ export interface components {
              */
             type: "notebook" | "source";
         };
+        /** RecoveryCodeSignInRequest */
+        RecoveryCodeSignInRequest: {
+            /**
+             * Code
+             * @description One unused recovery code
+             */
+            code: string;
+            /** Second Step Token */
+            second_step_token: string;
+        };
+        /** RecoveryCodesResponse */
+        RecoveryCodesResponse: {
+            /** Recovery Codes */
+            recovery_codes: string[];
+        };
         /**
          * RegisterModelData
          * @description A model to register with user-specified type.
@@ -6004,6 +6275,34 @@ export interface components {
              * @description Total number of results
              */
             total_count: number;
+        };
+        /**
+         * SecondStepChallenge
+         * @description Sent instead of a session when the login has passkeys.
+         */
+        SecondStepChallenge: {
+            /**
+             * Expires In
+             * @description Seconds the token stays valid
+             */
+            expires_in: number;
+            /**
+             * Passkey Options
+             * @description WebAuthn request options for navigator.credentials.get(), or null when no passkey is registered for the address the page is open at
+             */
+            passkey_options?: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Passkey Origins
+             * @description The addresses the login's passkeys work at
+             */
+            passkey_origins?: string[];
+            /**
+             * Token
+             * @description Send it back with the passkey answer or a recovery code
+             */
+            token: string;
         };
         /** SendMessageRequest */
         SendMessageRequest: {
@@ -7681,6 +7980,72 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    "application/json": components["schemas"]["LoginStartResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    login_with_passkey_api_auth_login_passkey_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasskeySignInRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoginResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    login_with_recovery_code_api_auth_login_recovery_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecoveryCodeSignInRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
                     "application/json": components["schemas"]["LoginResponse"];
                 };
             };
@@ -7711,6 +8076,160 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LogoutResponse"];
+                };
+            };
+        };
+    };
+    list_passkeys_api_auth_passkeys_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PasskeyListResponse"];
+                };
+            };
+        };
+    };
+    add_passkey_api_auth_passkeys_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasskeyRegistrationRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PasskeyAddedResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    passkey_registration_options_api_auth_passkeys_options_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CurrentPasswordRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PasskeyRegistrationOptionsResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_passkey_api_auth_passkeys__passkey_id__remove_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                passkey_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CurrentPasswordRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoginResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    new_recovery_codes_api_auth_recovery_codes_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CurrentPasswordRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecoveryCodesResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
