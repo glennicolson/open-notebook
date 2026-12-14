@@ -140,6 +140,13 @@ DATABASE_STARTUP_RETRY_MAX_DELAY_SECONDS = 5
 DATABASE_STARTUP_RETRY_PROBE_TIMEOUT_SECONDS = 5
 
 
+# Response headers a page on another origin may read. The web UI is one: it
+# is served on its own port and calls the API directly. Without this the
+# browser hides Retry-After from it, and the login page cannot say how long a
+# lockout lasts (it showed a fixed 30 seconds whatever the server answered).
+CORS_EXPOSE_HEADERS = ["Retry-After"]
+
+
 def _cors_headers(request: Request) -> dict[str, str]:
     """
     Build CORS headers for error responses.
@@ -157,6 +164,7 @@ def _cors_headers(request: Request) -> dict[str, str]:
     headers: dict[str, str] = {
         "Access-Control-Allow-Methods": "*",
         "Access-Control-Allow-Headers": "*",
+        "Access-Control-Expose-Headers": ", ".join(CORS_EXPOSE_HEADERS),
     }
     if CORS_ALLOW_CREDENTIALS:
         headers["Access-Control-Allow-Credentials"] = "true"
@@ -382,6 +390,7 @@ app.add_middleware(
     allow_credentials=CORS_ALLOW_CREDENTIALS,
     allow_methods=["*"],
     allow_headers=["*"],
+    expose_headers=CORS_EXPOSE_HEADERS,
 )
 
 

@@ -65,6 +65,7 @@ class SameHostCORSMiddleware(CORSMiddleware):
         allow_credentials: bool = False,
         allow_origin_regex: str | None = None,
         allow_same_host: bool = False,
+        expose_headers: Sequence[str] = (),
     ) -> None:
         super().__init__(
             app,
@@ -73,6 +74,7 @@ class SameHostCORSMiddleware(CORSMiddleware):
             allow_headers=allow_headers,
             allow_credentials=allow_credentials,
             allow_origin_regex=allow_origin_regex,
+            expose_headers=expose_headers,
         )
         self.allow_same_host = allow_same_host
 
