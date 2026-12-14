@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect } from 'react'
-import { Controller, useForm } from 'react-hook-form'
+import { Controller, useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 
@@ -23,6 +23,7 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import {
   Select,
   SelectContent,
@@ -33,7 +34,15 @@ import {
 import { Textarea } from '@/components/ui/textarea'
 import { Separator } from '@/components/ui/separator'
 import { ModelSelector } from '@/components/common/ModelSelector'
+import {
+  PODCAST_FORMAT_OPTIONS,
+  formatSpeakerHintKey,
+  speakersFitFormat,
+} from '@/components/podcasts/podcast-formats'
 import type { TFunction } from 'i18next'
+
+// Radix RadioGroup has no empty value; this stands for "no format".
+const DEFAULT_FORMAT = '__default__'
 
 const episodeProfileSchema = (t: TFunction) => z.object({
   name: z.string().min(1, t('podcasts.nameRequired') || 'Name is required'),
@@ -42,6 +51,8 @@ const episodeProfileSchema = (t: TFunction) => z.object({
   outline_llm: z.string().min(1, t('podcasts.outlineModelRequired') || 'Outline model is required'),
   transcript_llm: z.string().min(1, t('podcasts.transcriptModelRequired') || 'Transcript model is required'),
   language: z.string().nullable().optional(),
+  // Built-in format id; null is the default conversation. The API validates it.
+  format: z.string().nullable().optional(),
   default_briefing: z.string().min(1, t('podcasts.defaultBriefingRequired') || 'Default briefing is required'),
   num_segments: z.number()
     .int(t('podcasts.segmentsInteger') || 'Must be an integer')
@@ -89,6 +100,7 @@ export function EpisodeProfileFormDialog({
         outline_llm: initialData.outline_llm ?? '',
         transcript_llm: initialData.transcript_llm ?? '',
         language: initialData.language ?? null,
+        format: initialData.format || null,
         default_briefing: initialData.default_briefing,
         num_segments: initialData.num_segments,
         max_tokens: initialData.max_tokens ?? null,
@@ -102,6 +114,7 @@ export function EpisodeProfileFormDialog({
       outline_llm: '',
       transcript_llm: '',
       language: null,
+      format: null,
       default_briefing: '',
       num_segments: 5,
       max_tokens: null,
@@ -126,11 +139,21 @@ export function EpisodeProfileFormDialog({
     reset(getDefaults())
   }, [open, reset, getDefaults])
 
+  // The chosen speaker profile decides whether a format's speaker limits are
+  // met. The API only checks that when an episode is generated, so the form
+  // warns instead of blocking.
+  const selectedSpeakerId = useWatch({ control, name: 'speaker_config' })
+  const selectedSpeakerCount = speakerProfiles.find(
+    (profile) => profile.id === selectedSpeakerId
+  )?.speakers.length
+
   const onSubmit = async (values: EpisodeProfileFormValues) => {
     const payload = {
       ...values,
       description: values.description ?? '',
       language: values.language || null,
+      // Always sent, so picking the standard conversation clears a format.
+      format: values.format || null,
       max_tokens: values.max_tokens ?? null,
     }
 
@@ -267,6 +290,64 @@ export function EpisodeProfileFormDialog({
                     </p>
                   ) : null}
                 </div>
+              )}
+            />
+          </div>
+
+          <div className="space-y-4">
+            <div>
+              <h3
+                id="episode-format-heading"
+                className="text-sm font-semibold uppercase tracking-wide text-muted-foreground"
+              >
+                {t('podcasts.formatTitle')}
+              </h3>
+              <Separator className="mt-2" />
+            </div>
+            <Controller
+              control={control}
+              name="format"
+              render={({ field }) => (
+                <RadioGroup
+                  aria-labelledby="episode-format-heading"
+                  value={field.value || DEFAULT_FORMAT}
+                  onValueChange={(next) => field.onChange(next === DEFAULT_FORMAT ? null : next)}
+                >
+                  {PODCAST_FORMAT_OPTIONS.map((option) => {
+                    const value = option.id ?? DEFAULT_FORMAT
+                    const itemId = `episode-format-${value}`
+                    const hintKey = formatSpeakerHintKey(option)
+                    const isSelected = (field.value || null) === option.id
+                    const speakersMismatch =
+                      isSelected &&
+                      selectedSpeakerCount !== undefined &&
+                      !speakersFitFormat(option, selectedSpeakerCount)
+                    return (
+                      <div key={value} className="flex items-start gap-3">
+                        <RadioGroupItem
+                          value={value}
+                          id={itemId}
+                          aria-describedby={`${itemId}-desc`}
+                          className="mt-0.5"
+                        />
+                        <div className="space-y-1">
+                          <Label htmlFor={itemId} className="cursor-pointer">
+                            {t(option.labelKey)}
+                          </Label>
+                          <p id={`${itemId}-desc`} className="text-xs text-muted-foreground">
+                            {t(option.descriptionKey)}
+                            {hintKey ? ` ${t(hintKey)}` : null}
+                          </p>
+                          {speakersMismatch ? (
+                            <p className="text-xs text-warn">
+                              {t('podcasts.formatSpeakerMismatch')}
+                            </p>
+                          ) : null}
+                        </div>
+                      </div>
+                    )
+                  })}
+                </RadioGroup>
               )}
             />
           </div>

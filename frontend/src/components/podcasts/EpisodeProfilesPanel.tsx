@@ -10,6 +10,7 @@ import {
 } from '@/lib/hooks/use-podcasts'
 import { useModels } from '@/lib/hooks/use-models'
 import { EpisodeProfileFormDialog } from '@/components/podcasts/forms/EpisodeProfileFormDialog'
+import { findPodcastFormat } from '@/components/podcasts/podcast-formats'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -115,6 +116,7 @@ export function EpisodeProfilesPanel({
               profile.speaker_config
             )
             const unconfigured = needsModelSetup(profile)
+            const formatOption = findPodcastFormat(profile.format)
             const voiceModelLabel = speakerSummary?.voice_model
               ? (modelNameMap[speakerSummary.voice_model] ?? speakerSummary.voice_model)
               : null
@@ -235,6 +237,16 @@ export function EpisodeProfilesPanel({
                           {t('podcasts.language')}
                         </p>
                         <p className="text-foreground">{profile.language}</p>
+                      </div>
+                    ) : null}
+                    {profile.format ? (
+                      <div>
+                        <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                          {t('podcasts.formatTitle')}
+                        </p>
+                        <p className="text-foreground">
+                          {formatOption ? t(formatOption.labelKey) : profile.format}
+                        </p>
                       </div>
                     ) : null}
                     <div>
