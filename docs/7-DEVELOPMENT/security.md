@@ -54,7 +54,7 @@ if len(parts) > 1 and parts[1] not in allowed_directions:
 query = f"SELECT * FROM notebook ORDER BY {validated_order_by}"
 ```
 
-See `api/routers/sources.py` for the reference implementation of sort parameter validation.
+See `api/routers/sources/crud.py` for the reference implementation of sort parameter validation.
 
 ### Checklist
 

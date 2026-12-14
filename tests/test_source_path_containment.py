@@ -44,7 +44,7 @@ class TestIsSourceFileAvailableRejectsSiblingDirectoryBypass:
     ):
         real_root = tmp_path / "uploads"
         real_root.mkdir()
-        monkeypatch.setattr("api.routers.sources.UPLOADS_FOLDER", str(real_root))
+        monkeypatch.setattr("api.routers.sources.files.UPLOADS_FOLDER", str(real_root))
 
         sibling = tmp_path / "uploads_evil"
         sibling.mkdir()
@@ -59,7 +59,7 @@ class TestIsSourceFileAvailableRejectsSiblingDirectoryBypass:
     ):
         real_root = tmp_path / "uploads"
         real_root.mkdir()
-        monkeypatch.setattr("api.routers.sources.UPLOADS_FOLDER", str(real_root))
+        monkeypatch.setattr("api.routers.sources.files.UPLOADS_FOLDER", str(real_root))
 
         legit_file = real_root / "document.pdf"
         legit_file.write_bytes(b"pdf bytes")
@@ -72,7 +72,7 @@ class TestIsSourceFileAvailableRejectsSiblingDirectoryBypass:
     ):
         real_root = tmp_path / "uploads"
         real_root.mkdir()
-        monkeypatch.setattr("api.routers.sources.UPLOADS_FOLDER", str(real_root))
+        monkeypatch.setattr("api.routers.sources.files.UPLOADS_FOLDER", str(real_root))
 
         missing_file = real_root / "does-not-exist.pdf"
         source = make_source(file_path=str(missing_file))
@@ -85,7 +85,7 @@ class TestIsSourceFileAvailableRejectsSiblingDirectoryBypass:
     def test_path_traversal_outside_root_is_not_available(self, tmp_path, monkeypatch):
         root = tmp_path / "uploads"
         root.mkdir()
-        monkeypatch.setattr("api.routers.sources.UPLOADS_FOLDER", str(root))
+        monkeypatch.setattr("api.routers.sources.files.UPLOADS_FOLDER", str(root))
 
         outside = tmp_path / "outside.pdf"
         outside.write_bytes(b"not yours")
@@ -100,7 +100,7 @@ class TestResolveSourceFileRejectsSiblingDirectoryBypass:
     async def test_sibling_directory_raises_403(self, tmp_path, monkeypatch):
         real_root = tmp_path / "uploads"
         real_root.mkdir()
-        monkeypatch.setattr("api.routers.sources.UPLOADS_FOLDER", str(real_root))
+        monkeypatch.setattr("api.routers.sources.files.UPLOADS_FOLDER", str(real_root))
 
         sibling = tmp_path / "uploads_evil"
         sibling.mkdir()
@@ -123,7 +123,7 @@ class TestResolveSourceFileRejectsSiblingDirectoryBypass:
     ):
         real_root = tmp_path / "uploads"
         real_root.mkdir()
-        monkeypatch.setattr("api.routers.sources.UPLOADS_FOLDER", str(real_root))
+        monkeypatch.setattr("api.routers.sources.files.UPLOADS_FOLDER", str(real_root))
 
         legit_file = real_root / "document.pdf"
         legit_file.write_bytes(b"pdf bytes")
@@ -146,7 +146,7 @@ class TestDownloadEndpointRejectsSiblingDirectoryBypass:
     ):
         real_root = tmp_path / "uploads"
         real_root.mkdir()
-        monkeypatch.setattr("api.routers.sources.UPLOADS_FOLDER", str(real_root))
+        monkeypatch.setattr("api.routers.sources.files.UPLOADS_FOLDER", str(real_root))
 
         sibling = tmp_path / "uploads_evil"
         sibling.mkdir()

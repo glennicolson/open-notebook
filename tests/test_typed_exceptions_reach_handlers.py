@@ -54,7 +54,7 @@ CASES = [
         "/api/sources/xyz/chat/sessions",
         None,
     ),
-    ("sources", "api.routers.sources.repo_query", "GET", "/api/sources", None),
+    ("sources", "api.routers.sources.crud.repo_query", "GET", "/api/sources", None),
     ("notebooks", "api.routers.notebooks.repo_query", "GET", "/api/notebooks", None),
     ("notes", "api.routers.notes.Note.get_all", "GET", "/api/notes", None),
     ("models", "api.routers.models.Model.get_all", "GET", "/api/models", None),
@@ -168,6 +168,112 @@ class TestNotFoundErrorPropagation:
         assert response.status_code == 404
         assert response.json()["detail"] == "Credential not found"
 
+    def test_testing_a_missing_credential_returns_404(self, client):
+        """`test_credential` loaded the credential inside its catch-all, whose
+        handler then failed on names the aborted body had not bound yet: a
+        missing credential became an unhandled 500."""
+        with patch(
+            "api.credentials_service.Credential.get",
+            new=AsyncMock(side_effect=NotFoundError("Credential not found")),
+        ):
+            response = client.post("/api/credentials/credential:missing/test")
+
+        assert response.status_code == 404
+        assert response.json()["detail"] == "Credential not found"
+
+
+class TestRetryQueueErrors:
+    """Queuing the retry job sat under an inner `except Exception` with no
+    typed arm, so a typed error became "Failed to queue retry processing"."""
+
+    @staticmethod
+    def _source():
+        from unittest.mock import MagicMock
+
+        source = MagicMock()
+        source.id = "source:1"
+        source.command = None
+        source.full_text = None
+        source.asset = MagicMock(file_path=None, url="https://example.com/post")
+        return source
+
+    def test_typed_error_reaches_the_global_handler(self, client):
+        with (
+            patch(
+                "api.routers.sources.Source.get",
+                new=AsyncMock(return_value=self._source()),
+            ),
+            patch(
+                "api.routers.sources.processing.repo_query",
+                new=AsyncMock(return_value=["notebook:1"]),
+            ),
+            patch(
+                "api.routers.sources.CommandService.submit_command_job",
+                new=AsyncMock(side_effect=ConfigurationError(CONFIG_ERROR_MESSAGE)),
+            ),
+        ):
+            response = client.post("/api/sources/source:1/retry")
+
+        assert response.status_code == 422
+        assert response.json()["detail"] == CONFIG_ERROR_MESSAGE
+
+    def test_untyped_error_stays_a_sanitized_500(self, client):
+        with (
+            patch(
+                "api.routers.sources.Source.get",
+                new=AsyncMock(return_value=self._source()),
+            ),
+            patch(
+                "api.routers.sources.processing.repo_query",
+                new=AsyncMock(return_value=["notebook:1"]),
+            ),
+            patch(
+                "api.routers.sources.CommandService.submit_command_job",
+                new=AsyncMock(side_effect=RuntimeError("queue host db-primary")),
+            ),
+        ):
+            response = client.post("/api/sources/source:1/retry")
+
+        assert response.status_code == 500
+        assert response.json()["detail"] == "Failed to queue retry processing"
+
+
+class TestUploadFailureStatus:
+    """A filename the server refuses is the client's mistake (400). A failure
+    to store the file is the server's (sanitized 500), not a 400."""
+
+    def _post(self, client, side_effect):
+        from unittest.mock import MagicMock
+
+        with (
+            patch(
+                "api.routers.sources.Notebook.get",
+                new=AsyncMock(return_value=MagicMock()),
+            ),
+            patch(
+                "api.routers.sources.creation.save_uploaded_file",
+                new=AsyncMock(side_effect=side_effect),
+            ),
+        ):
+            return client.post(
+                "/api/sources",
+                data={"type": "upload", "notebooks": '["notebook:1"]'},
+                files={"file": ("notes.txt", b"hello", "text/plain")},
+            )
+
+    def test_refused_filename_is_400(self, client):
+        response = self._post(client, ValueError("Invalid filename"))
+
+        assert response.status_code == 400
+        assert response.json()["detail"] == "File upload failed"
+
+    def test_storage_failure_is_a_sanitized_500(self, client):
+        response = self._post(client, OSError(28, "No space left on /mnt/secret"))
+
+        assert response.status_code == 500
+        assert response.json()["detail"] == "Error creating source"
+        assert "/mnt/secret" not in response.text
+
 
 class TestUnsupportedTypeErrorPropagation:
     """UnsupportedTypeException maps to 415 (Unsupported Media Type) via its
@@ -178,7 +284,7 @@ class TestUnsupportedTypeErrorPropagation:
         from open_notebook.exceptions import UnsupportedTypeException
 
         with patch(
-            "api.routers.sources.repo_query",
+            "api.routers.sources.crud.repo_query",
             new=AsyncMock(
                 side_effect=UnsupportedTypeException(
                     "Unsupported file type: application/zip"
@@ -199,7 +305,7 @@ class TestUntypedExceptionsStillSanitized:
 
     def test_runtime_error_stays_generic_500(self, client):
         with patch(
-            "api.routers.sources.repo_query",
+            "api.routers.sources.crud.repo_query",
             new=AsyncMock(side_effect=RuntimeError(self.SECRET)),
         ):
             response = client.get("/api/sources")

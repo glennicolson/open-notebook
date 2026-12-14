@@ -6,7 +6,7 @@ Adding a provider used to require keeping ~6 independent dicts in sync
 frontend table). Now the backend surfaces are all derived from the
 `PROVIDERS` registry below:
 
-- `api/credentials_service.py` `PROVIDER_ENV_CONFIG` / `PROVIDER_MODALITIES`
+- `api/credentials_service/providers.py` `PROVIDER_ENV_CONFIG` / `PROVIDER_MODALITIES`
 - `open_notebook/ai/connection_tester.py` `TEST_MODELS`
 - `open_notebook/ai/model_discovery.py` `OPENAI_COMPAT_PROVIDERS`
 - `GET /api/providers` (api/routers/providers.py)

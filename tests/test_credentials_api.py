@@ -14,7 +14,7 @@ from api import credentials_service
 
 @pytest.mark.asyncio
 async def test_status_reports_when_public_example_encryption_key_is_used(monkeypatch):
-    monkeypatch.setattr(credentials_service, "PROVIDER_ENV_CONFIG", {})
+    monkeypatch.setattr(credentials_service.providers, "PROVIDER_ENV_CONFIG", {})
     monkeypatch.setenv(
         "OPEN_NOTEBOOK_ENCRYPTION_KEY", credentials_service.DEFAULT_ENCRYPTION_KEY
     )
@@ -30,7 +30,7 @@ async def test_status_reports_when_public_example_encryption_key_is_used(monkeyp
 async def test_status_does_not_flag_custom_or_file_encryption_keys(
     monkeypatch, tmp_path
 ):
-    monkeypatch.setattr(credentials_service, "PROVIDER_ENV_CONFIG", {})
+    monkeypatch.setattr(credentials_service.providers, "PROVIDER_ENV_CONFIG", {})
     monkeypatch.setenv("OPEN_NOTEBOOK_ENCRYPTION_KEY", "private-test-key")
     monkeypatch.delenv("OPEN_NOTEBOOK_ENCRYPTION_KEY_FILE", raising=False)
 
@@ -190,9 +190,13 @@ class TestCredentialModelDiscovery:
         async def fake_prepare_pinned(url, provider):
             return PinnedHttpTarget(url=url)
 
-        monkeypatch.setattr(credentials_service.httpx, "AsyncClient", FakeAsyncClient)
         monkeypatch.setattr(
-            credentials_service, "prepare_pinned_http_target", fake_prepare_pinned
+            credentials_service.discovery.httpx, "AsyncClient", FakeAsyncClient
+        )
+        monkeypatch.setattr(
+            credentials_service.discovery,
+            "prepare_pinned_http_target",
+            fake_prepare_pinned,
         )
 
         models = await credentials_service.discover_with_config(
@@ -269,9 +273,13 @@ class TestCredentialModelDiscovery:
             pinned.append(url)
             return PinnedHttpTarget(url=url)
 
-        monkeypatch.setattr(credentials_service.httpx, "AsyncClient", FakeAsyncClient)
         monkeypatch.setattr(
-            credentials_service, "prepare_pinned_http_target", fake_prepare_pinned
+            credentials_service.discovery.httpx, "AsyncClient", FakeAsyncClient
+        )
+        monkeypatch.setattr(
+            credentials_service.discovery,
+            "prepare_pinned_http_target",
+            fake_prepare_pinned,
         )
 
         config = {"api_key": "sk-test"}
@@ -312,9 +320,13 @@ class TestCredentialModelDiscovery:
         async def fake_prepare_pinned(url, provider):
             return PinnedHttpTarget(url=url)
 
-        monkeypatch.setattr(credentials_service.httpx, "AsyncClient", FakeAsyncClient)
         monkeypatch.setattr(
-            credentials_service, "prepare_pinned_http_target", fake_prepare_pinned
+            credentials_service.discovery.httpx, "AsyncClient", FakeAsyncClient
+        )
+        monkeypatch.setattr(
+            credentials_service.discovery,
+            "prepare_pinned_http_target",
+            fake_prepare_pinned,
         )
 
         await credentials_service.discover_with_config(
@@ -357,9 +369,13 @@ class TestCredentialModelDiscovery:
         async def fake_prepare_pinned(url, provider):
             return PinnedHttpTarget(url=url)
 
-        monkeypatch.setattr(credentials_service.httpx, "AsyncClient", FakeAsyncClient)
         monkeypatch.setattr(
-            credentials_service, "prepare_pinned_http_target", fake_prepare_pinned
+            credentials_service.discovery.httpx, "AsyncClient", FakeAsyncClient
+        )
+        monkeypatch.setattr(
+            credentials_service.discovery,
+            "prepare_pinned_http_target",
+            fake_prepare_pinned,
         )
 
         await credentials_service.discover_with_config(
@@ -416,9 +432,13 @@ class TestCredentialModelDiscovery:
                 extensions={"sni_hostname": "llm-gateway.example.com"},
             )
 
-        monkeypatch.setattr(credentials_service.httpx, "AsyncClient", FakeAsyncClient)
         monkeypatch.setattr(
-            credentials_service, "prepare_pinned_http_target", fake_prepare_pinned
+            credentials_service.discovery.httpx, "AsyncClient", FakeAsyncClient
+        )
+        monkeypatch.setattr(
+            credentials_service.discovery,
+            "prepare_pinned_http_target",
+            fake_prepare_pinned,
         )
 
         await credentials_service.discover_with_config(
@@ -475,9 +495,13 @@ class TestOmlxDiscovery:
             pinned_calls.append((url, provider))
             return PinnedHttpTarget(url=url)
 
-        monkeypatch.setattr(credentials_service.httpx, "AsyncClient", FakeAsyncClient)
         monkeypatch.setattr(
-            credentials_service, "prepare_pinned_http_target", fake_prepare_pinned
+            credentials_service.discovery.httpx, "AsyncClient", FakeAsyncClient
+        )
+        monkeypatch.setattr(
+            credentials_service.discovery,
+            "prepare_pinned_http_target",
+            fake_prepare_pinned,
         )
 
         models = await credentials_service.discover_with_config("omlx", {})
@@ -515,9 +539,13 @@ class TestOmlxDiscovery:
         async def fake_prepare_pinned(url, provider):
             return PinnedHttpTarget(url=url)
 
-        monkeypatch.setattr(credentials_service.httpx, "AsyncClient", FakeAsyncClient)
         monkeypatch.setattr(
-            credentials_service, "prepare_pinned_http_target", fake_prepare_pinned
+            credentials_service.discovery.httpx, "AsyncClient", FakeAsyncClient
+        )
+        monkeypatch.setattr(
+            credentials_service.discovery,
+            "prepare_pinned_http_target",
+            fake_prepare_pinned,
         )
 
         await credentials_service.discover_with_config(
@@ -1087,7 +1115,9 @@ class TestRegionalBaseUrl:
                     request=httpx.Request("GET", url),
                 )
 
-        monkeypatch.setattr(credentials_service.httpx, "AsyncClient", FakeAsyncClient)
+        monkeypatch.setattr(
+            credentials_service.discovery.httpx, "AsyncClient", FakeAsyncClient
+        )
 
         await credentials_service.discover_with_config(
             "ppq", {"api_key": "k", "base_url": "https://elsewhere.example/v1"}
@@ -1131,11 +1161,13 @@ class TestEndpointOverrideProvisioningAndMigration:
         from open_notebook.exceptions import InvalidInputError
 
         monkeypatch.setattr(
-            credentials_service,
+            credentials_service.migration,
             "check_env_configured",
             lambda provider: provider == "siliconflow",
         )
-        monkeypatch.setattr(credentials_service, "require_encryption_key", lambda: None)
+        monkeypatch.setattr(
+            credentials_service.migration, "require_encryption_key", lambda: None
+        )
         monkeypatch.setenv("SILICONFLOW_API_KEY", "sf-key")
         monkeypatch.setenv("SILICONFLOW_BASE_URL", "http://169.254.169.254/latest")
 
@@ -1143,7 +1175,9 @@ class TestEndpointOverrideProvisioningAndMigration:
             raise InvalidInputError("link-local address not allowed")
 
         saved = []
-        monkeypatch.setattr(credentials_service, "validate_url", fake_validate)
+        monkeypatch.setattr(
+            credentials_service.migration, "validate_url", fake_validate
+        )
         monkeypatch.setattr(
             credentials_service.Credential,
             "get_by_provider",
@@ -1184,7 +1218,9 @@ class TestMiniMaxCredentialDiscovery:
                     request=httpx.Request("GET", url, headers=headers or {}),
                 )
 
-        monkeypatch.setattr(credentials_service.httpx, "AsyncClient", FakeAsyncClient)
+        monkeypatch.setattr(
+            credentials_service.discovery.httpx, "AsyncClient", FakeAsyncClient
+        )
 
         models = await credentials_service.discover_with_config(
             "minimax", {"api_key": "mm-test"}
@@ -1234,9 +1270,13 @@ class TestMiniMaxRegionalBaseUrl:
         async def fake_prepare_pinned(url, provider):
             return PinnedHttpTarget(url=url)
 
-        monkeypatch.setattr(credentials_service.httpx, "AsyncClient", FakeAsyncClient)
         monkeypatch.setattr(
-            credentials_service, "prepare_pinned_http_target", fake_prepare_pinned
+            credentials_service.discovery.httpx, "AsyncClient", FakeAsyncClient
+        )
+        monkeypatch.setattr(
+            credentials_service.discovery,
+            "prepare_pinned_http_target",
+            fake_prepare_pinned,
         )
 
         models = await credentials_service.discover_with_config(

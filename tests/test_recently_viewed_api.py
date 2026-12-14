@@ -131,7 +131,7 @@ class TestRecentlyViewedApi:
 
     @patch("api.routers.sources.Source.get_embedded_chunks", new_callable=AsyncMock)
     @patch("api.routers.sources.Source.get", new_callable=AsyncMock)
-    @patch("api.routers.sources.repo_query", new_callable=AsyncMock)
+    @patch("api.routers.sources.crud.repo_query", new_callable=AsyncMock)
     def test_get_source_stamps_last_viewed_at(
         self, mock_repo_query, mock_get_source, mock_chunks, client
     ):

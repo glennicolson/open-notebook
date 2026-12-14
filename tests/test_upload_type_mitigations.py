@@ -54,7 +54,7 @@ class TestDownloadsAlwaysServedAsOctetStream:
         must never come back as text/html (which a browser would render)."""
         real_root = tmp_path / "uploads"
         real_root.mkdir()
-        monkeypatch.setattr("api.routers.sources.UPLOADS_FOLDER", str(real_root))
+        monkeypatch.setattr("api.routers.sources.files.UPLOADS_FOLDER", str(real_root))
 
         malicious_html = real_root / "innocuous.html"
         malicious_html.write_text("<script>alert(document.cookie)</script>")
@@ -73,7 +73,7 @@ class TestDownloadsAlwaysServedAsOctetStream:
     ):
         real_root = tmp_path / "uploads"
         real_root.mkdir()
-        monkeypatch.setattr("api.routers.sources.UPLOADS_FOLDER", str(real_root))
+        monkeypatch.setattr("api.routers.sources.files.UPLOADS_FOLDER", str(real_root))
 
         malicious_svg = real_root / "image.svg"
         malicious_svg.write_text(
@@ -124,7 +124,7 @@ class TestPreflightFileSupport:
             reason="Unsupported file type: application/zip",
         )
         with patch(
-            "api.routers.sources.check_file_support",
+            "api.routers.sources.files.check_file_support",
             new=AsyncMock(return_value=verdict),
         ):
             with pytest.raises(UnsupportedTypeException) as exc:
@@ -146,7 +146,7 @@ class TestPreflightFileSupport:
             processor="pdf",
         )
         with patch(
-            "api.routers.sources.check_file_support",
+            "api.routers.sources.files.check_file_support",
             new=AsyncMock(return_value=verdict),
         ):
             # must not raise
@@ -159,7 +159,7 @@ class TestPreflightFileSupport:
         from api.routers.sources import _assert_file_supported
 
         with patch(
-            "api.routers.sources.check_file_support",
+            "api.routers.sources.files.check_file_support",
             new=AsyncMock(side_effect=FileNotFoundError("gone")),
         ):
             # must not raise

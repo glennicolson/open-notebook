@@ -38,8 +38,8 @@ The Docker image runs the API, worker and frontend under supervisord (`superviso
 | Path | What lives there |
 |---|---|
 | `api/main.py` | App setup: middleware (password auth, body-size limit, CORS), exception handlers, router registration (`prefix="/api"`), startup migrations |
-| `api/routers/` | One module per resource (22 of them, plus the `_chat_shared.py` and `_sse.py` helpers). Most call domain models and `repo_*` functions directly |
-| `api/*_service.py` | Shared or orchestration logic: `command_service.py` (job submission), `credentials_service.py` (credential lifecycle, discovery), `podcast_service.py` |
+| `api/routers/` | One module per resource (22 of them, plus the `_chat_shared.py` and `_sse.py` helpers). Most call domain models and `repo_*` functions directly. `sources/` is a package split by concern: `duplicates`, `crud`, `creation`, `files`, `processing`, `insights` |
+| `api/*_service.py` | Shared or orchestration logic: `command_service.py` (job submission), `credentials_service/` (a package: provider status, connection test, discovery, migrations, re-encryption), `podcast_service.py` |
 | `api/models.py` | Pydantic request and response schemas |
 | `open_notebook/domain/` | Domain models on `ObjectModel` / `RecordModel` (`base.py`): `Notebook`, `Source`, `Note`, `SourceInsight`, `ChatSession`, `Transformation`, `Credential`, settings singletons |
 | `open_notebook/ai/` | `provider_registry.py` (provider metadata), `models.py` (`Model`, `DefaultModels`, `ModelManager`), `provision.py`, `key_provider.py`, `model_discovery.py`, `connection_tester.py` |

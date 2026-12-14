@@ -71,7 +71,7 @@ class TestAsyncSourceAssetPersistence:
     )
     @patch("api.routers.sources.Source.add_to_notebook", new_callable=AsyncMock)
     @patch("api.routers.sources.Notebook.get", new_callable=AsyncMock)
-    @patch("api.routers.sources.save_uploaded_file", new_callable=AsyncMock)
+    @patch("api.routers.sources.creation.save_uploaded_file", new_callable=AsyncMock)
     async def test_async_upload_source_persists_file_asset(
         self, mock_upload, mock_nb_get, mock_add_nb, mock_submit, client
     ):
@@ -156,7 +156,7 @@ class TestRetrySourceProcessing:
     @patch(
         "api.routers.sources.CommandService.submit_command_job", new_callable=AsyncMock
     )
-    @patch("api.routers.sources.repo_query", new_callable=AsyncMock)
+    @patch("api.routers.sources.processing.repo_query", new_callable=AsyncMock)
     @patch("api.routers.sources.Source.get", new_callable=AsyncMock)
     async def test_retry_finds_notebooks_and_requeues(
         self, mock_get, mock_repo_query, mock_submit, client
@@ -192,7 +192,7 @@ class TestRetrySourceProcessing:
         assert str(source.command).startswith("command:")
 
     @pytest.mark.asyncio
-    @patch("api.routers.sources.repo_query", new_callable=AsyncMock)
+    @patch("api.routers.sources.processing.repo_query", new_callable=AsyncMock)
     @patch("api.routers.sources.Source.get", new_callable=AsyncMock)
     async def test_retry_400_only_when_truly_unlinked(
         self, mock_get, mock_repo_query, client
@@ -213,7 +213,7 @@ class TestRetrySourceProcessing:
     @patch(
         "api.routers.sources.CommandService.submit_command_job", new_callable=AsyncMock
     )
-    @patch("api.routers.sources.repo_query", new_callable=AsyncMock)
+    @patch("api.routers.sources.processing.repo_query", new_callable=AsyncMock)
     @patch("api.routers.sources.Source.get", new_callable=AsyncMock)
     async def test_retry_rejected_while_already_processing(
         self, mock_get, mock_repo_query, mock_submit, status, client
@@ -236,7 +236,7 @@ class TestRetrySourceProcessing:
     @patch(
         "api.routers.sources.CommandService.submit_command_job", new_callable=AsyncMock
     )
-    @patch("api.routers.sources.repo_query", new_callable=AsyncMock)
+    @patch("api.routers.sources.processing.repo_query", new_callable=AsyncMock)
     @patch("api.routers.sources.Source.get", new_callable=AsyncMock)
     async def test_retry_allowed_when_command_finished_or_unknown(
         self, mock_get, mock_repo_query, mock_submit, status, client
@@ -264,7 +264,7 @@ class TestRetrySourceProcessing:
     @patch(
         "api.routers.sources.CommandService.submit_command_job", new_callable=AsyncMock
     )
-    @patch("api.routers.sources.repo_query", new_callable=AsyncMock)
+    @patch("api.routers.sources.processing.repo_query", new_callable=AsyncMock)
     @patch("api.routers.sources.Source.get", new_callable=AsyncMock)
     async def test_concurrent_retries_queue_one_job(
         self, mock_get, mock_repo_query, mock_submit
@@ -316,7 +316,7 @@ class TestRetrySourceProcessing:
     @patch(
         "api.routers.sources.CommandService.submit_command_job", new_callable=AsyncMock
     )
-    @patch("api.routers.sources.repo_query", new_callable=AsyncMock)
+    @patch("api.routers.sources.processing.repo_query", new_callable=AsyncMock)
     @patch("api.routers.sources.Source.get", new_callable=AsyncMock)
     async def test_retry_still_queues_when_status_check_fails(
         self, mock_get, mock_repo_query, mock_submit, client
@@ -372,7 +372,7 @@ class TestTitleSortUsesAlias:
     """
 
     @pytest.mark.asyncio
-    @patch("api.routers.sources.repo_query", new_callable=AsyncMock)
+    @patch("api.routers.sources.crud.repo_query", new_callable=AsyncMock)
     async def test_sort_by_title_orders_by_alias(self, mock_query, client):
         mock_query.return_value = []
 
@@ -384,7 +384,7 @@ class TestTitleSortUsesAlias:
         assert "AS title_sort" in query
 
     @pytest.mark.asyncio
-    @patch("api.routers.sources.repo_query", new_callable=AsyncMock)
+    @patch("api.routers.sources.crud.repo_query", new_callable=AsyncMock)
     async def test_all_sort_fields_return_200(self, mock_query, client):
         mock_query.return_value = []
         for field in [

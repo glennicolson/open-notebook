@@ -28,7 +28,7 @@ def client():
 class TestSourcesRouterDoesNotLeakExceptionText:
     def test_list_sources_failure_returns_generic_message(self, client):
         with patch(
-            "api.routers.sources.repo_query",
+            "api.routers.sources.crud.repo_query",
             new=AsyncMock(side_effect=RuntimeError(SECRET)),
         ):
             response = client.get("/api/sources")

@@ -98,7 +98,7 @@ class TestContentHash:
 
 class TestFindDuplicateSources:
     @pytest.mark.asyncio
-    @patch("api.routers.sources.repo_query", new_callable=AsyncMock)
+    @patch("api.routers.sources.duplicates.repo_query", new_callable=AsyncMock)
     async def test_url_match(self, mock_query):
         mock_query.return_value = EXISTING
         dups = await find_duplicate_sources(
@@ -112,7 +112,7 @@ class TestFindDuplicateSources:
         assert dups[0].excerpt == "hello world"
 
     @pytest.mark.asyncio
-    @patch("api.routers.sources.repo_query", new_callable=AsyncMock)
+    @patch("api.routers.sources.duplicates.repo_query", new_callable=AsyncMock)
     async def test_content_match(self, mock_query):
         mock_query.return_value = EXISTING
         dups = await find_duplicate_sources(source_type="text", content="hello   world")
@@ -120,7 +120,7 @@ class TestFindDuplicateSources:
         assert dups[0].match_reason == "content"
 
     @pytest.mark.asyncio
-    @patch("api.routers.sources.repo_query", new_callable=AsyncMock)
+    @patch("api.routers.sources.duplicates.repo_query", new_callable=AsyncMock)
     async def test_filename_fallback(self, mock_query):
         mock_query.return_value = EXISTING
         dups = await find_duplicate_sources(source_type="upload", filename="Notes.PDF")
@@ -129,7 +129,7 @@ class TestFindDuplicateSources:
         assert dups[0].filename == "notes.pdf"
 
     @pytest.mark.asyncio
-    @patch("api.routers.sources.repo_query", new_callable=AsyncMock)
+    @patch("api.routers.sources.duplicates.repo_query", new_callable=AsyncMock)
     async def test_filename_lookup_is_keyed_in_query(self, mock_query):
         """Upload probes filter by title/filename in the query, not Python-only."""
         mock_query.return_value = EXISTING
@@ -140,7 +140,7 @@ class TestFindDuplicateSources:
         assert "full_text" not in query.split("FROM source")[0]
 
     @pytest.mark.asyncio
-    @patch("api.routers.sources.repo_query", new_callable=AsyncMock)
+    @patch("api.routers.sources.duplicates.repo_query", new_callable=AsyncMock)
     async def test_no_match_returns_empty(self, mock_query):
         mock_query.return_value = EXISTING
         assert (
@@ -150,7 +150,7 @@ class TestFindDuplicateSources:
         ) == []
 
     @pytest.mark.asyncio
-    @patch("api.routers.sources.repo_query", new_callable=AsyncMock)
+    @patch("api.routers.sources.duplicates.repo_query", new_callable=AsyncMock)
     async def test_lookup_failure_is_fail_open(self, mock_query):
         """A duplicate lookup must never block source creation."""
         mock_query.side_effect = RuntimeError("db down")
@@ -161,7 +161,7 @@ class TestFindDuplicateSources:
         ) == []
 
     @pytest.mark.asyncio
-    @patch("api.routers.sources.repo_query", new_callable=AsyncMock)
+    @patch("api.routers.sources.duplicates.repo_query", new_callable=AsyncMock)
     async def test_malformed_url_is_fail_open(self, mock_query):
         """A candidate URL that fails normalization returns [] (never 500)."""
         mock_query.return_value = EXISTING
@@ -170,13 +170,13 @@ class TestFindDuplicateSources:
         ) == []
 
     @pytest.mark.asyncio
-    @patch("api.routers.sources.repo_query", new_callable=AsyncMock)
+    @patch("api.routers.sources.duplicates.repo_query", new_callable=AsyncMock)
     async def test_no_keys_skips_query(self, mock_query):
         assert await find_duplicate_sources() == []
         mock_query.assert_not_awaited()
 
     @pytest.mark.asyncio
-    @patch("api.routers.sources.repo_query", new_callable=AsyncMock)
+    @patch("api.routers.sources.duplicates.repo_query", new_callable=AsyncMock)
     async def test_link_lookup_is_keyed_by_host(self, mock_query):
         """Link probes filter by URL host instead of scanning the table."""
         mock_query.return_value = EXISTING
@@ -188,7 +188,7 @@ class TestFindDuplicateSources:
         assert params["host"] == "example.com"
 
     @pytest.mark.asyncio
-    @patch("api.routers.sources.repo_query", new_callable=AsyncMock)
+    @patch("api.routers.sources.duplicates.repo_query", new_callable=AsyncMock)
     async def test_title_prefilter_trims_whitespace(self, mock_query):
         """Stored titles with surrounding whitespace must not escape the prefilter."""
         mock_query.return_value = []
@@ -198,7 +198,7 @@ class TestFindDuplicateSources:
         assert params["weak_title"] == "my doc"
 
     @pytest.mark.asyncio
-    @patch("api.routers.sources.repo_query", new_callable=AsyncMock)
+    @patch("api.routers.sources.duplicates.repo_query", new_callable=AsyncMock)
     async def test_content_lookup_is_length_bounded(self, mock_query):
         """Text probes prefilter by stored length before hashing full_text."""
         mock_query.return_value = []
@@ -210,7 +210,7 @@ class TestFindDuplicateSources:
         assert params["max_len"] == 534
 
     @pytest.mark.asyncio
-    @patch("api.routers.sources.repo_query", new_callable=AsyncMock)
+    @patch("api.routers.sources.duplicates.repo_query", new_callable=AsyncMock)
     async def test_content_prefilter_excludes_mismatched_rows(self, mock_query):
         """Rows outside the length window are dropped by the DB, not hashed."""
         mock_query.return_value = [
@@ -226,7 +226,7 @@ class TestFindDuplicateSources:
 
 class TestCheckDuplicatesEndpoint:
     @pytest.mark.asyncio
-    @patch("api.routers.sources.repo_query", new_callable=AsyncMock)
+    @patch("api.routers.sources.duplicates.repo_query", new_callable=AsyncMock)
     async def test_returns_matches(self, mock_query, client):
         mock_query.return_value = EXISTING
         response = client.post(
@@ -240,7 +240,7 @@ class TestCheckDuplicatesEndpoint:
         assert duplicates[0]["match_reason"] == "url"
 
     @pytest.mark.asyncio
-    @patch("api.routers.sources.repo_query", new_callable=AsyncMock)
+    @patch("api.routers.sources.duplicates.repo_query", new_callable=AsyncMock)
     async def test_no_duplicates_empty_list(self, mock_query, client):
         mock_query.return_value = EXISTING
         response = client.post(
