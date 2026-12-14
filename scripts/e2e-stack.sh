@@ -31,8 +31,9 @@ export E2E_WEB_PORT="${E2E_WEB_PORT:-3068}"
 export E2E_FAKE_PORT="${E2E_FAKE_PORT:-5069}"
 export E2E_WATCH_DIR="${E2E_WATCH_DIR:-$E2E_DIR/watch}"
 export E2E_DATA_DIR="$RUN_DIR/data"
-# Set E2E_DB_EXTERNAL=1 when SurrealDB is already listening on E2E_DB_PORT
-# (CI starts it as a service container).
+# Set E2E_DB_EXTERNAL=1 when a SurrealDB you started yourself is already
+# listening on E2E_DB_PORT (user root / pass root); otherwise the script runs
+# one in Docker and removes it afterwards.
 E2E_DB_EXTERNAL="${E2E_DB_EXTERNAL:-0}"
 E2E_DB_CONTAINER="${E2E_DB_CONTAINER:-open-notebook-e2e-db}"
 E2E_DB_IMAGE="${E2E_DB_IMAGE:-surrealdb/surrealdb:v2}"
