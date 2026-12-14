@@ -1,4 +1,4 @@
--- Migration 35: stored citation verification results (ADR-019)
+-- Migration 35: stored citation verification results (ADR-022)
 --
 -- One row per verified answer of a chat session, keyed by the session and a
 -- hash of the answer text. Chat messages themselves live in the chat

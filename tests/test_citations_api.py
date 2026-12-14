@@ -1,4 +1,4 @@
-"""Citation verification API against an embedded SurrealDB (ADR-019)."""
+"""Citation verification API against an embedded SurrealDB (ADR-022)."""
 
 from typing import Any, AsyncIterator
 from unittest.mock import AsyncMock, patch

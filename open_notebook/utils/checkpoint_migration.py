@@ -1,6 +1,6 @@
 """One-time import of chat history from the legacy SQLite checkpoint file.
 
-Before ADR-018 the chat graphs kept their LangGraph checkpoints in
+Before ADR-021 the chat graphs kept their LangGraph checkpoints in
 `data/sqlite-db/checkpoints.sqlite`. On startup the API calls
 `import_legacy_chat_history()`, which copies every thread's latest checkpoint
 (and its pending writes) into SurrealDB and then renames the file to

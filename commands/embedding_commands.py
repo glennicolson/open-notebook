@@ -82,7 +82,7 @@ async def _embed_record(
     try:
         logger.info(f"Starting embedding for {kind}: {record_id}")
 
-        # Attribute the embedding calls in the usage log (ADR-017).
+        # Attribute the embedding calls in the usage log (ADR-020).
         scope_ids = {f"{kind}_id": record_id} if kind in ("source", "note") else {}
         with usage_scope(feature="embedding", **scope_ids):
             extra_fields, log_detail = await embed()

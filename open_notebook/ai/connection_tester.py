@@ -603,7 +603,7 @@ async def test_individual_model(model) -> Tuple[bool, str]:
             return False, f"Unsupported model type: {model.type}"
 
     except Exception as e:
-        # Refused by local-only mode (ADR-017): say so instead of reporting a
+        # Refused by local-only mode (ADR-020): say so instead of reporting a
         # connection problem; nothing was sent.
         from open_notebook.observability.local_only import LocalOnlyError
 

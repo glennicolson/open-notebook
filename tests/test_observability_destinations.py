@@ -1,4 +1,4 @@
-"""Destination classification: what counts as a local address (ADR-017)."""
+"""Destination classification: what counts as a local address (ADR-020)."""
 
 import ipaddress
 import socket

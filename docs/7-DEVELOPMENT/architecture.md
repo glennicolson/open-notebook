@@ -29,7 +29,7 @@ SurrealDB ───────── :8000 ◄───────────
 - **API** (`api/`): FastAPI. On startup it waits for SurrealDB and runs pending migrations. It serves CRUD, chat and Ask synchronously (chat and Ask call LangGraph directly) and hands long-running work to the worker.
 - **Worker** (`commands/`): [surreal-commands](https://github.com/lfnovo/surreal-commands) reads jobs from SurrealDB and runs the functions registered with `@command`. Without it, source processing, embeddings and podcasts never run ([ADR-004](decisions/ADR-004-background-workers.md)). While it runs it upserts a `worker_heartbeat` row every 15 seconds from a daemon thread started in `commands/__init__.py` (`open_notebook/utils/worker_heartbeat.py`); `GET /api/health/detailed` (`api/routers/health.py`) reads it together with the queue depth, and the UI warns when jobs wait with no live worker.
 - **SurrealDB** (v2): documents, graph edges, full-text (BM25) and vector search in one database ([ADR-001](decisions/ADR-001-surrealdb.md)).
-- **Chat history** is in SurrealDB too: LangGraph checkpoints written by `SurrealCheckpointSaver` (`open_notebook/utils/checkpointing.py`, [ADR-018](decisions/ADR-018-chat-history-in-surrealdb.md)). An older install's `./data/sqlite-db/checkpoints.sqlite` is imported once at startup and kept as `checkpoints.sqlite.migrated`. Uploads go to `./data/uploads/` and podcast audio to `./data/podcasts/`.
+- **Chat history** is in SurrealDB too: LangGraph checkpoints written by `SurrealCheckpointSaver` (`open_notebook/utils/checkpointing.py`, [ADR-021](decisions/ADR-021-chat-history-in-surrealdb.md)). An older install's `./data/sqlite-db/checkpoints.sqlite` is imported once at startup and kept as `checkpoints.sqlite.migrated`. Uploads go to `./data/uploads/` and podcast audio to `./data/podcasts/`.
 
 The Docker image runs the API, worker and frontend under supervisord (`supervisord.conf`); the `-single` image also runs SurrealDB.
 
@@ -88,7 +88,7 @@ Search is two SurrealDB functions, `fn::text_search` (BM25 over titles, full tex
 | `ask.py` | `POST /api/search/ask` | Search strategy → one answer per search (parallel) → final answer, streamed as SSE |
 | `prompt.py` | `api/routers/notes.py` | One node: generate a note title |
 
-Both chat nodes are `async def` over `SurrealCheckpointSaver`, an async-only checkpointer, so the streaming endpoint can consume the graph ([ADR-015](decisions/ADR-015-graph-streamed-chat-turns.md), [ADR-018](decisions/ADR-018-chat-history-in-surrealdb.md)). Use `aget_state` / `ainvoke` / `aupdate_state`; the sync calls raise.
+Both chat nodes are `async def` over `SurrealCheckpointSaver`, an async-only checkpointer, so the streaming endpoint can consume the graph ([ADR-015](decisions/ADR-015-graph-streamed-chat-turns.md), [ADR-021](decisions/ADR-021-chat-history-in-surrealdb.md)). Use `aget_state` / `ainvoke` / `aupdate_state`; the sync calls raise.
 
 ## How a model call happens
 

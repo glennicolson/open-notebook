@@ -1,4 +1,4 @@
-"""Tier 1 of the citation verifier: splitting, markers, quotes, scoring (ADR-019)."""
+"""Tier 1 of the citation verifier: splitting, markers, quotes, scoring (ADR-022)."""
 
 import pytest
 

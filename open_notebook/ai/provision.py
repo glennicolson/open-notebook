@@ -32,7 +32,7 @@ def _caller_feature() -> Optional[str]:
 
 
 def _attach_usage_tracking(lc_model, model, context: UsageContext) -> None:
-    """Make the LangChain model record one usage event per call (ADR-017)."""
+    """Make the LangChain model record one usage event per call (ADR-020)."""
     handler = find_usage_handler(lc_model)
     if handler is None:
         from open_notebook.observability.destinations import destination_for_model

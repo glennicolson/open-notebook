@@ -24,7 +24,7 @@ interface StreamingResponseProps {
   strategy: StrategyData | null
   answers: string[]
   finalAnswer: string | null
-  /** Citation verification of the final answer, when it has arrived (ADR-019). */
+  /** Citation verification of the final answer, when it has arrived (ADR-022). */
   verification?: VerificationResult | null
 }
 

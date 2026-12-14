@@ -438,7 +438,7 @@ async def generate_podcast_command(
         # 8. Generate podcast using podcast-creator
         logger.info("Starting podcast generation with podcast-creator...")
 
-        # Attribute podcast-creator's model calls in the usage log (ADR-017).
+        # Attribute podcast-creator's model calls in the usage log (ADR-020).
         with usage_scope(feature="podcast"):
             result = await create_podcast(
                 content=input_data.content,

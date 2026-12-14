@@ -1,6 +1,6 @@
 /**
  * Remark plugins and helpers that lay a citation verification result
- * (ADR-019) over rendered markdown:
+ * (ADR-022) over rendered markdown:
  *
  * - `remarkCitationStatus` tags each citation link with the verdict for that
  *   occurrence, so the link component can draw a status mark and open the

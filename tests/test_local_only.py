@@ -1,6 +1,6 @@
 """Local-only mode: non-local destinations are refused at every choke point.
 
-The central claims (ADR-017): with local-only on, a cloud provider is
+The central claims (ADR-020): with local-only on, a cloud provider is
 refused and a loopback Ollama / OpenAI-compatible endpoint is allowed, for
 every modality, whoever builds the model.
 """

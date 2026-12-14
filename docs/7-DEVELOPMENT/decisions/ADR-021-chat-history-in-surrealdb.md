@@ -1,4 +1,4 @@
-# ADR-018: Chat history lives in SurrealDB, behind an async checkpointer
+# ADR-021: Chat history lives in SurrealDB, behind an async checkpointer
 
 - **Status**: Accepted
 - **Date**: 2026-12

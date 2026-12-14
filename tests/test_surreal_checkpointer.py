@@ -1,4 +1,4 @@
-"""SurrealCheckpointSaver: the async LangGraph checkpointer behind chat (ADR-018).
+"""SurrealCheckpointSaver: the async LangGraph checkpointer behind chat (ADR-021).
 
 The saver's bookkeeping is exercised through real LangGraph graphs over
 `InMemoryCheckpointStore`; `SurrealCheckpointStore` is checked for the queries

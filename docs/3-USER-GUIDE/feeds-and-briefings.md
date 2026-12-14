@@ -77,7 +77,7 @@ If Open Notebook was stopped at the scheduled time, the briefing runs once when 
 | `OPEN_NOTEBOOK_SCHEDULER` | `worker` | Where the scheduler runs: `worker` (the background worker), `api` (the API process) or `off` |
 | `OPEN_NOTEBOOK_SCHEDULER_INTERVAL` | `30` | Seconds between checks for due feeds and briefings (minimum 5) |
 
-With `OPEN_NOTEBOOK_SCHEDULER=off`, feeds and briefings only run when you choose **Run now**. It is safe to run several workers: a due feed or briefing is claimed by one of them. See [ADR-020](../7-DEVELOPMENT/decisions/ADR-020-scheduler-loop-in-the-worker.md) for how it works.
+With `OPEN_NOTEBOOK_SCHEDULER=off`, feeds and briefings only run when you choose **Run now**. It is safe to run several workers: a due feed or briefing is claimed by one of them. See [ADR-023](../7-DEVELOPMENT/decisions/ADR-023-scheduler-loop-in-the-worker.md) for how it works.
 
 ---
 

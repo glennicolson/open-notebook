@@ -1,4 +1,4 @@
-// Usage log and privacy ledger (ADR-017). Mirrors api/routers/usage.py and
+// Usage log and privacy ledger (ADR-020). Mirrors api/routers/usage.py and
 // api/routers/privacy.py.
 
 export interface UsageTotals {

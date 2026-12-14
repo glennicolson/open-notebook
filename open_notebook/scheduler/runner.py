@@ -1,4 +1,4 @@
-"""The scheduler loop (ADR-020).
+"""The scheduler loop (ADR-023).
 
 Every ``OPEN_NOTEBOOK_SCHEDULER_INTERVAL`` seconds (default 30) the loop reads
 the due rows of the ``schedule`` table, claims each one (see ``store.claim``)

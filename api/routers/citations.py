@@ -1,4 +1,4 @@
-"""Citation verification API (ADR-019).
+"""Citation verification API (ADR-022).
 
 Runs beside chat and Ask instead of inside them: a client asks for an answer
 to be verified once the answer exists, so verification never delays a stream.

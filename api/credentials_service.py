@@ -394,7 +394,7 @@ async def test_credential(credential_id: str) -> dict:
         }
 
     except Exception as e:
-        # Refused by local-only mode (ADR-017): report the refusal itself.
+        # Refused by local-only mode (ADR-020): report the refusal itself.
         from open_notebook.observability.local_only import LocalOnlyError
 
         if isinstance(e, LocalOnlyError):

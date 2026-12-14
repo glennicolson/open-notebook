@@ -282,7 +282,7 @@ async def lifespan(app: FastAPI):
         # Fail fast - don't start the API with an outdated database schema
         raise RuntimeError(f"Failed to run database migrations: {str(e)}") from e
 
-    # One-time, idempotent import of pre-ADR-018 chat history (SQLite file)
+    # One-time, idempotent import of pre-ADR-021 chat history (SQLite file)
     # into SurrealDB. Never raises; the file is renamed, not deleted.
     from open_notebook.utils.checkpoint_migration import import_legacy_chat_history
 
@@ -293,7 +293,7 @@ async def lifespan(app: FastAPI):
     # Optional first-run bootstrap (OPEN_NOTEBOOK_LOCAL_PRESET); background task.
     local_preset_task = start_local_preset()
     # Recurring jobs normally tick inside the worker; this starts the loop
-    # here only when OPEN_NOTEBOOK_SCHEDULER=api (ADR-020).
+    # here only when OPEN_NOTEBOOK_SCHEDULER=api (ADR-023).
     from open_notebook.scheduler.runner import start_api_task
 
     scheduler_task = start_api_task()

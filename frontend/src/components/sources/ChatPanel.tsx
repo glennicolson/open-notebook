@@ -61,7 +61,7 @@ interface ChatPanelProps {
   notebookContextStats?: NotebookContextStats
   // Notebook ID for saving notes
   notebookId?: string
-  /** Citation verification result for an answer, when one exists (ADR-019). */
+  /** Citation verification result for an answer, when one exists (ADR-022). */
   verificationFor?: (content: string) => VerificationResult | undefined
 }
 

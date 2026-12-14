@@ -8,7 +8,7 @@ One backup is one `.tar.gz` in `data/backups/`:
     files/podcasts/...         generated podcast audio
     files/sqlite-db/...        a legacy chat checkpoint file, if one still exists
 
-Chat history is part of the database export (ADR-018). Provider credentials
+Chat history is part of the database export (ADR-021). Provider credentials
 stay encrypted exactly as stored; the manifest says that the same
 `OPEN_NOTEBOOK_ENCRYPTION_KEY` is needed to use them after a restore.
 """

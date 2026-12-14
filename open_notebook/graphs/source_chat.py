@@ -54,7 +54,7 @@ async def call_model_with_source_context(
     3. Handles model provisioning with override support
     4. Tracks context indicators for referenced insights/content
 
-    Async like every other node: the checkpointer is async (ADR-018), so the
+    Async like every other node: the checkpointer is async (ADR-021), so the
     context build, the model provisioning and the model call are awaited on the
     request's own event loop.
     """
@@ -163,7 +163,7 @@ def _format_source_context(context_data: Dict) -> str:
     return format_source_context(context_data)
 
 
-# Chat history lives in SurrealDB (ADR-018); the saver is async-only.
+# Chat history lives in SurrealDB (ADR-021); the saver is async-only.
 memory = chat_checkpointer
 
 # Create the StateGraph

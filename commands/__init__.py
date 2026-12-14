@@ -61,7 +61,7 @@ __all__ = [
 
 # Recurring jobs (watchers, briefings): the scheduler loop lives in the worker
 # process. This is a no-op anywhere else, and when OPEN_NOTEBOOK_SCHEDULER is
-# not "worker" (ADR-020).
+# not "worker" (ADR-023).
 from open_notebook.scheduler.runner import start_in_worker_process
 
 start_in_worker_process()

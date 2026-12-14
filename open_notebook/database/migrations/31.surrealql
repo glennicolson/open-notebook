@@ -1,4 +1,4 @@
--- Migration 31: usage / privacy-ledger events (ADR-017)
+-- Migration 31: usage / privacy-ledger events (ADR-020)
 --
 -- One row per model call (LLM, embedding, text-to-speech, speech-to-text) and
 -- per outbound content-processing request (URL fetch, remote extraction

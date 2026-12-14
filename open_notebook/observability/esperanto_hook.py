@@ -15,7 +15,7 @@ For each model created, ``install()`` makes the factory:
 
 Language models get a LangChain callback handler on whatever
 ``to_langchain()`` returns, plus wrappers on ``chat_complete`` /
-``achat_complete``. See ADR-017 for why this is a patch on the factory rather
+``achat_complete``. See ADR-020 for why this is a patch on the factory rather
 than a wrapper at each call site.
 """
 

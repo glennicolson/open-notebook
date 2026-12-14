@@ -1,4 +1,4 @@
-# ADR-020: A small scheduler loop in the worker, driven by a `schedule` table
+# ADR-023: A small scheduler loop in the worker, driven by a `schedule` table
 
 - **Status**: Accepted
 - **Date**: 2026-12

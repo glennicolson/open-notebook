@@ -517,7 +517,7 @@ def passage_ledger_for_context(context_data: Optional[Dict[str, Any]]) -> Any:
     id and character offsets into its record's text.
 
     Works on the output of :func:`build_notebook_context` and
-    :func:`build_source_context`. The citation verifier (ADR-019) checks an
+    :func:`build_source_context`. The citation verifier (ADR-022) checks an
     answer's citations against this ledger.
     """
     from open_notebook.citations import ledger_from_context

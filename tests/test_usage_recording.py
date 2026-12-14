@@ -1,4 +1,4 @@
-"""Usage events: what is recorded for a model call, and what is not (ADR-017)."""
+"""Usage events: what is recorded for a model call, and what is not (ADR-020)."""
 
 import asyncio
 import hashlib

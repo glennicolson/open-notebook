@@ -83,7 +83,7 @@ async def call_model_with_messages(state: ThreadState, config: RunnableConfig) -
         raise error_class(user_message) from e
 
 
-# Chat history lives in SurrealDB (ADR-018); the saver is async-only.
+# Chat history lives in SurrealDB (ADR-021); the saver is async-only.
 memory = chat_checkpointer
 
 agent_state = StateGraph(ThreadState)

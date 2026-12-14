@@ -1,4 +1,4 @@
-"""The usage, privacy and metrics endpoints (ADR-017)."""
+"""The usage, privacy and metrics endpoints (ADR-020)."""
 
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace

@@ -1,7 +1,7 @@
 """One-time import of chat history from the legacy SQLite checkpoint file.
 
 The fixture is a real checkpoint database: a LangGraph graph run on
-`SqliteSaver` writes it, exactly as the pre-ADR-018 chat graphs did.
+`SqliteSaver` writes it, exactly as the pre-ADR-021 chat graphs did.
 """
 
 import os

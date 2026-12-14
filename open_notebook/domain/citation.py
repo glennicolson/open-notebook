@@ -1,4 +1,4 @@
-"""Citation verification settings and stored results (ADR-019)."""
+"""Citation verification settings and stored results (ADR-022)."""
 
 import hashlib
 from typing import Any, ClassVar, Dict, List, Optional

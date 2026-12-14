@@ -1,1 +1,1 @@
-"""A small scheduler for recurring jobs (ADR-020)."""
+"""A small scheduler for recurring jobs (ADR-023)."""

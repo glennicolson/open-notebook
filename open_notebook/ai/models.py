@@ -21,7 +21,7 @@ from open_notebook.utils.url_validation import validate_url
 
 # Every model Esperanto builds in this process (ours, content-core's,
 # podcast-creator's) is checked against local-only mode and records its calls
-# (ADR-017). Installed here because every entry point that uses a model
+# (ADR-020). Installed here because every entry point that uses a model
 # imports this module first.
 esperanto_hook.install()
 

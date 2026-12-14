@@ -1,4 +1,4 @@
--- Migration 38: chat history moves into SurrealDB (ADR-018)
+-- Migration 38: chat history moves into SurrealDB (ADR-021)
 --
 -- LangGraph checkpoints for the notebook-chat and source-chat graphs used to
 -- live in a separate SQLite file (data/sqlite-db/checkpoints.sqlite). These two

@@ -11,7 +11,7 @@ import type { CitationSettings } from '@/lib/types/citations'
 
 type Toggle = 'enabled' | 'use_embeddings' | 'flag_uncited' | 'llm_entailment'
 
-/** Settings for citation verification (ADR-019). Each change saves at once. */
+/** Settings for citation verification (ADR-022). Each change saves at once. */
 export function CitationSettingsCard() {
   const { t } = useTranslation()
   const { data: settings } = useCitationSettings()

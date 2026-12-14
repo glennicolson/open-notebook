@@ -39,7 +39,7 @@ def _isolated_observability(monkeypatch):
     """Keep usage recording and local-only mode away from the database.
 
     Model calls record a usage event and read the local-only setting
-    (ADR-017). In tests neither may reach a real SurrealDB: events are
+    (ADR-020). In tests neither may reach a real SurrealDB: events are
     collected in memory, and the stored setting reads as "off" unless a test
     patches it. Yields the list of recorded event rows.
     """

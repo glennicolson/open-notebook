@@ -1,5 +1,5 @@
 """Ask keeps the search hits it answered from and verifies the final answer
-against them after `complete` (ADR-019)."""
+against them after `complete` (ADR-022)."""
 
 import json
 from types import SimpleNamespace

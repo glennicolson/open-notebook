@@ -30,7 +30,7 @@ Normative rules for working on the Python backend. Architecture and design ratio
 
 ## Graphs (`open_notebook/graphs/`)
 
-- Nodes are `async def`, all of them. Both chat graphs checkpoint through `SurrealCheckpointSaver` (`open_notebook/utils/checkpointing.py`, [ADR-018](../docs/7-DEVELOPMENT/decisions/ADR-018-chat-history-in-surrealdb.md)), which is async-only: use `graph.ainvoke` / `astream` / `aget_state` / `aupdate_state`. The sync calls (`get_state`, `invoke`, `update_state`) raise `NotImplementedError`.
+- Nodes are `async def`, all of them. Both chat graphs checkpoint through `SurrealCheckpointSaver` (`open_notebook/utils/checkpointing.py`, [ADR-021](../docs/7-DEVELOPMENT/decisions/ADR-021-chat-history-in-surrealdb.md)), which is async-only: use `graph.ainvoke` / `astream` / `aget_state` / `aupdate_state`. The sync calls (`get_state`, `invoke`, `update_state`) raise `NotImplementedError`.
 - Every node wraps LLM calls with `classify_error()`:
   ```python
   except Exception as e:

@@ -19,5 +19,5 @@ Modules:
 - store: read queries behind /api/usage and /api/privacy
 - metrics: Prometheus text exposition
 
-See docs/5-CONFIGURATION/privacy.md and ADR-017.
+See docs/5-CONFIGURATION/privacy.md and ADR-020.
 """

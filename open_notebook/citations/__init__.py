@@ -1,5 +1,5 @@
 """Citation verification: check that an answer's citations are grounded in the
-passages the model was given. See ADR-019."""
+passages the model was given. See ADR-022."""
 
 from .models import (
     CitationVerdict,

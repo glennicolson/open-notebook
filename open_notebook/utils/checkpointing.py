@@ -3,14 +3,14 @@
 `SurrealCheckpointSaver` keeps chat threads in the main SurrealDB database
 (tables `chat_checkpoint` and `chat_checkpoint_write`, migration 38). It is
 async-only, like every other database path in the app: both chat graphs run on
-`ainvoke` / `astream` / `aget_state` / `aupdate_state` (ADR-018).
+`ainvoke` / `astream` / `aget_state` / `aupdate_state` (ADR-021).
 
 The saver does the LangGraph bookkeeping (serialization, version numbers,
 pending writes, pruning) and delegates storage to a small `CheckpointStore`.
 `SurrealCheckpointStore` is the real one; tests swap in
 `InMemoryCheckpointStore` so the saver can be exercised without a database.
 
-`HybridSqliteSaver` is the pre-ADR-018 saver. No graph uses it any more; it
+`HybridSqliteSaver` is the pre-ADR-021 saver. No graph uses it any more; it
 stays for reading a legacy `checkpoints.sqlite` during the one-time import
 (`open_notebook/utils/checkpoint_migration.py`) and for test graphs.
 """
@@ -560,7 +560,7 @@ async def delete_chat_thread(thread_id: str) -> None:
 class HybridSqliteSaver(SqliteSaver):
     """Legacy: `SqliteSaver` with async delegates on a worker thread.
 
-    Not used by the chat graphs since ADR-018. Kept for the one-time import of
+    Not used by the chat graphs since ADR-021. Kept for the one-time import of
     a legacy checkpoint file and for test graphs that want a local store.
     """
 

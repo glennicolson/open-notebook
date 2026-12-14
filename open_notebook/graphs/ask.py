@@ -61,7 +61,7 @@ class ThreadState(TypedDict):
     # out runs only against sources/notes linked to these notebooks (#574, #87).
     notebook_ids: list
     # Search hits the per-search answers were written from, kept so the final
-    # answer's citations can be verified against them (ADR-019).
+    # answer's citations can be verified against them (ADR-022).
     passages: Annotated[list, operator.add]
 
 

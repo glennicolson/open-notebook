@@ -1,4 +1,4 @@
-# ADR-017: Model calls are recorded and local-only mode is enforced at the model factory
+# ADR-020: Model calls are recorded and local-only mode is enforced at the model factory
 
 - **Status**: Accepted
 - **Date**: 2026-12

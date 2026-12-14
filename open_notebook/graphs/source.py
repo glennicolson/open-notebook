@@ -296,7 +296,7 @@ async def content_process(state: SourceState) -> dict:
         logger.warning(f"Failed to retrieve speech-to-text model configuration: {e}")
         # Continue without custom audio model (content-core will use its default)
 
-    # Local-only mode (ADR-017): fetch the URL directly instead of through a
+    # Local-only mode (ADR-020): fetch the URL directly instead of through a
     # hosted engine, and refuse a remote engine or vision endpoint outright.
     # Raises LocalOnlyError (a ConfigurationError: permanent, no retry). The
     # speech-to-text model content-core builds is checked by the Esperanto hook.

@@ -55,12 +55,14 @@ What this makes easier, what it makes harder, what to watch. (bullets)
 | [ADR-012](ADR-012-provider-endpoint-overrides.md) | Provider endpoint overrides are declared in the registry | Accepted |
 | [ADR-013](ADR-013-objectmodel-get-error-contract.md) | ObjectModel.get raises NotFoundError only for a missing record | Accepted |
 | [ADR-014](ADR-014-same-host-cors-without-password.md) | Same-host CORS default when no password is set | Accepted |
-| [ADR-015](ADR-015-graph-streamed-chat-turns.md) | Chat turns stream from inside the graph, over an async bridge to the SQLite checkpointer | Accepted |
+| [ADR-015](ADR-015-graph-streamed-chat-turns.md) | Chat turns stream from inside the graph, over an async bridge to the SQLite checkpointer | Accepted (checkpointer bridge superseded by ADR-021) |
 | [ADR-016](ADR-016-citation-rendering-remark-plugin.md) | Citations render through one remark plugin, not per-surface string pre-processing | Accepted |
 | [ADR-017](ADR-017-login-sessions.md) | Login sessions instead of the password as bearer token | Accepted |
 | [ADR-018](ADR-018-safe-by-default-install.md) | Safe-by-default install: localhost ports and no saves under the example key | Accepted |
 | [ADR-019](ADR-019-non-root-container.md) | The Docker image runs as an unprivileged user, dropping root in the entrypoint | Accepted |
-| [ADR-017](ADR-017-privacy-ledger-and-local-only.md) | Model calls are recorded and local-only mode is enforced at the model factory | Accepted |
-| [ADR-020](ADR-020-scheduler-loop-in-the-worker.md) | Recurring jobs: a small scheduler loop in the worker, driven by a `schedule` table | Accepted |
+| [ADR-020](ADR-020-privacy-ledger-and-local-only.md) | Model calls are recorded and local-only mode is enforced at the model factory | Accepted |
+| [ADR-021](ADR-021-chat-history-in-surrealdb.md) | Chat history lives in SurrealDB, behind an async checkpointer | Accepted |
+| [ADR-022](ADR-022-verified-citations.md) | Citations are verified against the passages the model was given, deterministically first | Accepted |
+| [ADR-023](ADR-023-scheduler-loop-in-the-worker.md) | Recurring jobs: a small scheduler loop in the worker, driven by a `schedule` table | Accepted |
 | [PDR-001](PDR-001-single-user-first.md) | Single-user first; don't preclude multi-user | Accepted |
 | [PDR-002](PDR-002-provider-agnostic-core.md) | Provider-agnostic core by default | Accepted |

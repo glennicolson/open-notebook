@@ -1,4 +1,4 @@
-"""Usage of AI models: totals and the event log (ADR-017).
+"""Usage of AI models: totals and the event log (ADR-020).
 
 Everything served here was recorded locally in the ``usage_event`` table.
 """

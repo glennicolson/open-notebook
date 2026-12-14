@@ -836,7 +836,7 @@ class ChatSession(ObjectModel):
         return await self.relate("refers_to", source_id)
 
     async def delete(self) -> bool:
-        """Delete the session and its message history (ADR-018).
+        """Delete the session and its message history (ADR-021).
 
         Messages are LangGraph checkpoints keyed by the session id. Removing
         them is best-effort: the session record is already gone, and a leftover

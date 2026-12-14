@@ -151,7 +151,7 @@ async def stream_ask_response(
         yield f"data: {json.dumps(completion_data)}\n\n"
 
         # Citation verification runs after `complete`, so it never delays the
-        # answer; clients that do not know the event ignore it (ADR-019).
+        # answer; clients that do not know the event ignore it (ADR-022).
         verification = await verify_ask_answer(final_answer, passages)
         if verification is not None:
             yield f"data: {json.dumps({'type': 'verification', 'result': verification})}\n\n"

@@ -2,7 +2,7 @@
 --
 -- schedule       one row per recurring job. The scheduler loop claims a due
 --                row with a compare-and-set on claim_seq, so two processes
---                can't run the same tick twice (ADR-020).
+--                can't run the same tick twice (ADR-023).
 -- watcher        a notebook "feed": an RSS/Atom URL, a watched folder or a
 --                Zotero library. secret holds the Zotero API key, encrypted
 --                like provider credentials, and is never returned by the API.

@@ -104,7 +104,7 @@ async with memory_database():
 
 ## Retrieval and citation evaluation (`evals/`)
 
-`evals/` measures how well search finds the right source and how well the citation verifier ([ADR-019](decisions/ADR-019-verified-citations.md)) agrees with hand labels. It is a regression guard, not a benchmark: the corpus is small and written for this purpose.
+`evals/` measures how well search finds the right source and how well the citation verifier ([ADR-022](decisions/ADR-022-verified-citations.md)) agrees with hand labels. It is a regression guard, not a benchmark: the corpus is small and written for this purpose.
 
 ```bash
 make eval                                        # offline run, fails on a regression

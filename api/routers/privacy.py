@@ -1,4 +1,4 @@
-"""Privacy: the local-only switch and the egress ledger (ADR-017)."""
+"""Privacy: the local-only switch and the egress ledger (ADR-020)."""
 
 from typing import Any, Dict, List, Literal, Optional
 

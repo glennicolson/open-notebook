@@ -1,4 +1,4 @@
-# ADR-019: Citations are verified against the passages the model was given, deterministically first
+# ADR-022: Citations are verified against the passages the model was given, deterministically first
 
 - **Status**: Accepted
 - **Date**: 2026-12

@@ -70,7 +70,7 @@ class ContentSettings(RecordModel):
         ["en", "pt", "es", "de", "nl", "en-GB", "fr", "hi", "ja", "zh-CN", "zh-TW"],
         description="Preferred languages for YouTube transcripts",
     )
-    # Privacy and usage recording (ADR-017). OPEN_NOTEBOOK_LOCAL_ONLY and
+    # Privacy and usage recording (ADR-020). OPEN_NOTEBOOK_LOCAL_ONLY and
     # OPEN_NOTEBOOK_USAGE_TRACKING in the environment override these.
     local_only_mode: Optional[bool] = Field(
         False,

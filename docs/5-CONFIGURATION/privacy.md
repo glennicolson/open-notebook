@@ -138,4 +138,4 @@ The counters cover the API process only and reset when it restarts. Calls made b
 | `GET /api/usage/summary?start=&end=` | Totals, and totals per day, per provider and model, and per feature |
 | `GET /api/usage/events` | Model calls, newest first, paged |
 
-Variables: [Environment Reference → Privacy and usage](environment-reference.md#privacy-and-usage). Design: [ADR-017](../7-DEVELOPMENT/decisions/ADR-017-privacy-ledger-and-local-only.md).
+Variables: [Environment Reference → Privacy and usage](environment-reference.md#privacy-and-usage). Design: [ADR-020](../7-DEVELOPMENT/decisions/ADR-020-privacy-ledger-and-local-only.md).
