@@ -1,6 +1,7 @@
 'use client'
 
 import { useAuthStore } from '@/lib/stores/auth-store'
+import { consumeRedirectAfterLogin } from '@/lib/auth-redirect'
 import { useRouter } from 'next/navigation'
 import { useEffect } from 'react'
 
@@ -41,14 +42,7 @@ export function useAuth() {
   const handleLogin = async (password: string) => {
     const success = await login(password)
     if (success) {
-      // Check if there's a stored redirect path
-      const redirectPath = sessionStorage.getItem('redirectAfterLogin')
-      if (redirectPath) {
-        sessionStorage.removeItem('redirectAfterLogin')
-        router.push(redirectPath)
-      } else {
-        router.push('/notebooks')
-      }
+      router.push(consumeRedirectAfterLogin())
     }
     return success
   }
