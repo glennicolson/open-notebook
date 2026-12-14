@@ -74,3 +74,29 @@ test('first run: create a notebook and a text source that gets embedded', async 
     expect(source.embedded_chunks).toBeGreaterThan(0)
   })
 })
+
+/**
+ * A bookmark or a shared link on an instance without a password: the first
+ * visit of a browser went through /login and always ended on the notebook
+ * list, whatever page was asked for.
+ */
+test('first visit to a deep link opens that page', async ({ browser, api }) => {
+  const name = unique('Deep link')
+  const notebook = await api.createNotebook(name)
+  for (const [path, landmark] of [
+    ['/usage', 'Usage'],
+    [`/notebooks/${encodeURIComponent(notebook.id)}`, name],
+  ] as const) {
+    // A browser that has never been here: empty storage.
+    const context = await browser.newContext()
+    const page = await context.newPage()
+    await page.goto(path)
+    await expect(page).toHaveURL(new RegExp(`${path.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`))
+    await expect(
+      path === '/usage'
+        ? page.getByRole('heading', { name: landmark, level: 1 })
+        : page.getByRole('button', { name: landmark, exact: true })
+    ).toBeVisible()
+    await context.close()
+  }
+})
