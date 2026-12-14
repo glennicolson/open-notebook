@@ -221,6 +221,12 @@ async def run_briefing(
     With nothing new since the last briefing and ``skip_when_empty`` set (the
     default), no note is written and the period stays open, so the next
     briefing still covers everything since the last one that was written.
+
+    A period starts when the briefing is set up, so that a schedule does not
+    begin with the notebook's whole history. "Run now" before any briefing has
+    been written is different: the person asked for a briefing of a notebook
+    that has sources in it, and "nothing new since a moment ago" is no answer.
+    That first one covers what the notebook already holds.
     """
     briefing = await get_briefing_by_id(briefing_id)
     briefing_id = str(briefing["id"])
@@ -240,7 +246,10 @@ async def run_briefing(
             await schedule_store.delete_schedule_for(briefing_id)
             await repo_query("DELETE $id", {"id": ensure_record_id(briefing_id)})
             return {"status": "deleted"}
-        items = await new_sources_since(notebook_id, last_briefing_at)
+        period_start = last_briefing_at
+        if force and not briefing.get("last_note"):
+            period_start = None
+        items = await new_sources_since(notebook_id, period_start)
         result["items"] = len(items)
         if not items and briefing.get("skip_when_empty", True):
             result["status"] = "skipped"
@@ -251,7 +260,7 @@ async def run_briefing(
                     data={
                         "notebook_name": notebook.name,
                         "notebook_description": notebook.description or "",
-                        "period_start": _format(last_briefing_at, briefing),
+                        "period_start": _format(period_start, briefing),
                         "period_end": _format(now, briefing),
                         "language": None,
                     }
