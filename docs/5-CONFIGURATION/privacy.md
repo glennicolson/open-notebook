@@ -13,7 +13,7 @@ One row per model call and per outbound content-processing request, in the `usag
 | Recorded | Example |
 |---|---|
 | When | `2026-03-02T10:00:00Z` |
-| What kind of request | language model, embedding, text-to-speech, speech-to-text, web fetch, extraction |
+| What kind of request | language model, embedding, text-to-speech, speech-to-text, web fetch (a page you add, or a source discovery search), extraction |
 | Which feature made it | for example `chat`, `ask`, `source_chat`, `transformation`, `embedding`, `search`, `podcast`, `source_processing`, `artifact`, `briefing`, `discovery`, `citation_check` |
 | Provider and model | `openai` / `gpt-4o-mini` |
 | Destination host, and whether it is local | `api.openai.com`, external |
@@ -70,6 +70,7 @@ Not local: everything else, including link-local addresses, a name that cannot b
 | Docling image description sent to a vision endpoint | Refused unless the endpoint is local |
 | LangSmith tracing (`LANGSMITH_TRACING=true`) to a non-local endpoint | Switched off in the process, with a warning in the log |
 | Testing a model or a credential from Manage → Models | Refused for a non-local provider, and the test says so |
+| Source discovery searches (arXiv, Semantic Scholar, OpenAlex, Crossref, SearXNG) | Refused for every provider that is not on a local address: a search sends your topic, or queries derived from it and from your source titles. The run goes on with the providers that are local (a SearXNG instance of your own) and says which ones it skipped |
 
 A refused request fails with a configuration error (HTTP 422) that names the provider and the host, for example:
 
@@ -85,6 +86,8 @@ The check runs twice: when a model is built, and again when it is called, so a m
 ### What is still allowed
 
 **The web page you add as a source is still fetched.** Adding a URL is a request to fetch that URL, so local-only mode lets it through, straight from this machine to the site (YouTube and Reddit links included). The site sees your address and the page you asked for, as it would in a browser. Every such fetch is listed in the ledger as an external **Web fetch**. If you want no outbound connection at all, add files or pasted text instead of URLs, or block outbound traffic at the network level.
+
+**Feeds you set up are still polled.** An RSS address or a Zotero library you added to a notebook is fetched on its schedule, like a page you add by hand; what a feed brings in is then processed under the rules above.
 
 Everything addressed to a local host is allowed and recorded as local.
 

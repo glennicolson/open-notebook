@@ -10,6 +10,7 @@ question and the *titles* of the notebook's sources, never their content.
 
 import asyncio
 import re
+import time
 from datetime import datetime, timezone
 from typing import Any, Awaitable, Callable, Dict, List, Optional
 
@@ -26,6 +27,9 @@ from open_notebook.discovery.providers import (
 from open_notebook.exceptions import InvalidInputError, NotFoundError
 from open_notebook.ingest import ingest_source
 from open_notebook.observability.context import usage_scope
+from open_notebook.observability.destinations import destination_for_url
+from open_notebook.observability.local_only import enforce_destination
+from open_notebook.observability.recorder import PendingEvent, record_event
 from open_notebook.utils.llm_text import generate_text
 from open_notebook.utils.source_dedup import (
     normalize_title,
@@ -130,6 +134,53 @@ def rank_candidates(
     return sorted(merged.values(), key=lambda c: (-c.score, c.title.lower()))
 
 
+async def _search(
+    name: str,
+    query: str,
+    settings: Dict[str, Any],
+    client: Optional[httpx.AsyncClient],
+) -> List[Candidate]:
+    """Run one search, under the privacy rules of every other outbound call.
+
+    A search sends the question (or a query the model derived from it and from
+    the notebook's source titles) to the provider. So it is refused in
+    local-only mode unless the provider is on a local address (a SearXNG
+    instance of your own), and it is listed in the privacy ledger either way.
+    """
+    provider = PROVIDERS[name]
+    endpoint = provider.endpoint(settings)
+    destination = destination_for_url(endpoint)
+    if endpoint:
+        # Raises LocalOnlyError and records the refusal.
+        await enforce_destination(
+            destination,
+            kind="fetch",
+            provider=name,
+            what=f"the {provider.label} search",
+        )
+    started = time.perf_counter()
+    error: Optional[BaseException] = None
+    try:
+        return await provider.search(query, MAX_RESULTS_PER_QUERY, settings, client)
+    except BaseException as e:
+        error = e
+        raise
+    finally:
+        record_event(
+            PendingEvent(
+                kind="fetch",
+                provider=name,
+                dest_host=destination.host,
+                dest_is_local=destination.is_local,
+                success=error is None,
+                error_class=type(error).__name__ if error is not None else None,
+                latency_ms=(time.perf_counter() - started) * 1000.0,
+                # What is sent is the query.
+                input_payload=query,
+            )
+        )
+
+
 async def run_discovery(
     notebook_id: str,
     question: str,
@@ -179,9 +230,8 @@ async def run_discovery(
     for index, (name, query) in enumerate(tasks, start=1):
         if name not in failed:
             try:
-                found = await PROVIDERS[name].search(
-                    query, MAX_RESULTS_PER_QUERY, settings, client
-                )
+                with usage_scope(feature="discovery", notebook_id=notebook_id):
+                    found = await _search(name, query, settings, client)
                 for candidate in found:
                     candidate.query = query
                 results.append(found)
