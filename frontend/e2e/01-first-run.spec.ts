@@ -25,7 +25,9 @@ test('first run: create a notebook and a text source that gets embedded', async 
   })
 
   await test.step('create a notebook', async () => {
-    await page.getByRole('button', { name: 'New Notebook' }).click()
+    // An empty list offers the button twice: in the header and in the empty
+    // state. On a database that already has notebooks only the first exists.
+    await page.getByRole('button', { name: 'New Notebook' }).first().click()
     const dialog = page.getByRole('dialog', { name: 'Create New Notebook' })
     await dialog.getByLabel('Name *').fill(notebookName)
     await dialog.getByLabel('Description').fill('Lighthouses of the northern coast')
