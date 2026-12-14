@@ -10,6 +10,7 @@ from loguru import logger
 from open_notebook.database.repository import ensure_record_id, repo_query
 from open_notebook.domain.notebook import Note, Notebook
 from open_notebook.exceptions import InvalidInputError, NotFoundError
+from open_notebook.observability.context import usage_scope
 from open_notebook.scheduler import store as schedule_store
 from open_notebook.scheduler.spec import validate_spec
 from open_notebook.utils.llm_text import generate_text
@@ -255,7 +256,8 @@ async def run_briefing(
                         "language": None,
                     }
                 )
-                body = await generate(system_prompt, digest_user_text(items))
+                with usage_scope(feature="briefing", notebook_id=notebook_id):
+                    body = await generate(system_prompt, digest_user_text(items))
             else:
                 body = "Nothing new was added to this notebook since the last briefing."
             note = Note(title=title, content=body, note_type="ai")

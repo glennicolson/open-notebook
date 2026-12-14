@@ -25,6 +25,7 @@ from open_notebook.discovery.providers import (
 )
 from open_notebook.exceptions import InvalidInputError, NotFoundError
 from open_notebook.ingest import ingest_source
+from open_notebook.observability.context import usage_scope
 from open_notebook.utils.llm_text import generate_text
 from open_notebook.utils.source_dedup import (
     normalize_title,
@@ -157,7 +158,8 @@ async def run_discovery(
     if use_llm:
         await report("queries", 0, 1)
         try:
-            proposed = await propose(question, await notebook_titles(notebook_id))
+            with usage_scope(feature="discovery", notebook_id=notebook_id):
+                proposed = await propose(question, await notebook_titles(notebook_id))
             if proposed:
                 queries = proposed
             else:
@@ -375,7 +377,9 @@ async def write_report(
     prompt = Prompter(prompt_template="discovery/report").render(
         data={"question": run["question"]}
     )
-    body = await answer(prompt, notebook_id)
+    # The Ask pipeline names itself ("ask"); the scope adds which notebook.
+    with usage_scope(notebook_id=notebook_id):
+        body = await answer(prompt, notebook_id)
     if not body or not body.strip():
         raise InvalidInputError("The report came back empty")
     note = Note(

@@ -8,6 +8,7 @@ from open_notebook.artifacts.generate import SourceText, generate_content
 from open_notebook.database.repository import ensure_record_id, repo_query
 from open_notebook.domain.artifact import ArtifactType, GeneratedArtifact
 from open_notebook.exceptions import NotFoundError, OpenNotebookError
+from open_notebook.observability.context import usage_scope
 from open_notebook.utils.error_classifier import classify_error
 
 
@@ -61,12 +62,15 @@ async def run_artifact_generation(artifact_id: str) -> GeneratedArtifact:
                 f"Artifact type '{artifact.type_name}' no longer exists"
             )
         sources = await load_source_texts(artifact.source_ids)
-        artifact.content = await generate_content(
-            artifact_type,
-            sources,
-            instructions=artifact.instructions,
-            model_id=artifact.model_id,
-        )
+        # Attribute the model calls in the usage log and the privacy ledger
+        # (ADR-017); without a scope they show up as a bare "llm".
+        with usage_scope(feature="artifact", notebook_id=str(artifact.notebook)):
+            artifact.content = await generate_content(
+                artifact_type,
+                sources,
+                instructions=artifact.instructions,
+                model_id=artifact.model_id,
+            )
         artifact.output_format = artifact_type.output_format
         artifact.renderer = artifact_type.renderer
         artifact.status = "completed"

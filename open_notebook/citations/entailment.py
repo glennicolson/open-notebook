@@ -78,6 +78,7 @@ def make_entailment_fn(model_id: Optional[str]) -> EntailFn:
                 "tools",
                 max_tokens=ENTAILMENT_MAX_TOKENS,
                 structured=dict(type="json"),
+                feature="citation_check",
             )
             message = await model.ainvoke(prompt)
             content = clean_thinking_content(extract_text_content(message.content))

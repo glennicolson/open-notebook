@@ -14,7 +14,7 @@ One row per model call and per outbound content-processing request, in the `usag
 |---|---|
 | When | `2026-03-02T10:00:00Z` |
 | What kind of request | language model, embedding, text-to-speech, speech-to-text, web fetch, extraction |
-| Which feature made it | for example `chat`, `ask`, `source_chat`, `transformation`, `embedding`, `search`, `podcast`, `source_processing` |
+| Which feature made it | for example `chat`, `ask`, `source_chat`, `transformation`, `embedding`, `search`, `podcast`, `source_processing`, `artifact`, `briefing`, `discovery`, `citation_check` |
 | Provider and model | `openai` / `gpt-4o-mini` |
 | Destination host, and whether it is local | `api.openai.com`, external |
 | Size sent | characters and bytes |
