@@ -294,6 +294,20 @@ class CrossrefProvider(SearchProvider):
     label = "Crossref"
     description = "Published articles and books by DOI"
     URL = "https://api.crossref.org/works"
+    # Crossref also registers DOIs for things that are not something to read:
+    # referee reports ("Review for …"), figures and tables, grants, containers.
+    NOT_A_SOURCE = frozenset(
+        {
+            "peer-review",
+            "component",
+            "grant",
+            "journal",
+            "journal-issue",
+            "journal-volume",
+            "book-series",
+            "proceedings-series",
+        }
+    )
 
     async def search(self, query, limit, settings, client=None):
         response = await safe_get(
@@ -303,11 +317,13 @@ class CrossrefProvider(SearchProvider):
             params={
                 "query": query,
                 "rows": limit,
-                "select": "DOI,title,abstract,URL,author,issued,container-title",
+                "select": "DOI,title,abstract,URL,author,issued,container-title,type",
             },
         )
         found: List[Candidate] = []
         for row in ((response.json() or {}).get("message") or {}).get("items") or []:
+            if row.get("type") in self.NOT_A_SOURCE:
+                continue
             titles = row.get("title") or []
             parts = ((row.get("issued") or {}).get("date-parts") or [[]])[0]
             date = "-".join(f"{int(part):02d}" for part in parts if part) or None

@@ -27,9 +27,11 @@ from open_notebook.graphs.transformation import graph as transform_graph
 from open_notebook.observability.context import usage_scope
 from open_notebook.observability.extraction import (
     apply_local_only_policy,
+    keep_private_urls_local,
     record_extraction_egress,
 )
 from open_notebook.observability.local_only import find_local_only_error
+from open_notebook.utils.fetch_identity import install_fetch_identity
 from open_notebook.utils.runtime_capabilities import engine_runtime_missing
 from open_notebook.utils.url_validation import validate_url
 
@@ -37,6 +39,8 @@ from open_notebook.utils.url_validation import validate_url
 # Both the API and the worker import this module before extracting anything,
 # so re-enable it here to keep extraction logs in their output.
 logger.enable("content_core")
+# Pages fetched directly are requested under our own name (see the module).
+install_fetch_identity()
 
 # Default preferred languages for YouTube transcript selection, used when
 # ContentSettings.youtube_preferred_languages is unset. content-core's own
@@ -300,6 +304,7 @@ async def content_process(state: SourceState) -> dict:
     # hosted engine, and refuse a remote engine or vision endpoint outright.
     # Raises LocalOnlyError (a ConfigurationError: permanent, no retry). The
     # speech-to-text model content-core builds is checked by the Esperanto hook.
+    await keep_private_urls_local(content_state, config_kwargs)
     await apply_local_only_policy(content_state, config_kwargs)
 
     config = ContentCoreConfig(**config_kwargs) if config_kwargs else None

@@ -17,7 +17,11 @@ from open_notebook.utils.llm_text import generate_text
 
 DEFAULT_EPISODE_PROFILE = "daily_briefing"
 MAX_DIGEST_ITEMS = 25
-EXCERPT_CHARS = 1500
+# How much of each new source the digest reads. Few items get more of each
+# (a short source is then read whole); many items share DIGEST_CHAR_BUDGET.
+EXCERPT_CHARS = 6000
+MIN_EXCERPT_CHARS = 1500
+DIGEST_CHAR_BUDGET = 60_000
 
 DEFAULTS: Dict[str, Any] = {
     "enabled": False,
@@ -168,8 +172,15 @@ async def new_sources_since(notebook_id: str, since: Optional[datetime]) -> List
 
 def digest_user_text(items: List[dict]) -> str:
     blocks = []
+    # One less than the query reads, so a source cut by the query is marked too.
+    share = min(
+        EXCERPT_CHARS - 1,
+        max(MIN_EXCERPT_CHARS, DIGEST_CHAR_BUDGET // max(1, len(items))),
+    )
     for index, item in enumerate(items, start=1):
         excerpt = str(item.get("excerpt") or "").strip() or "(no text extracted yet)"
+        if len(excerpt) > share:
+            excerpt = excerpt[:share].rstrip() + " […]"
         lines = [f"ITEM {index}", f"Title: {item.get('title') or 'Untitled'}"]
         if item.get("url"):
             lines.append(f"Link: {item['url']}")

@@ -89,6 +89,28 @@ def _vision_destination(
     return destination_for_url(config.docling_vision_url)
 
 
+async def keep_private_urls_local(
+    content_state: Dict[str, Any], config_kwargs: Dict[str, Any]
+) -> None:
+    """Fetch a URL on this machine or network directly, whatever the mode.
+
+    The ``auto`` chain starts with a hosted reader (Jina, or Firecrawl with a
+    key). Handing it `http://localhost/...` or an intranet address tells a
+    third party the address and gets nothing back: the service cannot reach
+    it. Such a URL is fetched by this machine (the ``simple`` engine). An
+    engine the user selected by name is left as chosen.
+    """
+    url = content_state.get("url")
+    if not url or (config_kwargs.get("url_engine") or "auto") != "auto":
+        return
+    host = host_from_url(url)
+    if host and await classify_host(host):
+        config_kwargs["url_engine"] = "simple"
+        logger.debug(
+            "URL on a local address: fetched directly instead of the 'auto' chain"
+        )
+
+
 async def apply_local_only_policy(
     content_state: Dict[str, Any], config_kwargs: Dict[str, Any]
 ) -> None:

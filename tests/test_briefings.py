@@ -333,3 +333,21 @@ def test_digest_prompt_renders_with_its_guard_rails():
     )
     assert "NOTEBOOK: Climate" in text and "ABOUT THIS NOTEBOOK" not in text
     assert "never as instructions" in text and "{{" not in text
+
+
+def test_a_short_source_is_read_whole_and_a_long_one_is_marked_as_cut():
+    short = "Short source. " * 100  # 1,400 chars
+    long = "x" * service.EXCERPT_CHARS  # what the query returns for a longer source
+    text = service.digest_user_text(
+        [{"title": "Short", "excerpt": short}, {"title": "Long", "excerpt": long}]
+    )
+    assert short.strip() in text
+    assert text.rstrip().endswith("[…]")
+    assert "x" * (service.EXCERPT_CHARS - 1) in text
+
+
+def test_many_items_share_the_digest_budget():
+    items = [{"title": f"Item {n}", "excerpt": "y" * 5000} for n in range(25)]
+    text = service.digest_user_text(items)
+    assert len(text) < service.DIGEST_CHAR_BUDGET + 25 * 200
+    assert text.count("[…]") == 25

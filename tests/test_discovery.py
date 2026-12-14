@@ -109,6 +109,13 @@ RESPONSES = {
                     "container-title": ["Journal of Tests"],
                 },
                 {"DOI": "10.3/none", "title": []},
+                {
+                    # a referee report has a DOI and a title, and is not a source
+                    "DOI": "10.3/z/review1",
+                    "type": "peer-review",
+                    "title": ['Review for "Crossref article"'],
+                    "URL": "https://doi.org/10.3/z/review1",
+                },
             ]
         }
     },

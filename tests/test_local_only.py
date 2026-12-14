@@ -663,3 +663,43 @@ async def test_self_hosted_langsmith_on_a_local_address_keeps_tracing(
 async def test_tracing_is_untouched_when_local_only_is_off(langsmith_tracing_on):
     assert await local_only.refresh_local_only() is False
     assert langsmith_tracing_on.tracing_is_enabled() is True
+
+
+# --- a URL on this machine or network never goes to a hosted reader -------------
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "url",
+    [
+        "http://127.0.0.1:8791/page.html",
+        "http://localhost:3000/docs",
+        "http://192.168.1.20/wiki/Plans",
+        "http://firecrawl.lan/internal",
+    ],
+)
+async def test_a_private_url_is_fetched_directly_with_the_auto_engine(url):
+    """Local-only mode is off here: this holds in every mode."""
+    from open_notebook.observability.extraction import keep_private_urls_local
+
+    for config_kwargs in ({"url_engine": "auto"}, {}):
+        await keep_private_urls_local({"url": url}, config_kwargs)
+        assert config_kwargs["url_engine"] == "simple"
+
+
+@pytest.mark.asyncio
+async def test_a_public_url_keeps_the_auto_engine():
+    from open_notebook.observability.extraction import keep_private_urls_local
+
+    config_kwargs = {"url_engine": "auto"}
+    await keep_private_urls_local({"url": "https://example.com/a"}, config_kwargs)
+    assert config_kwargs["url_engine"] == "auto"
+
+
+@pytest.mark.asyncio
+async def test_an_engine_chosen_by_name_is_left_alone_for_a_private_url():
+    from open_notebook.observability.extraction import keep_private_urls_local
+
+    config_kwargs = {"url_engine": "crawl4ai"}
+    await keep_private_urls_local({"url": "http://192.168.1.20/wiki"}, config_kwargs)
+    assert config_kwargs["url_engine"] == "crawl4ai"
