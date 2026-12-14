@@ -163,4 +163,5 @@ async def test_entailment_check_names_itself():
         )
 
     assert verdicts == ["supported"]
+    assert provision.await_args is not None
     assert provision.await_args.kwargs["feature"] == "citation_check"

@@ -58,12 +58,14 @@ async def test_excerpts_are_placed_in_their_source(monkeypatch):
     ledger = await library_chat.ledger_from_library_context(context)
 
     record = ledger.get("source:orchard")
+    note = ledger.get("note:n1")
+    assert record is not None and note is not None
     start = FULL_TEXT.index(EXCERPT)
     # Offsets point into the stored source, so the viewer can highlight them;
     # only the excerpt counts as supplied, not the whole text.
     assert record.text == FULL_TEXT and record.located is True
     assert record.segments == [(start, start + len(EXCERPT))]
-    assert ledger.get("note:n1").text == "We went in May."
+    assert note.text == "We went in May."
 
     answer = "The orchard grows forty apple varieties [source:orchard]."
     (citation,) = verify_answer_sync(answer, ledger).citations()
@@ -96,6 +98,7 @@ async def test_an_excerpt_that_cannot_be_placed_is_still_checked(monkeypatch):
         }
     )
     record = ledger.get("source:orchard")
+    assert record is not None
     assert record.text == EXCERPT and record.located is False
 
 
