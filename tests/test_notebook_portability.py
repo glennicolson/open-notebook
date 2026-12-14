@@ -574,3 +574,156 @@ def test_import_endpoint_rejects_a_bad_archive(client):
         files={"file": ("x.zip", b"not a zip", "application/zip")},
     )
     assert response.status_code == 400
+
+
+# --- Studio artifacts and flashcards (real queries, in-memory database) -------
+
+STUDIO_SEED = """
+CREATE notebook:old SET name = 'Canals', description = '';
+CREATE source:s1 SET title = 'Canal history', full_text = 'The canal was dug in 1802.';
+RELATE source:s1->reference->notebook:old;
+CREATE generated_artifact:deck SET notebook = notebook:old, type_name = 'flashcards',
+    type_title = 'Flashcards', title = 'Flashcards: Canals', status = 'completed',
+    output_format = 'json', renderer = 'flashcards', source_ids = ['source:s1'],
+    content = '{"title": "Canals", "cards": [{"front": "When?", "back": "1802", "source_id": "source:s1"}]}';
+CREATE generated_artifact:map SET notebook = notebook:old, type_name = 'mind_map',
+    type_title = 'Mind map', title = 'Mind map: Canals', status = 'completed',
+    output_format = 'mermaid', renderer = 'mermaid', source_ids = ['source:s1'],
+    content = 'mindmap\\n  root((Canals))';
+CREATE generated_artifact:guide SET notebook = notebook:old, type_name = 'study_guide',
+    type_title = 'Study guide', title = 'Study guide: Canals', status = 'completed',
+    output_format = 'markdown', renderer = 'markdown', source_ids = ['source:s1'],
+    content = 'Dug in 1802 [source:s1].';
+CREATE generated_artifact:broken SET notebook = notebook:old, type_name = 'quiz',
+    type_title = 'Quiz', title = 'Quiz: Canals', status = 'failed',
+    output_format = 'json', renderer = 'quiz', source_ids = ['source:s1'];
+CREATE flashcard:reviewed SET notebook = notebook:old, artifact = 'generated_artifact:deck',
+    front = 'When?', back = '1802', tags = ['dates'], source_id = 'source:s1',
+    quote = 'dug in 1802', char_start = 14, char_end = 25, suspended = false,
+    state = 'review', step = NONE, stability = 4.5, difficulty = 5.1,
+    due = d'2027-01-10T08:00:00Z', last_review = d'2027-01-01T08:00:00Z',
+    reps = 3, lapses = 1, created = d'2026-12-01T00:00:00Z';
+CREATE flashcard:fresh SET notebook = notebook:old, artifact = 'generated_artifact:deck',
+    front = 'Why?', back = 'Slate', tags = [], suspended = true, state = 'new',
+    reps = 0, lapses = 0, created = d'2026-12-02T00:00:00Z';
+"""
+
+
+@pytest.mark.asyncio
+async def test_studio_artifacts_and_flashcards_survive_export_and_import(
+    tmp_path, uploads, monkeypatch
+):
+    from tests.memdb import memory_database
+
+    monkeypatch.setattr(bundle, "_queue", AsyncMock(return_value=True))
+    target = str(tmp_path / "bundle.zip")
+    async with memory_database() as db:
+        await db.query(STUDIO_SEED)
+        assert len(await db.query("SELECT VALUE id FROM flashcard")) == 2, "seed"
+        assert len(await db.query("SELECT VALUE id FROM generated_artifact")) == 4
+
+        exported = await bundle.export_notebook("notebook:old", target)
+        result = await bundle.import_archive(target, name="Canals (copy)")
+
+        new_notebook = result.notebook_id
+        (new_source,) = [
+            str(row)
+            for row in await db.query(
+                "SELECT VALUE in FROM reference WHERE out = $id",
+                {"id": bundle.ensure_record_id(new_notebook)},
+            )
+        ]
+        artifacts = await db.query(
+            "SELECT * FROM generated_artifact WHERE notebook = $id ORDER BY type_name",
+            {"id": bundle.ensure_record_id(new_notebook)},
+        )
+        cards = await db.query(
+            "SELECT * FROM flashcard WHERE notebook = $id ORDER BY front",
+            {"id": bundle.ensure_record_id(new_notebook)},
+        )
+
+    # The bundle: every finished artifact, both cards, text artifacts as pages.
+    assert sorted(a["type_name"] for a in exported["artifacts"]) == [
+        "flashcards",
+        "mind_map",
+        "study_guide",
+    ]
+    assert len(exported["flashcards"]) == 2
+    with zipfile.ZipFile(target) as z:
+        names = set(z.namelist())
+        guide = z.read("studio/Study guide Canals.md").decode()
+        mind_map = z.read("studio/Mind map Canals.md").decode()
+        readme = z.read("README.md").decode()
+    assert not any(name.startswith("studio/Flashcards") for name in names)
+    assert "[[sources/Canal history|Canal history]]" in guide
+    assert "```mermaid\nmindmap\n  root((Canals))\n```" in mind_map
+    assert "## Studio" in readme and "[[studio/Study guide Canals|" in readme
+
+    # The import: new records in the new notebook, citing the new source.
+    assert (result.artifacts, result.flashcards, result.sources) == (3, 2, 1)
+    assert new_source != "source:s1"
+    deck, mind, guide_row = artifacts
+    assert all(a["status"] == "completed" for a in artifacts)
+    assert all(a["source_ids"] == [new_source] for a in artifacts)
+    assert json.loads(deck["content"])["cards"][0]["source_id"] == new_source
+    assert guide_row["content"] == f"Dug in 1802 [{new_source}]."
+    assert mind["content"] == "mindmap\n  root((Canals))"
+
+    reviewed, fresh = cards
+    assert str(reviewed["artifact"]) == str(deck["id"]) == str(fresh["artifact"])
+    assert reviewed["source_id"] == new_source and reviewed["quote"] == "dug in 1802"
+    assert (reviewed["char_start"], reviewed["char_end"]) == (14, 25)
+    # Study progress travels with the card.
+    assert (reviewed["state"], reviewed["reps"], reviewed["lapses"]) == ("review", 3, 1)
+    assert reviewed["stability"] == 4.5 and reviewed["due"].year == 2027
+    assert (fresh["state"], fresh["suspended"], fresh["reps"]) == ("new", True, 0)
+    assert fresh.get("source_id") is None and fresh.get("due") is None
+
+
+@pytest.mark.asyncio
+async def test_a_bundle_without_studio_data_still_imports(exported, store):
+    """Bundles written before artifacts were exported have neither key."""
+    result = await bundle.import_archive(exported, name=None)
+    assert (result.artifacts, result.flashcards) == (0, 0)
+    assert store.of("generated_artifact") == [] and store.of("flashcard") == []
+
+
+@pytest.mark.asyncio
+async def test_imported_cards_cannot_smuggle_a_schedule_or_foreign_ids(tmp_path, store):
+    data = {
+        "format": bundle.BUNDLE_FORMAT,
+        "format_version": bundle.BUNDLE_FORMAT_VERSION,
+        "notebook": {"name": "Hostile"},
+        "sources": [],
+        "artifacts": [
+            {"id": "generated_artifact:x", "title": "No renderer", "content": "x",
+             "output_format": "html"},
+        ],
+        "flashcards": [
+            {
+                "front": "Q",
+                "back": "A",
+                "artifact": "generated_artifact:someone-elses",
+                "source_id": "source:someone-elses",
+                "quote": "private text",
+                "state": "review",
+                "due": "not a date",
+                "reps": -4,
+                "stability": "high",
+            },
+            {"front": " ", "back": "no front"},
+        ],
+    }  # fmt: skip
+    path = str(tmp_path / "hostile.zip")
+    with zipfile.ZipFile(path, "w") as z:
+        z.writestr("notebook.json", json.dumps(data))
+
+    result = await bundle.import_archive(path, name=None)
+
+    assert (result.artifacts, result.flashcards) == (0, 1)
+    assert result.skipped == ["artifact of unknown kind: 'No renderer'"]
+    (card,) = store.of("flashcard")
+    # Nothing that points outside this import, and a clean schedule.
+    assert card["artifact"] is None and card["source_id"] is None
+    assert "quote" not in card and "due" not in card
+    assert (card["state"], card["reps"], card["lapses"]) == ("new", 0, 0)
