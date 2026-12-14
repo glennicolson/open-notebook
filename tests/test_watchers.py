@@ -531,7 +531,13 @@ def db(monkeypatch):
 
 def recording_ingest(log, fail_on=None):
     async def ingest(
-        notebook_id, *, url=None, file_path=None, content=None, title=None
+        notebook_id,
+        *,
+        url=None,
+        file_path=None,
+        content=None,
+        title=None,
+        public_only=False,
     ):
         if fail_on and url and fail_on in url:
             raise InvalidInputError("extraction service refused the link")

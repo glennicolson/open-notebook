@@ -388,6 +388,15 @@ services:
           memory: 4G
 ```
 
+### Links the server fetches
+
+Open Notebook fetches pages on the server, from inside your network. A link you type may point at that network (a NAS, a local wiki): that is the request. Links chosen by someone else may not:
+
+- **Feed entries and search results** must point at the public internet, unless the link is on the host of the feed or of your SearXNG instance. Otherwise whoever writes the feed could make the server read your router's admin page or another local service into a notebook.
+- **A public page stays public.** When a link's host is on the public internet, the fetch refuses any address on this machine or your network, including a redirect to one and a DNS answer that changes after the check.
+- Engines that fetch elsewhere are unaffected: Jina and Firecrawl fetch from their own servers. A self-hosted Crawl4AI or Firecrawl fetches from wherever it runs, and only the first address is checked.
+- Feeds, Zotero attachments and search-service answers are size-limited while they download, so a huge or endlessly streaming response is cut off.
+
 - Keep the image current: `docker compose pull && docker compose up -d`.
 - Back up `./notebook_data` and `./surreal_data`, and encrypt the backups if your sources are sensitive.
 

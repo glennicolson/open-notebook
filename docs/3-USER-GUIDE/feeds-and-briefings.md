@@ -26,6 +26,8 @@ An item is added once. If you delete a source that a feed added, the feed does n
 
 Enter the address of the feed itself (often ending in `.xml`, `/feed` or `/rss`), not of the website. The first check adds only the newest items, up to the limit you set; older entries are skipped. Each entry's link is added as a URL source, so the article is extracted by your [content processing engine](content-processing-engines.md).
 
+Whoever writes a feed chooses its links, so a link must point at the public internet: an entry linking to `localhost`, `192.168.x.x` or a name that resolves to an address on your network is skipped, once, with a note on the feed. Links on the feed's own host are the exception, so a feed served from your own network (a local wiki, a NAS) can still add its own pages. A feed download stops at 5 MB.
+
 ### Folder on the server
 
 Folder watching is off until the operator lists the folders that may be watched:
@@ -88,5 +90,6 @@ With `OPEN_NOTEBOOK_SCHEDULER=off`, feeds and briefings only run when you choose
 | A feed never runs | The worker is not running, or the scheduler is off. The dialog says so when it is off |
 | "Folder watching is off" | `OPEN_NOTEBOOK_WATCH_DIRS` is not set, or the folders it lists do not exist where Open Notebook runs |
 | A Zotero feed reports an access error | The key was revoked or cannot read that library. Create a new key and add the feed again |
+| "Skipped …: … is on this machine or a private network" | The entry links to an address on your network and the feed is somewhere else. This is deliberate (see [RSS or Atom feed](#rss-or-atom-feed)). Add the page by hand if you want it |
 | Added sources stay in "failed" | The source was added but could not be processed. Open it to see why; see [Adding Sources](adding-sources.md) |
 | The briefing was skipped | Nothing was added since the last one. Turn off "Skip the briefing when nothing new was added" to get a note anyway |

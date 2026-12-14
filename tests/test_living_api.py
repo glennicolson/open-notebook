@@ -2,7 +2,7 @@
 
 from datetime import datetime, timezone
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, patch
+from unittest.mock import ANY, AsyncMock, patch
 
 import pytest
 from fastapi.testclient import TestClient
@@ -408,7 +408,9 @@ class TestDiscoveryApi:
                 "/api/discovery/runs/discovery_run:r1/add",
                 json={"urls": ["https://a.example/1"], "write_report": True},
             )
-        add.assert_awaited_with("discovery_run:r1", ["https://a.example/1"])
+        add.assert_awaited_with(
+            "discovery_run:r1", ["https://a.example/1"], search_host=ANY
+        )
         assert report.json()["report_command_id"] == "command:r1"
         submit.assert_awaited_once_with(
             "research_report", {"run_id": "discovery_run:r1"}

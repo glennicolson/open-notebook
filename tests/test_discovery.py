@@ -503,7 +503,7 @@ class TestAddCandidates:
     async def test_only_ticked_results_of_this_run_are_added(self, run_env):
         ingested: list = []
 
-        async def ingest(notebook_id, *, url=None, title=None):
+        async def ingest(notebook_id, *, url=None, title=None, public_only=False):
             ingested.append((notebook_id, url, title))
             return "source:new1"
 
@@ -530,7 +530,7 @@ class TestAddCandidates:
 
     @pytest.mark.asyncio
     async def test_an_ingest_failure_skips_that_result_only(self, run_env):
-        async def ingest(notebook_id, *, url=None, title=None):
+        async def ingest(notebook_id, *, url=None, title=None, public_only=False):
             if url.endswith("/1"):
                 raise InvalidInputError("blocked address")
             return "source:new3"

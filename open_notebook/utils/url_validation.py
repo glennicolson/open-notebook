@@ -256,3 +256,102 @@ def _reject_dangerous_ip(
             "The AWS IMDSv6 metadata address (fd00:ec2::254) is not allowed for "
             "security reasons."
         )
+
+
+# --- Public addresses only ------------------------------------------------
+#
+# A link the user typed may point at their own network (a NAS, a local wiki):
+# that is the request. A link that arrived from someone else - an item in a
+# feed, a search result - must not: otherwise whoever writes the feed can make
+# this server fetch pages from devices only it can reach (router admin pages,
+# printers, other local services) and import the answer into a notebook.
+
+# NAT64 (64:ff9b::/96) embeds an IPv4 address that a NAT64 gateway turns into a
+# real IPv4 destination, which may be private.
+_NAT64 = ipaddress.ip_network("64:ff9b::/96")
+
+
+class NonPublicAddressError(ValueError):
+    """The URL points at this machine, the private network or a reserved range."""
+
+
+def is_public_ip(ip: "ipaddress.IPv4Address | ipaddress.IPv6Address") -> bool:
+    """Whether ``ip`` is a globally reachable unicast address.
+
+    Loopback, private (10/8, 172.16/12, 192.168/16, fc00::/7), carrier-grade
+    NAT (100.64/10), link-local, multicast, reserved and documentation ranges
+    are not. IPv6 forms that carry an IPv4 address (mapped, 6to4, Teredo,
+    NAT64) are judged by the IPv4 address they carry.
+    """
+    if isinstance(ip, ipaddress.IPv6Address):
+        if ip.scope_id:
+            ip = ipaddress.IPv6Address(str(ip).split("%", 1)[0])
+        embedded = ip.ipv4_mapped or ip.sixtofour
+        if embedded is None and ip.teredo is not None:
+            embedded = ip.teredo[1]
+        if embedded is None and ip in _NAT64:
+            embedded = ipaddress.IPv4Address(int(ip) & 0xFFFFFFFF)
+        if embedded is not None:
+            return is_public_ip(embedded)
+    return ip.is_global and not ip.is_multicast
+
+
+async def _resolved_addresses(hostname: str) -> list[str]:
+    infos = await asyncio.to_thread(socket.getaddrinfo, hostname, None)
+    return [str(info[4][0]).split("%", 1)[0] for info in infos]
+
+
+async def validate_public_url(url: str) -> None:
+    """Refuse a URL that is not on the public internet.
+
+    Every address the host name resolves to must be public. A name that does
+    not resolve here is let through: the fetch would fail anyway, and the
+    fetch itself checks the address it connects to
+    (``open_notebook.utils.public_fetch``).
+
+    Raises:
+        NonPublicAddressError: the host is, or resolves to, a non-public address.
+        ValueError: the URL is malformed or not http(s).
+    """
+    await validate_url(url, "link")
+    if not url or not url.strip():
+        raise ValueError("Invalid URL: hostname could not be determined.")
+    hostname = urlparse(url.strip()).hostname or ""
+    try:
+        literal = ipaddress.ip_address(hostname.split("%", 1)[0])
+    except ValueError:
+        literal = None
+    if literal is not None:
+        addresses = [str(literal)]
+    elif hostname == "localhost" or hostname.endswith(".localhost"):
+        addresses = ["127.0.0.1"]
+    else:
+        try:
+            addresses = await _resolved_addresses(hostname)
+        except (socket.gaierror, UnicodeError):
+            return
+    for address in addresses:
+        if not is_public_ip(ipaddress.ip_address(address)):
+            raise NonPublicAddressError(
+                f"'{hostname}' is on this machine or a private network "
+                f"({address}). Links from feeds and search results must point "
+                "at the public internet."
+            )
+
+
+async def url_host_is_public(url: str) -> bool:
+    """Whether every address of ``url``'s host is public. False if unresolvable."""
+    try:
+        await validate_public_url(url)
+    except ValueError:
+        return False
+    hostname = urlparse(url.strip()).hostname or ""
+    try:
+        ipaddress.ip_address(hostname.split("%", 1)[0])
+        return True
+    except ValueError:
+        pass
+    try:
+        return bool(await _resolved_addresses(hostname))
+    except (socket.gaierror, UnicodeError):
+        return False

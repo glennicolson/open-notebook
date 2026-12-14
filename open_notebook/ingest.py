@@ -15,7 +15,11 @@ from open_notebook.database.repository import ensure_record_id, repo_query
 from open_notebook.domain.content_settings import ContentSettings
 from open_notebook.domain.notebook import PLACEHOLDER_SOURCE_TITLE, Asset, Source
 from open_notebook.exceptions import InvalidInputError
-from open_notebook.utils.url_validation import validate_url
+from open_notebook.utils.url_validation import (
+    NonPublicAddressError,
+    validate_public_url,
+    validate_url,
+)
 
 
 async def default_transformation_ids() -> List[str]:
@@ -29,6 +33,20 @@ async def _content_settings() -> ContentSettings:
     return await ContentSettings.get_instance()  # type: ignore[return-value]
 
 
+class LinkNotAllowedError(InvalidInputError):
+    """A link from a feed or a search result points at a non-public address."""
+
+
+async def require_public_link(url: str) -> None:
+    """Raise LinkNotAllowedError unless ``url`` is on the public internet."""
+    try:
+        await validate_public_url(url)
+    except NonPublicAddressError as e:
+        raise LinkNotAllowedError(str(e)) from e
+    except ValueError as e:
+        raise InvalidInputError(str(e)) from e
+
+
 async def ingest_source(
     notebook_id: str,
     *,
@@ -36,11 +54,14 @@ async def ingest_source(
     file_path: Optional[str] = None,
     content: Optional[str] = None,
     title: Optional[str] = None,
+    public_only: bool = False,
 ) -> str:
     """Create a source in a notebook and queue its processing. Returns its id.
 
     Exactly one of ``url``, ``file_path`` (already inside the uploads folder)
-    or ``content`` must be given.
+    or ``content`` must be given. ``public_only`` is for links someone else
+    chose (feed items, search results): the link must be on the public
+    internet, and the fetch stays there (see ``open_notebook.utils.public_fetch``).
     """
     given = [value for value in (url, file_path, content) if value]
     if len(given) != 1:
@@ -54,6 +75,9 @@ async def ingest_source(
             await validate_url(url, "source")
         except ValueError as e:
             raise InvalidInputError(str(e)) from e
+        if public_only:
+            await require_public_link(url)
+            content_state["public_only"] = True
         content_state["url"] = url
         asset = Asset(url=url)
     elif file_path:

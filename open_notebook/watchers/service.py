@@ -12,7 +12,12 @@ from open_notebook.exceptions import (
     NotFoundError,
     OpenNotebookError,
 )
-from open_notebook.ingest import ingest_source
+from open_notebook.ingest import (
+    LinkNotAllowedError,
+    ingest_source,
+    require_public_link,
+)
+from open_notebook.observability.destinations import host_from_url
 from open_notebook.scheduler import store as schedule_store
 from open_notebook.scheduler.spec import MAX_INTERVAL_MINUTES, MIN_INTERVAL_MINUTES
 from open_notebook.utils.encryption import decrypt_value, encrypt_value
@@ -272,13 +277,34 @@ async def _collect(
     raise InvalidInputError(f"Unknown feed type '{kind}'")
 
 
-async def _add_item(notebook_id: str, item: WatchItem, ingest: Ingest) -> str:
+def _feed_host(watcher: Dict[str, Any]) -> Optional[str]:
+    """The host the user pointed this feed at, if it has one."""
+    return host_from_url(str((watcher.get("config") or {}).get("url") or ""))
+
+
+async def _add_item(
+    notebook_id: str,
+    item: WatchItem,
+    ingest: Ingest,
+    feed_host: Optional[str] = None,
+) -> str:
+    """Add one item. Its link must be public unless it is on the feed's own host.
+
+    The feed's author chooses the links in it. A feed on the user's own
+    network (they chose that host) may link to pages on that same host; any
+    other link must point at the public internet.
+    """
     if item.fetch is not None:
         file_path = await item.fetch()
         if file_path:
             return await ingest(notebook_id, file_path=file_path, title=item.title)
     if item.url:
-        return await ingest(notebook_id, url=item.url, title=item.title)
+        if feed_host and host_from_url(item.url) == feed_host:
+            return await ingest(notebook_id, url=item.url, title=item.title)
+        await require_public_link(item.url)
+        return await ingest(
+            notebook_id, url=item.url, title=item.title, public_only=True
+        )
     raise InvalidInputError("The item has no file and no link")
 
 
@@ -315,7 +341,7 @@ async def run_watcher(
     status = "ok"
     try:
         collected = await _collect(watcher, client)
-        notes = collected.notes
+        notes = list(collected.notes)
         for seen_only in collected.mark_seen:
             await record_item(watcher_id, seen_only)
         for item in collected.items:
@@ -324,7 +350,16 @@ async def run_watcher(
                 if not await record_item(watcher_id, item):
                     continue
                 try:
-                    source_id = await _add_item(notebook_id, item, ingest)
+                    source_id = await _add_item(
+                        notebook_id, item, ingest, _feed_host(watcher)
+                    )
+                except LinkNotAllowedError as e:
+                    # Permanent: keep the item marked as handled, so the feed
+                    # moves on instead of retrying it on every run.
+                    label = item.title or item.external_id
+                    logger.warning(f"Feed {watcher_id}: skipped '{label}': {e}")
+                    notes.append(f"Skipped {label}: {e}"[:300])
+                    continue
                 except Exception:
                     await repo_query(
                         "DELETE watcher_item WHERE watcher = $watcher "

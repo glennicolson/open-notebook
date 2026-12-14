@@ -78,5 +78,6 @@ Without it, SearXNG answers `403 Forbidden` and the dialog reports that the JSON
 | SearXNG shows "Needs setup in Settings" | No address is saved. Add it in **Settings → Source discovery** |
 | "rate limiting requests (429)" | The service limits anonymous use. Wait a few minutes or untick it |
 | No results | Try fewer or different words, or more services. Academic catalogs match titles and abstracts, not whole questions; "Suggest search queries with AI" helps here |
+| A result is skipped with "… is on this machine or a private network" | Results are chosen by the search service, so only links on the public internet are added, plus pages on your SearXNG's own host. Add the page by hand if you want it |
 | An added source failed | The page could not be extracted (paywall, PDF behind a login). Open the source to see why |
 | The report says it failed | No added source finished processing, or a model is missing. The message names the reason |

@@ -73,6 +73,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Sessions end 30 days after sign-in** however often they are used (`OPEN_NOTEBOOK_SESSION_MAX_DAYS`), and Settings → Login → **Sign out everywhere** ends every session at once
 - **Security headers on every page**: no framing by other sites, no content sniffing, a referrer policy and a permissions policy. The page server and the API no longer name their software
 - **The database password matters even on localhost.** SurrealDB answers browser requests from any website, so with the default `root`/`root` any page you open on the same machine can read and change the database. The [security guide](docs/5-CONFIGURATION/security.md#changing-the-database-password) now says to change it and shows how, and describes how the login lockout finds the client address behind proxies
+- **Feed entries and search results can no longer reach your own network.** Whoever writes a feed chooses its links; an entry pointing at `localhost`, a private address or a name that resolves to one is now skipped (once, with a note on the feed) instead of being fetched from inside your network. Links on the feed's own host are still allowed. A search result on such an address is skipped too, unless it is on your SearXNG instance's own host. And a link on a public host can no longer be redirected onto this machine or your network at fetch time, whoever added it. See [Links the server fetches](docs/5-CONFIGURATION/security.md#links-the-server-fetches)
+- **Downloads stop at their size limit while they arrive.** Feeds (5 MB), Zotero attachments and search-service answers were read in full before the size was checked, so a huge or endless response could exhaust memory. A declared size over the limit is now refused before reading, and the download is cut off as soon as it passes the limit
+- **`filelock` updated to 4.5.3** for eight advisories fixed in 4.3.0
 
 ## [1.16.0] - 2026-11-29
 

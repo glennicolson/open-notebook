@@ -181,7 +181,7 @@ When reviewing PRs, check for:
 2. **Template injection**: User-provided strings passed to Jinja2 without sandboxing
 3. **Path traversal**: User-provided filenames or paths used without sanitization
 4. **Information disclosure**: Error messages that expose internal paths, stack traces, or configuration
-5. **SSRF**: User-provided URLs passed to server-side HTTP requests without validation
+5. **SSRF**: User-provided URLs passed to server-side HTTP requests without validation. A URL someone other than the user chose (feed entry, search result, anything parsed from a fetched document) must also be public: add it with `ingest_source(..., public_only=True)` after `require_public_link()` (`open_notebook/ingest.py`). Fetches through content-core of a public host run inside `public_addresses_only()` (`open_notebook/utils/public_fetch.py`) automatically. Read response bodies through `safe_get` / `download_to_file`, which stop at their size limit while downloading
 6. **Secrets in logs**: Sensitive values logged at any level
 
 ---

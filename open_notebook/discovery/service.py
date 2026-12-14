@@ -25,9 +25,9 @@ from open_notebook.discovery.providers import (
     Candidate,
 )
 from open_notebook.exceptions import InvalidInputError, NotFoundError
-from open_notebook.ingest import ingest_source
+from open_notebook.ingest import ingest_source, require_public_link
 from open_notebook.observability.context import usage_scope
-from open_notebook.observability.destinations import destination_for_url
+from open_notebook.observability.destinations import destination_for_url, host_from_url
 from open_notebook.observability.local_only import enforce_destination
 from open_notebook.observability.recorder import PendingEvent, record_event
 from open_notebook.utils.llm_text import generate_text
@@ -325,11 +325,15 @@ async def add_candidates(
     run_id: str,
     urls: List[str],
     ingest: Callable[..., Awaitable[str]] = ingest_source,
+    search_host: Optional[str] = None,
 ) -> Dict[str, Any]:
     """Add the chosen candidates of a run to its notebook as sources.
 
     Only URLs that are candidates of this run are accepted: the endpoint is
-    not a way to add arbitrary links.
+    not a way to add arbitrary links. The search services chose them, so
+    each must be on the public internet, except a result on the host of the
+    user's own SearXNG (``search_host``): an instance on their network may
+    index pages it serves itself.
     """
     run = await get_run(run_id)
     notebook_id = str(run["notebook"])
@@ -350,9 +354,22 @@ async def add_candidates(
             skipped.append({"url": candidate["url"], "reason": "already in notebook"})
             continue
         try:
-            source_id = await ingest(
-                notebook_id, url=candidate["url"], title=candidate.get("title")
+            # Search results are chosen by whoever runs the search service.
+            own_host = bool(search_host) and (
+                host_from_url(candidate["url"]) == search_host
             )
+            if own_host:
+                source_id = await ingest(
+                    notebook_id, url=candidate["url"], title=candidate.get("title")
+                )
+            else:
+                await require_public_link(candidate["url"])
+                source_id = await ingest(
+                    notebook_id,
+                    url=candidate["url"],
+                    title=candidate.get("title"),
+                    public_only=True,
+                )
         except Exception as e:
             skipped.append({"url": candidate["url"], "reason": str(e)[:200]})
             continue

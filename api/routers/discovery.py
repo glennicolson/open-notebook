@@ -11,6 +11,7 @@ from open_notebook.discovery.providers import DEFAULT_ENABLED_PROVIDERS, PROVIDE
 from open_notebook.discovery.settings import DiscoverySettings
 from open_notebook.domain.notebook import Notebook
 from open_notebook.exceptions import InvalidInputError
+from open_notebook.observability.destinations import host_from_url
 from open_notebook.utils.url_validation import validate_url
 
 router = APIRouter()
@@ -262,7 +263,10 @@ async def delete_discovery_run(run_id: str):
 @router.post("/discovery/runs/{run_id}/add", response_model=AddCandidatesResponse)
 async def add_discovery_candidates(run_id: str, body: AddCandidatesRequest):
     """Add the results the user ticked as normal sources."""
-    result = await service.add_candidates(run_id, body.urls)
+    settings = await _settings()
+    result = await service.add_candidates(
+        run_id, body.urls, search_host=host_from_url(settings.searxng_url)
+    )
     report_command_id = None
     if body.write_report and result["added"]:
         await service.update_run(run_id, report_status="queued", report_error=None)

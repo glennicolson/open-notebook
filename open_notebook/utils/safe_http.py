@@ -9,7 +9,8 @@ through ``safe_get`` / ``download_to_file``:
   public URL can't bounce the server to a metadata address;
 - headers that carry a credential are dropped when a redirect leaves the
   original host;
-- responses are size-capped.
+- responses are size-capped while they download: a body over the limit is
+  abandoned as soon as it passes it, not after it has arrived in full.
 
 Callers may pass their own ``httpx.AsyncClient`` (tests pass one built on
 ``httpx.MockTransport``).
@@ -80,6 +81,93 @@ def _raise_for_status(response: httpx.Response, purpose: str) -> None:
     raise ExternalServiceError(f"{purpose}: {host} answered {status}")
 
 
+class _TooLarge(Exception):
+    pass
+
+
+def _size(limit: int) -> str:
+    megabytes = limit / (1024 * 1024)
+    return f"{megabytes:g} MB" if megabytes >= 1 else f"{limit} bytes"
+
+
+def _declared_length(response: httpx.Response) -> Optional[int]:
+    try:
+        return int(response.headers.get("content-length", ""))
+    except ValueError:
+        return None
+
+
+async def _read_capped(response: httpx.Response, max_bytes: int) -> bytes:
+    """Read the body, stopping as soon as it passes ``max_bytes``.
+
+    A declared ``Content-Length`` over the limit is refused before reading.
+    The count is of decoded bytes, so a small compressed body that expands
+    past the limit is stopped too.
+    """
+    declared = _declared_length(response)
+    if declared is not None and declared > max_bytes:
+        raise _TooLarge()
+    body = bytearray()
+    async for chunk in response.aiter_bytes():
+        body.extend(chunk)
+        if len(body) > max_bytes:
+            raise _TooLarge()
+    return bytes(body)
+
+
+@asynccontextmanager
+async def _open(
+    url: str,
+    purpose: str,
+    *,
+    client: Optional[httpx.AsyncClient],
+    params: Optional[Mapping[str, Union[str, int]]],
+    headers: Optional[Dict[str, str]],
+    allow_statuses: tuple[int, ...],
+) -> AsyncIterator[httpx.Response]:
+    """Follow redirects with a check on every hop; yield the final response
+    with its body not yet read."""
+    current = url
+    request_headers = dict(headers or {})
+    request_params: Optional[Mapping[str, Union[str, int]]] = params
+    async with http_client(client) as session:
+        for _ in range(MAX_REDIRECTS + 1):
+            await _check(current, purpose)
+            request = session.build_request(
+                "GET", current, params=request_params, headers=request_headers
+            )
+            try:
+                response = await session.send(request, stream=True)
+            except httpx.TimeoutException as e:
+                raise NetworkError(f"{purpose}: the request timed out") from e
+            except httpx.HTTPError as e:
+                raise NetworkError(f"{purpose}: could not connect ({e})") from e
+            try:
+                if response.status_code in (301, 302, 303, 307, 308):
+                    location = response.headers.get("location")
+                    if not location:
+                        raise ExternalServiceError(
+                            f"{purpose}: redirect without a target"
+                        )
+                    target = urljoin(str(response.request.url), location)
+                    if not _same_host(current, target):
+                        request_headers = {
+                            key: value
+                            for key, value in request_headers.items()
+                            if key.lower() not in _CREDENTIAL_HEADERS
+                        }
+                    current = target
+                    request_params = None
+                    continue
+                if response.status_code not in allow_statuses:
+                    _raise_for_status(response, purpose)
+                yield response
+                return
+            finally:
+                await response.aclose()
+    raise ExternalServiceError(f"{purpose}: too many redirects")
+
+
 async def safe_get(
     url: str,
     purpose: str,
@@ -94,42 +182,38 @@ async def safe_get(
 
     Statuses of 400 and above raise a typed error unless listed in
     ``allow_statuses`` (e.g. 304 for a conditional GET is below 400 and is
-    always returned).
+    always returned). The body is read in pieces and the download stops as
+    soon as it passes ``max_bytes``.
     """
-    current = url
-    request_headers = dict(headers or {})
-    request_params: Optional[Mapping[str, Union[str, int]]] = params
-    async with http_client(client) as session:
-        for _ in range(MAX_REDIRECTS + 1):
-            await _check(current, purpose)
-            try:
-                response = await session.get(
-                    current, params=request_params, headers=request_headers
-                )
-            except httpx.TimeoutException as e:
-                raise NetworkError(f"{purpose}: the request timed out") from e
-            except httpx.HTTPError as e:
-                raise NetworkError(f"{purpose}: could not connect ({e})") from e
-            if response.status_code in (301, 302, 303, 307, 308):
-                location = response.headers.get("location")
-                if not location:
-                    raise ExternalServiceError(f"{purpose}: redirect without a target")
-                target = urljoin(str(response.request.url), location)
-                if not _same_host(current, target):
-                    request_headers = {
-                        key: value
-                        for key, value in request_headers.items()
-                        if key.lower() not in _CREDENTIAL_HEADERS
-                    }
-                current = target
-                request_params = None
-                continue
-            if response.status_code not in allow_statuses:
-                _raise_for_status(response, purpose)
-            if len(response.content) > max_bytes:
-                raise ExternalServiceError(f"{purpose}: the response is too large")
-            return response
-    raise ExternalServiceError(f"{purpose}: too many redirects")
+    async with _open(
+        url,
+        purpose,
+        client=client,
+        params=params,
+        headers=headers,
+        allow_statuses=allow_statuses,
+    ) as response:
+        try:
+            body = await _read_capped(response, max_bytes)
+        except _TooLarge:
+            raise ExternalServiceError(
+                f"{purpose}: the response is too large (over {_size(max_bytes)})"
+            ) from None
+        except httpx.HTTPError as e:
+            raise NetworkError(f"{purpose}: the download failed ({e})") from e
+        # The body is already decoded: drop the encoding headers so the new
+        # response does not try to decompress it again.
+        response_headers = [
+            (key, value)
+            for key, value in response.headers.multi_items()
+            if key.lower() not in ("content-encoding", "content-length")
+        ]
+        return httpx.Response(
+            response.status_code,
+            headers=response_headers,
+            content=body,
+            request=response.request,
+        )
 
 
 async def download_to_file(
@@ -143,18 +227,38 @@ async def download_to_file(
 ) -> Optional[str]:
     """Download a URL to a file. Returns the content type, or None on 404.
 
-    The body is fetched with the same per-hop checks as ``safe_get`` and
-    written only if it is within ``max_bytes``.
+    Same per-hop checks as ``safe_get``. The body is written as it arrives
+    and the download stops, deleting the partial file, as soon as it passes
+    ``max_bytes``.
     """
-    response = await safe_get(
+    path = Path(destination)
+    async with _open(
         url,
         purpose,
         client=client,
+        params=None,
         headers=headers,
-        max_bytes=max_bytes,
         allow_statuses=(404,),
-    )
-    if response.status_code == 404:
-        return None
-    Path(destination).write_bytes(response.content)
-    return response.headers.get("content-type", "")
+    ) as response:
+        if response.status_code == 404:
+            return None
+        declared = _declared_length(response)
+        written = 0
+        try:
+            if declared is not None and declared > max_bytes:
+                raise _TooLarge()
+            with path.open("wb") as handle:
+                async for chunk in response.aiter_bytes():
+                    written += len(chunk)
+                    if written > max_bytes:
+                        raise _TooLarge()
+                    handle.write(chunk)
+        except _TooLarge:
+            path.unlink(missing_ok=True)
+            raise ExternalServiceError(
+                f"{purpose}: the file is too large (over {_size(max_bytes)})"
+            ) from None
+        except httpx.HTTPError as e:
+            path.unlink(missing_ok=True)
+            raise NetworkError(f"{purpose}: the download failed ({e})") from e
+        return response.headers.get("content-type", "")

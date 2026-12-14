@@ -32,8 +32,13 @@ from open_notebook.observability.extraction import (
 )
 from open_notebook.observability.local_only import find_local_only_error
 from open_notebook.utils.fetch_identity import install_fetch_identity
+from open_notebook.utils.public_fetch import public_addresses_only
 from open_notebook.utils.runtime_capabilities import engine_runtime_missing
-from open_notebook.utils.url_validation import validate_url
+from open_notebook.utils.url_validation import (
+    url_host_is_public,
+    validate_public_url,
+    validate_url,
+)
 
 # content-core >= 2.1 disables its own Loguru logging for library consumers.
 # Both the API and the worker import this module before extracting anything,
@@ -204,6 +209,25 @@ async def validate_content_state(content_state: Dict[str, Any]) -> None:
         await validate_url(url, "source")
 
 
+async def _public_only_fetch(content_state: Dict[str, Any]) -> bool:
+    """Whether this URL's fetch must stay on public addresses.
+
+    Yes for a link someone else chose (``public_only``, set for feed items and
+    search results), which must also still be public now. Yes, too, for any
+    link whose host is public: a public page has no business redirecting the
+    server onto this machine or its network. A link the user typed with a
+    private host (their NAS, a local wiki) is fetched as before.
+    """
+    url = content_state.get("url")
+    if not url:
+        return False
+    if content_state.get("public_only"):
+        # ValueError: a permanent failure, the job is not retried.
+        await validate_public_url(url)
+        return True
+    return await url_host_is_public(url)
+
+
 async def content_process(state: SourceState) -> dict:
     content_state: Dict[str, Any] = state["content_state"]
     await validate_content_state(content_state)
@@ -328,8 +352,12 @@ async def content_process(state: SourceState) -> dict:
     )
 
     url = content_state.get("url") or ""
+    public_only = await _public_only_fetch(content_state)
     extraction_started = time.perf_counter()
-    with usage_scope(feature="source_processing", source_id=state.get("source_id")):
+    with (
+        usage_scope(feature="source_processing", source_id=state.get("source_id")),
+        public_addresses_only(public_only),
+    ):
         try:
             processed = await extract_content(
                 url=content_state.get("url"),
