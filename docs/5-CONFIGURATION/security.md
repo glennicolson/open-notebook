@@ -86,6 +86,22 @@ OPEN_NOTEBOOK_PASSWORD=<generated-password>
 
 Generate the password the same way as the key (`openssl rand -hex 32`, or the PowerShell command above), and use a different value for each. Non-ASCII passwords work; API clients must send them UTF-8 encoded.
 
+### Adding a username
+
+By default the login asks for the password only. To have it ask for a username as well, set one next to the password:
+
+```text
+OPEN_NOTEBOOK_USERNAME=<a name of your choice>
+OPEN_NOTEBOOK_PASSWORD=<generated-password>
+```
+
+- It is still **one shared login** for the whole instance, not an account: everyone who signs in sees the same notebooks. Its value is a second thing an attacker has to guess, and a login form password managers recognise.
+- The username is compared ignoring case and surrounding spaces. A wrong username and a wrong password get the same answer ("Invalid username or password") and both count toward the lockout.
+- Without a password the username does nothing, and the API log says so at startup.
+- Adding, changing or removing the username signs everyone out, like a password change.
+- **The password alone is no longer a bearer token.** With a username set, `Authorization: Bearer <password>` is refused whatever `OPEN_NOTEBOOK_ALLOW_PASSWORD_BEARER` says, because it would skip the username. Scripts must sign in at `POST /api/auth/login` with both and send the session token. The [MCP server](mcp-integration.md) sends the bare password, so it cannot connect to an instance that has a username.
+- `OPEN_NOTEBOOK_USERNAME_FILE` reads it from a file, like the password.
+
 ### How the UI handles it
 
 1. The login page asks for the password on first visit and sends it once, to `POST /api/auth/login`.

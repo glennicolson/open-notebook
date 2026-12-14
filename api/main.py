@@ -279,6 +279,11 @@ async def lifespan(app: FastAPI):
             "reachable from another machine, or bind the published ports to "
             "127.0.0.1."
         )
+        if get_secret_from_env("OPEN_NOTEBOOK_USERNAME"):
+            logger.warning(
+                "OPEN_NOTEBOOK_USERNAME is set without OPEN_NOTEBOOK_PASSWORD: "
+                "it has no effect, the login stays off."
+            )
 
     # Run database migrations
 

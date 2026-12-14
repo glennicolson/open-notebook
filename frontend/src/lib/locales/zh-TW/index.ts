@@ -204,6 +204,8 @@ export const zhTW = {
   },
   authSession: {
     tooManyAttempts: "登入失敗次數過多。請在 {{seconds}} 秒後重試。",
+    usernamePlaceholder: "使用者名稱",
+    loginDescWithUsername: "輸入使用者名稱和密碼以存取應用程式",
   },
   credentialSafety: {
     placeholderKeyRefused: "未儲存:此執行個體仍在使用公開的範例加密金鑰。請將 OPEN_NOTEBOOK_ENCRYPTION_KEY 設定為私有值(例如使用 openssl rand -hex 32 產生),重新啟動 Open Notebook 後再次儲存。",

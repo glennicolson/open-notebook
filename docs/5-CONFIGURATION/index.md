@@ -11,7 +11,7 @@ Open Notebook is configured in two places:
 
 ### Docker Compose
 
-The shipped `docker-compose.yml` reads four variables from a `.env` file next to it: `OPEN_NOTEBOOK_ENCRYPTION_KEY`, `OPEN_NOTEBOOK_PASSWORD`, `SURREAL_USER` and `SURREAL_PASSWORD`. Everything else goes under the `open_notebook` service's `environment:` block. Then run:
+The shipped `docker-compose.yml` reads five variables from a `.env` file next to it: `OPEN_NOTEBOOK_ENCRYPTION_KEY`, `OPEN_NOTEBOOK_PASSWORD`, `OPEN_NOTEBOOK_USERNAME` (optional), `SURREAL_USER` and `SURREAL_PASSWORD`. Everything else goes under the `open_notebook` service's `environment:` block. Then run:
 
 ```bash
 docker compose up -d

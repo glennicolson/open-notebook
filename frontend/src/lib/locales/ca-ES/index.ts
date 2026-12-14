@@ -204,6 +204,8 @@ export const caES = {
   },
   authSession: {
     tooManyAttempts: "Massa intents d'inici de sessió fallits. Torna-ho a provar d'aquí a {{seconds}} s.",
+    usernamePlaceholder: "Nom d'usuari",
+    loginDescWithUsername: "Introdueix el teu nom d'usuari i la teva contrasenya per accedir a l'aplicació",
   },
   credentialSafety: {
     placeholderKeyRefused: "No s'ha desat: aquesta instància encara fa servir la clau de xifratge pública d'exemple. Defineix OPEN_NOTEBOOK_ENCRYPTION_KEY amb un valor privat (per exemple amb openssl rand -hex 32), reinicia Open Notebook i torna a desar.",

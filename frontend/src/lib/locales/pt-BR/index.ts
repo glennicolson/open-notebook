@@ -204,6 +204,8 @@ export const ptBR = {
   },
   authSession: {
     tooManyAttempts: "Muitas tentativas de login malsucedidas. Tente novamente em {{seconds}} s.",
+    usernamePlaceholder: "Nome de usuário",
+    loginDescWithUsername: "Digite seu nome de usuário e sua senha para acessar o aplicativo",
   },
   credentialSafety: {
     placeholderKeyRefused: "Não salvo: esta instância ainda usa a chave de criptografia pública de exemplo. Defina OPEN_NOTEBOOK_ENCRYPTION_KEY com um valor privado (por exemplo, com openssl rand -hex 32), reinicie o Open Notebook e salve novamente.",

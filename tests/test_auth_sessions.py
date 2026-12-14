@@ -31,6 +31,7 @@ from open_notebook.exceptions import (
 )
 
 PASSWORD = "correct horse battery staple"
+USERNAME = "Glen"
 # Migration 30 is index 29.
 MIGRATION_30 = 29
 
@@ -55,9 +56,15 @@ async def session_db(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[Any]:
         login_rate_limiter.reset()
 
 
-def _app(monkeypatch: pytest.MonkeyPatch, *, allow_password_bearer: bool) -> FastAPI:
+def _app(
+    monkeypatch: pytest.MonkeyPatch,
+    *,
+    allow_password_bearer: bool,
+    username: Optional[str] = None,
+) -> FastAPI:
     """The auth router behind the auth middleware, wired like api/main.py."""
     monkeypatch.setenv("OPEN_NOTEBOOK_PASSWORD", PASSWORD)
+    monkeypatch.setenv("OPEN_NOTEBOOK_USERNAME", username or "")
     monkeypatch.setenv(
         "OPEN_NOTEBOOK_ALLOW_PASSWORD_BEARER",
         "true" if allow_password_bearer else "false",
@@ -335,6 +342,159 @@ class TestLoginEndpoint:
 
         assert out.status_code == 200
         assert out.json() == {"revoked": False}
+
+
+class TestUsername:
+    """OPEN_NOTEBOOK_USERNAME: one optional username next to the password."""
+
+    @pytest.mark.asyncio
+    async def test_status_says_whether_a_username_is_asked_for(
+        self, session_db: Any, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        async with _client(_app(monkeypatch, allow_password_bearer=False)) as client:
+            without = (await client.get("/api/auth/status")).json()
+        app = _app(monkeypatch, allow_password_bearer=False, username=USERNAME)
+        async with _client(app) as client:
+            with_username = (await client.get("/api/auth/status")).json()
+
+        assert without["username_required"] is False
+        assert with_username["username_required"] is True
+        assert with_username["auth_enabled"] is True
+        # The status is public: it must not give the username away.
+        assert USERNAME.lower() not in str(with_username).lower()
+
+    @pytest.mark.asyncio
+    async def test_username_and_password_sign_in(
+        self, session_db: Any, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        app = _app(monkeypatch, allow_password_bearer=False, username=USERNAME)
+        async with _client(app) as client:
+            response = await client.post(
+                "/api/auth/login", json={"username": USERNAME, "password": PASSWORD}
+            )
+            assert response.status_code == 200
+            token = response.json()["token"]
+            ok = await client.get("/api/protected", headers=_bearer(token))
+            out = await client.post("/api/auth/logout", headers=_bearer(token))
+            after = await client.get("/api/protected", headers=_bearer(token))
+
+        assert ok.status_code == 200
+        assert out.json() == {"revoked": True}
+        assert after.status_code == 401
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("typed", ["glen", "GLEN", "  Glen  "])
+    async def test_username_ignores_case_and_surrounding_spaces(
+        self, session_db: Any, monkeypatch: pytest.MonkeyPatch, typed: str
+    ) -> None:
+        app = _app(monkeypatch, allow_password_bearer=False, username=USERNAME)
+        async with _client(app) as client:
+            response = await client.post(
+                "/api/auth/login", json={"username": typed, "password": PASSWORD}
+            )
+        assert response.status_code == 200
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        "payload",
+        [
+            {"password": PASSWORD},  # right password, no username
+            {"username": "", "password": PASSWORD},
+            {"username": "someone-else", "password": PASSWORD},
+            {"username": USERNAME, "password": "nope"},
+            {"username": "someone-else", "password": "nope"},
+        ],
+    )
+    async def test_a_wrong_half_is_refused_without_saying_which(
+        self, session_db: Any, monkeypatch: pytest.MonkeyPatch, payload: dict
+    ) -> None:
+        app = _app(monkeypatch, allow_password_bearer=False, username=USERNAME)
+        async with _client(app) as client:
+            response = await client.post("/api/auth/login", json=payload)
+
+        assert response.status_code == 401
+        assert response.json() == {"detail": "Invalid username or password"}
+        assert await session_db.query("SELECT * FROM auth_session") == []
+
+    @pytest.mark.asyncio
+    async def test_wrong_usernames_count_toward_the_lockout(
+        self, session_db: Any, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        app = _app(monkeypatch, allow_password_bearer=False, username=USERNAME)
+        async with _client(app) as client:
+            statuses = [
+                (
+                    await client.post(
+                        "/api/auth/login",
+                        json={"username": "guess", "password": PASSWORD},
+                    )
+                ).status_code
+                for _ in range(6)
+            ]
+            locked = await client.post(
+                "/api/auth/login", json={"username": USERNAME, "password": PASSWORD}
+            )
+
+        assert 429 in statuses
+        assert locked.status_code == 429
+
+    @pytest.mark.asyncio
+    async def test_the_bare_password_is_never_a_bearer_when_a_username_is_set(
+        self, session_db: Any, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        # The flag is on, and would let a client skip the username.
+        app = _app(monkeypatch, allow_password_bearer=True, username=USERNAME)
+        async with _client(app) as client:
+            response = await client.get("/api/protected", headers=_bearer(PASSWORD))
+
+        assert response.status_code == 401
+
+    @pytest.mark.asyncio
+    async def test_a_username_sent_to_a_password_only_server_is_ignored(
+        self, session_db: Any, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        app = _app(monkeypatch, allow_password_bearer=False)
+        async with _client(app) as client:
+            response = await client.post(
+                "/api/auth/login", json={"username": "anything", "password": PASSWORD}
+            )
+        assert response.status_code == 200
+
+    @pytest.mark.asyncio
+    async def test_adding_or_changing_the_username_signs_everyone_out(
+        self, session_db: Any, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        app = _app(monkeypatch, allow_password_bearer=False)
+        async with _client(app) as client:
+            token = (
+                await client.post("/api/auth/login", json={"password": PASSWORD})
+            ).json()["token"]
+            assert (
+                await client.get("/api/protected", headers=_bearer(token))
+            ).status_code == 200
+
+        auth_sessions.clear_session_cache()  # a restart
+        app = _app(monkeypatch, allow_password_bearer=False, username=USERNAME)
+        async with _client(app) as client:
+            after = await client.get("/api/protected", headers=_bearer(token))
+        assert after.status_code == 401
+
+    def test_session_key_is_the_password_alone_without_a_username(self) -> None:
+        # Sessions issued before this feature must stay valid on upgrade.
+        assert auth_sessions.session_secret(PASSWORD) == PASSWORD
+        assert auth_sessions.session_secret(PASSWORD, None) == PASSWORD
+        keyed = auth_sessions.session_secret(PASSWORD, USERNAME)
+        assert keyed != PASSWORD
+        assert keyed == auth_sessions.session_secret(PASSWORD, " glen ")
+
+    def test_a_username_without_a_password_leaves_the_login_off(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setenv("OPEN_NOTEBOOK_PASSWORD", "")
+        monkeypatch.setenv("OPEN_NOTEBOOK_USERNAME", USERNAME)
+        middleware = PasswordAuthMiddleware(FastAPI())
+        assert not middleware.password
+        assert middleware.username is None
 
 
 class TestMiddleware:

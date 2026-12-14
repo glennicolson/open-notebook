@@ -207,6 +207,8 @@ export const deDE = {
   },
   authSession: {
     tooManyAttempts: "Zu viele fehlgeschlagene Anmeldeversuche. Versuche es in {{seconds}} s erneut.",
+    usernamePlaceholder: "Benutzername",
+    loginDescWithUsername: "Gib deinen Benutzernamen und dein Passwort ein, um auf die Anwendung zuzugreifen",
   },
   credentialSafety: {
     placeholderKeyRefused: "Nicht gespeichert: Diese Instanz verwendet noch den öffentlichen Beispiel-Verschlüsselungsschlüssel. Setze OPEN_NOTEBOOK_ENCRYPTION_KEY auf einen privaten Wert (zum Beispiel mit openssl rand -hex 32), starte Open Notebook neu und speichere dann erneut.",

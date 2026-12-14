@@ -12,6 +12,8 @@ export const WATCH_DIR = process.env.E2E_WATCH_DIR || path.join(E2E_DIR, 'watch'
 export const DATA_DIR = process.env.E2E_DATA_DIR || path.join(E2E_DIR, 'run', 'data')
 /** Password the `auth` project's API is started with. */
 export const AUTH_PASSWORD = process.env.E2E_AUTH_PASSWORD || 'e2e-correct-horse'
+/** Username of the `auth-username` project (scripts/e2e-stack.sh sets it on the API). */
+export const AUTH_USERNAME = process.env.E2E_AUTH_USERNAME || 'e2e-owner'
 
 /** A name no other test (or earlier run against the same database) uses. */
 export function unique(prefix: string): string {

@@ -181,6 +181,7 @@ There are two Playwright projects, because the API reads `OPEN_NOTEBOOK_PASSWORD
 |---|---|---|
 | `main` | every `NN-*.spec.ts` | no password |
 | `auth` | `auth.spec.ts` | API restarted with a password (`E2E_PASSWORD=... scripts/e2e-stack.sh restart-api`); `npm run e2e` does this between the two |
+| `auth-username` | `auth-username.spec.ts` | API restarted with a password and a username (`E2E_PASSWORD=... E2E_USERNAME=... scripts/e2e-stack.sh restart-api`); `npm run e2e` runs it last |
 
 What the journeys cover: first run and deep links (`01`), chat with a verified citation and history (`02`), ask and search (`03`), Studio and study mode (`04`), tags, library chat and merge (`05`), usage, the privacy ledger and local-only mode (`06`), backup and notebook export/import (`07`), a generated episode in a private podcast feed (`08`), a folder feed and a briefing (`09`), source discovery (`10`), and sign-in, lockout and sign-out (`auth`).
 

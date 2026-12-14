@@ -16,8 +16,9 @@ import { useTranslation } from '@/lib/hooks/use-translation'
 export function LoginForm() {
   const { t, language } = useTranslation()
   const [password, setPassword] = useState('')
+  const [username, setUsername] = useState('')
   const { login, isLoading, error } = useAuth()
-  const { authRequired, checkAuthRequired, hasHydrated, isAuthenticated, retryAfterSeconds } = useAuthStore()
+  const { authRequired, usernameRequired, checkAuthRequired, hasHydrated, isAuthenticated, retryAfterSeconds } = useAuthStore()
   const [isCheckingAuth, setIsCheckingAuth] = useState(true)
   const [configInfo, setConfigInfo] = useState<{ apiUrl: string; version: string; buildTime: string } | null>(null)
   const router = useRouter()
@@ -129,9 +130,9 @@ export function LoginForm() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (password.trim()) {
+    if (password.trim() && (!usernameRequired || username.trim())) {
       try {
-        await login(password)
+        await login(password, usernameRequired ? username.trim() : undefined)
       } catch (error) {
         console.error('Unhandled error during login:', error)
         // The auth store should handle most errors, but this catches any unhandled ones
@@ -145,14 +146,35 @@ export function LoginForm() {
         <CardHeader className="text-center">
           <CardTitle>{t('auth.loginTitle')}</CardTitle>
           <CardDescription>
-            {t('auth.loginDesc')}
+            {usernameRequired ? t('authSession.loginDescWithUsername') : t('auth.loginDesc')}
           </CardDescription>
         </CardHeader>
         <CardContent>
           <form onSubmit={handleSubmit} className="space-y-4">
+            {usernameRequired && (
+              <div>
+                <Input
+                  type="text"
+                  name="username"
+                  autoComplete="username"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  autoFocus
+                  aria-label={t('authSession.usernamePlaceholder')}
+                  placeholder={t('authSession.usernamePlaceholder')}
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
+                  disabled={isLoading}
+                />
+              </div>
+            )}
             <div>
               <Input
                 type="password"
+                name="password"
+                autoComplete="current-password"
+                aria-label={t('auth.passwordPlaceholder')}
                 placeholder={t('auth.passwordPlaceholder')}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
@@ -172,7 +194,7 @@ export function LoginForm() {
             <Button
               type="submit"
               className="w-full"
-              disabled={isLoading || !password.trim()}
+              disabled={isLoading || !password.trim() || (usernameRequired && !username.trim())}
             >
               {isLoading ? t('auth.signingIn') : t('auth.signIn')}
             </Button>

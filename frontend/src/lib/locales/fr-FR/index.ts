@@ -204,6 +204,8 @@ export const frFR = {
   },
   authSession: {
     tooManyAttempts: "Trop de tentatives de connexion échouées. Réessayez dans {{seconds}} s.",
+    usernamePlaceholder: "Nom d'utilisateur",
+    loginDescWithUsername: "Entrez votre nom d'utilisateur et votre mot de passe pour accéder à l'application",
   },
   credentialSafety: {
     placeholderKeyRefused: "Non enregistré : cette instance utilise encore la clé de chiffrement publique d'exemple. Définissez OPEN_NOTEBOOK_ENCRYPTION_KEY avec une valeur privée (par exemple avec openssl rand -hex 32), redémarrez Open Notebook, puis enregistrez à nouveau.",

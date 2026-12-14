@@ -39,8 +39,8 @@ export function useAuth() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hasHydrated, authRequired])
 
-  const handleLogin = async (password: string) => {
-    const success = await login(password)
+  const handleLogin = async (password: string, username?: string) => {
+    const success = await login(password, username)
     if (success) {
       router.push(consumeRedirectAfterLogin())
     }

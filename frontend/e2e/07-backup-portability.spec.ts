@@ -39,7 +39,9 @@ test('backup download, and a notebook exported and imported again', async ({ pag
     await page.getByRole('textbox', { name: 'Label (optional)' }).fill(label)
     await page.getByRole('button', { name: 'Create backup' }).click()
     const entry = page.getByRole('listitem').filter({ hasText: `-${label}.tar.gz` })
-    await expect(entry).toBeVisible()
+    // The backup is a background job: it waits its turn behind whatever the
+    // earlier journeys left in the worker's queue.
+    await expect(entry).toBeVisible({ timeout: 60_000 })
     await expect(entry).toContainText(/Notebooks: \d+ · Sources: \d+/)
 
     const [download] = await Promise.all([

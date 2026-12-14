@@ -108,7 +108,7 @@ docker compose up -d
 
 `up -d` recreates the container when its configuration changed. `docker compose restart` does **not** apply new settings.
 
-The shipped compose file reads four variables from a `.env` file next to it: `OPEN_NOTEBOOK_ENCRYPTION_KEY`, `OPEN_NOTEBOOK_PASSWORD`, `SURREAL_USER` and `SURREAL_PASSWORD`. Editing those lines in `docker-compose.yml` is a valid alternative. For a password in `.env`:
+The shipped compose file reads five variables from a `.env` file next to it: `OPEN_NOTEBOOK_ENCRYPTION_KEY`, `OPEN_NOTEBOOK_PASSWORD`, `OPEN_NOTEBOOK_USERNAME` (optional), `SURREAL_USER` and `SURREAL_PASSWORD`. Editing those lines in `docker-compose.yml` is a valid alternative. For a password in `.env`:
 
 ```text
 OPEN_NOTEBOOK_PASSWORD=<generated-password>

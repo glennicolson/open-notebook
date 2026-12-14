@@ -6,7 +6,7 @@ The complete list of environment variables Open Notebook and its libraries read.
 
 ## How to set a variable
 
-**Docker Compose:** the shipped `docker-compose.yml` reads five variables from a `.env` file next to it: `OPEN_NOTEBOOK_ENCRYPTION_KEY`, `OPEN_NOTEBOOK_PASSWORD`, `OPEN_NOTEBOOK_BIND_ADDRESS`, `SURREAL_USER` and `SURREAL_PASSWORD`. Everything else goes under the `open_notebook` service's `environment:` block. Then run `docker compose up -d`. `docker compose restart` keeps the old environment, so it does not apply changes.
+**Docker Compose:** the shipped `docker-compose.yml` reads six variables from a `.env` file next to it: `OPEN_NOTEBOOK_ENCRYPTION_KEY`, `OPEN_NOTEBOOK_PASSWORD`, `OPEN_NOTEBOOK_USERNAME`, `OPEN_NOTEBOOK_BIND_ADDRESS`, `SURREAL_USER` and `SURREAL_PASSWORD`. Everything else goes under the `open_notebook` service's `environment:` block. Then run `docker compose up -d`. `docker compose restart` keeps the old environment, so it does not apply changes.
 
 ```text
 # .env — these four are the ones the shipped compose file reads.
@@ -54,6 +54,8 @@ Variables read by the frontend (`API_URL`, `INTERNAL_API_URL`, `NEXT_PUBLIC_*`, 
 | `OPEN_NOTEBOOK_ENCRYPTION_KEY_FILE` | none | API + Worker | Path to a file holding the encryption key (Docker secrets). Checked before `OPEN_NOTEBOOK_ENCRYPTION_KEY` |
 | `OPEN_NOTEBOOK_PASSWORD` | none | API | Password for the UI and the REST API. Unset means authentication is off. See [Security](security.md) |
 | `OPEN_NOTEBOOK_PASSWORD_FILE` | none | API | Path to a file holding the password (Docker secrets). Checked before `OPEN_NOTEBOOK_PASSWORD` |
+| `OPEN_NOTEBOOK_USERNAME` | none | API | Optional username asked for together with the password. No effect without a password. Compared ignoring case and surrounding spaces. Setting it turns off the password-as-bearer path. See [Security](security.md#adding-a-username) |
+| `OPEN_NOTEBOOK_USERNAME_FILE` | none | API | Path to a file holding the username (Docker secrets). Checked before `OPEN_NOTEBOOK_USERNAME` |
 | `OPEN_NOTEBOOK_SESSION_TTL_HOURS` | `168` | API | How long a login session lasts without use, in hours (minimum 5 minutes). Each use extends it. See [Security](security.md#login-sessions) |
 | `OPEN_NOTEBOOK_ALLOW_PASSWORD_BEARER` | `true` | API | **Deprecated compatibility switch.** While `true`, the API still accepts the password itself as the `Authorization: Bearer` value, for scripts and MCP clients written before login sessions. Set it to `false` once every client logs in through `POST /api/auth/login`; a future release will default to `false`. See [Security](security.md#how-the-api-checks-it) |
 | `OPEN_NOTEBOOK_LOGIN_MAX_ATTEMPTS` | `5` | API | Wrong passwords allowed per client address before a temporary lockout (`429` with `Retry-After`) |

@@ -852,6 +852,14 @@ class RegisterModelData(BaseModel):
 # Login sessions (api/routers/auth.py)
 class LoginRequest(BaseModel):
     password: str = Field(..., min_length=1, description="The instance password")
+    username: Optional[str] = Field(
+        None,
+        max_length=200,
+        description=(
+            "The instance username. Required when OPEN_NOTEBOOK_USERNAME is "
+            "set (see GET /api/auth/status); ignored otherwise."
+        ),
+    )
 
 
 class LoginResponse(BaseModel):

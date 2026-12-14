@@ -6,10 +6,10 @@
 #   scripts/e2e-stack.sh up            start everything and register the fake provider
 #   scripts/e2e-stack.sh down          stop everything this script started
 #   scripts/e2e-stack.sh status        show what is running
-#   scripts/e2e-stack.sh restart-api   restart the API (and worker); honours E2E_PASSWORD
+#   scripts/e2e-stack.sh restart-api   restart the API (and worker); honours E2E_PASSWORD, E2E_USERNAME
 #   scripts/e2e-stack.sh restart-web   rebuild and restart the frontend
 #   scripts/e2e-stack.sh restart-fake  restart the fake provider
-#   scripts/e2e-stack.sh run [args]    up, run both Playwright projects, down
+#   scripts/e2e-stack.sh run [args]    up, run the three Playwright projects, down
 #
 # Nothing here touches a development stack: the ports differ from the defaults
 # (3000 / 5055 / 8000), the data lives in .e2e/ and every process is stopped by
@@ -40,6 +40,9 @@ E2E_DB_IMAGE="${E2E_DB_IMAGE:-surrealdb/surrealdb:v2}"
 # Password of the login journey. Empty for the main project.
 E2E_PASSWORD="${E2E_PASSWORD:-}"
 export E2E_AUTH_PASSWORD="${E2E_AUTH_PASSWORD:-e2e-correct-horse}"
+# Username of the username-and-password journey. Empty everywhere else.
+E2E_USERNAME="${E2E_USERNAME:-}"
+export E2E_AUTH_USERNAME="${E2E_AUTH_USERNAME:-e2e-owner}"
 
 API_URL="http://127.0.0.1:$E2E_API_PORT"
 WEB_URL="http://127.0.0.1:$E2E_WEB_PORT"
@@ -62,6 +65,7 @@ backend_env() {
   export SURREAL_DATABASE="open_notebook_e2e"
   export OPEN_NOTEBOOK_ENCRYPTION_KEY="e2e-only-encryption-key"
   export OPEN_NOTEBOOK_PASSWORD="$E2E_PASSWORD"
+  export OPEN_NOTEBOOK_USERNAME="$E2E_USERNAME"
   # The login journey triggers the lockout and then waits it out.
   export OPEN_NOTEBOOK_LOGIN_LOCKOUT_SECONDS="${E2E_LOCKOUT_SECONDS:-4}"
   export OPEN_NOTEBOOK_WATCH_DIRS="$E2E_WATCH_DIR"
@@ -266,7 +270,7 @@ cmd_restart_api() {
   stop api
   start_api
   start_worker
-  log "API restarted ($([ -n "$E2E_PASSWORD" ] && echo "password set" || echo "no password"))"
+  log "API restarted ($([ -n "$E2E_PASSWORD" ] && echo "password set" || echo "no password")$([ -n "$E2E_USERNAME" ] && echo ", username set"))"
 }
 
 cmd_restart_web() {
@@ -307,6 +311,9 @@ cmd_run() {
   # The login journey needs a password, which the API reads once at startup.
   E2E_PASSWORD="$E2E_AUTH_PASSWORD" cmd_restart_api
   (cd "$ROOT/frontend" && npx playwright test --project=auth "$@") || status=$?
+  # And once more with a username next to the password.
+  E2E_PASSWORD="$E2E_AUTH_PASSWORD" E2E_USERNAME="$E2E_AUTH_USERNAME" cmd_restart_api
+  (cd "$ROOT/frontend" && npx playwright test --project=auth-username "$@") || status=$?
   return "$status"
 }
 

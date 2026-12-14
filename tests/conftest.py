@@ -13,6 +13,7 @@ from pathlib import Path
 # The PasswordAuthMiddleware skips auth when this env var is not set
 # Set to empty string instead of deleting to prevent it from being reloaded
 os.environ["OPEN_NOTEBOOK_PASSWORD"] = ""
+os.environ["OPEN_NOTEBOOK_USERNAME"] = ""
 # The app under test is built without Prometheus metrics, whatever the
 # developer's own .env says (set before .env is loaded, which does not override).
 os.environ["OPEN_NOTEBOOK_METRICS_ENABLED"] = "false"

@@ -172,6 +172,7 @@ services:
       # before saving provider keys. An empty password leaves authentication off.
       - OPEN_NOTEBOOK_ENCRYPTION_KEY=${OPEN_NOTEBOOK_ENCRYPTION_KEY:-change-me-to-a-secret-string}
       - OPEN_NOTEBOOK_PASSWORD=${OPEN_NOTEBOOK_PASSWORD:-}
+      - OPEN_NOTEBOOK_USERNAME=${OPEN_NOTEBOOK_USERNAME:-}
 
       # Database connection. SURREAL_USER / SURREAL_PASSWORD default to root:root
       # for local use; override them in a .env file before exposing the instance
@@ -251,6 +252,8 @@ OPEN_NOTEBOOK_ENCRYPTION_KEY=$1
 # Optional: require a password to open the app. Set one before making the
 # app reachable from other devices.
 # OPEN_NOTEBOOK_PASSWORD=
+# Optional, with a password: also ask for this username at sign-in.
+# OPEN_NOTEBOOK_USERNAME=
 
 # Optional: publish the app on the network instead of this machine only
 # (0.0.0.0 = every interface). Set a password first.

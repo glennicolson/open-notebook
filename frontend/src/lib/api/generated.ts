@@ -191,7 +191,8 @@ export interface paths {
         put?: never;
         /**
          * Login
-         * @description Exchange the password for a session token.
+         * @description Exchange the password for a session token. When a username is configured
+         *     (``username_required`` in GET /api/auth/status) it must be sent too.
          *
          *     The token is random, stored server-side as a hash and expires after
          *     OPEN_NOTEBOOK_SESSION_TTL_HOURS without use. Send it as
@@ -4845,6 +4846,11 @@ export interface components {
              * @description The instance password
              */
             password: string;
+            /**
+             * Username
+             * @description The instance username. Required when OPEN_NOTEBOOK_USERNAME is set (see GET /api/auth/status); ignored otherwise.
+             */
+            username?: string | null;
         };
         /** LoginResponse */
         LoginResponse: {

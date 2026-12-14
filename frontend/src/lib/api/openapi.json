@@ -4391,6 +4391,19 @@
             "minLength": 1,
             "title": "Password",
             "type": "string"
+          },
+          "username": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The instance username. Required when OPEN_NOTEBOOK_USERNAME is set (see GET /api/auth/status); ignored otherwise.",
+            "title": "Username"
           }
         },
         "required": [
@@ -10274,7 +10287,7 @@
     },
     "/api/auth/login": {
       "post": {
-        "description": "Exchange the password for a session token.\n\nThe token is random, stored server-side as a hash and expires after\nOPEN_NOTEBOOK_SESSION_TTL_HOURS without use. Send it as\n``Authorization: Bearer <token>``. Repeated wrong passwords from one\nclient are answered with 429 and a Retry-After header.",
+        "description": "Exchange the password for a session token. When a username is configured\n(``username_required`` in GET /api/auth/status) it must be sent too.\n\nThe token is random, stored server-side as a hash and expires after\nOPEN_NOTEBOOK_SESSION_TTL_HOURS without use. Send it as\n``Authorization: Bearer <token>``. Repeated wrong passwords from one\nclient are answered with 429 and a Retry-After header.",
         "operationId": "login_api_auth_login_post",
         "requestBody": {
           "content": {

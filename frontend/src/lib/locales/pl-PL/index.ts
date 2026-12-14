@@ -204,6 +204,8 @@ export const plPL = {
   },
   authSession: {
     tooManyAttempts: "Zbyt wiele nieudanych prób logowania. Spróbuj ponownie za {{seconds}} s.",
+    usernamePlaceholder: "Nazwa użytkownika",
+    loginDescWithUsername: "Wpisz nazwę użytkownika i hasło, aby uzyskać dostęp do aplikacji",
   },
   credentialSafety: {
     placeholderKeyRefused: "Nie zapisano: ta instancja nadal używa publicznego, przykładowego klucza szyfrowania. Ustaw OPEN_NOTEBOOK_ENCRYPTION_KEY na prywatną wartość (na przykład z openssl rand -hex 32), uruchom ponownie Open Notebook i zapisz jeszcze raz.",

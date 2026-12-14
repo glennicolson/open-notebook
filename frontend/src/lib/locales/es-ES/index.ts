@@ -204,6 +204,8 @@ export const esES = {
   },
   authSession: {
     tooManyAttempts: "Demasiados intentos de inicio de sesión fallidos. Inténtalo de nuevo en {{seconds}} s.",
+    usernamePlaceholder: "Nombre de usuario",
+    loginDescWithUsername: "Ingresa tu nombre de usuario y tu contraseña para acceder a la aplicación",
   },
   credentialSafety: {
     placeholderKeyRefused: "No se ha guardado: esta instancia todavía usa la clave de cifrado pública de ejemplo. Define OPEN_NOTEBOOK_ENCRYPTION_KEY con un valor privado (por ejemplo con openssl rand -hex 32), reinicia Open Notebook y vuelve a guardar.",

@@ -1,8 +1,8 @@
 """
 Authentication router for Open Notebook API.
 
-- GET  /auth/status: whether a password is required
-- POST /auth/login:  trade the password for a session token
+- GET  /auth/status: whether a password, and a username, are required
+- POST /auth/login:  trade the password (and username) for a session token
 - POST /auth/logout: revoke the session token sent with the request
 """
 
@@ -11,10 +11,13 @@ import secrets
 from fastapi import APIRouter, Request
 
 from api.auth_sessions import (
+    configured_username,
     create_session,
     get_session_ttl_seconds,
     looks_like_session_token,
     revoke_session,
+    session_secret,
+    username_matches,
 )
 from api.login_rate_limit import client_key, login_rate_limiter
 from api.models import LoginRequest, LoginResponse, LogoutResponse
@@ -39,6 +42,9 @@ async def get_auth_status():
 
     return {
         "auth_enabled": auth_enabled,
+        # Tells the login page to ask for a username too. Says nothing about
+        # what the username is.
+        "username_required": auth_enabled and configured_username() is not None,
         "message": "Authentication is required"
         if auth_enabled
         else "Authentication is disabled",
@@ -55,7 +61,8 @@ def _too_many_attempts(retry_after: int) -> RateLimitError:
 @router.post("/login", response_model=LoginResponse)
 async def login(payload: LoginRequest, request: Request):
     """
-    Exchange the password for a session token.
+    Exchange the password for a session token. When a username is configured
+    (``username_required`` in GET /api/auth/status) it must be sent too.
 
     The token is random, stored server-side as a hash and expires after
     OPEN_NOTEBOOK_SESSION_TTL_HOURS without use. Send it as
@@ -71,17 +78,23 @@ async def login(payload: LoginRequest, request: Request):
     if retry_after:
         raise _too_many_attempts(retry_after)
 
-    # Constant-time to avoid a timing side-channel
-    if not secrets.compare_digest(
+    username = configured_username()
+    # Constant-time, and both are always compared, so neither the timing nor
+    # the answer says which of the two was wrong.
+    password_ok = secrets.compare_digest(
         payload.password.encode("utf-8"), password.encode("utf-8")
-    ):
+    )
+    username_ok = username is None or username_matches(payload.username, username)
+    if not (password_ok and username_ok):
         lockout = login_rate_limiter.record_failure(key)
         if lockout:
             raise _too_many_attempts(lockout)
-        raise AuthenticationError("Invalid password")
+        raise AuthenticationError(
+            "Invalid username or password" if username else "Invalid password"
+        )
 
     login_rate_limiter.record_success(key)
-    token, expires_at = await create_session(password)
+    token, expires_at = await create_session(session_secret(password, username))
     return LoginResponse(
         token=token,
         expires_at=expires_at,
@@ -106,4 +119,5 @@ async def logout(request: Request):
     ):
         return LogoutResponse(revoked=False)
 
-    return LogoutResponse(revoked=await revoke_session(credentials, password))
+    secret = session_secret(password, configured_username())
+    return LogoutResponse(revoked=await revoke_session(credentials, secret))

@@ -202,6 +202,8 @@ export const enUS = {
   },
   authSession: {
     tooManyAttempts: "Too many failed sign-in attempts. Try again in {{seconds}} s.",
+    usernamePlaceholder: "Username",
+    loginDescWithUsername: "Enter your username and password to access the application",
   },
   credentialSafety: {
     placeholderKeyRefused: "Not saved: this instance still uses the public example encryption key. Set OPEN_NOTEBOOK_ENCRYPTION_KEY to a private value (for example from openssl rand -hex 32), restart Open Notebook, then save again.",

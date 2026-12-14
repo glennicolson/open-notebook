@@ -23,6 +23,7 @@ import hmac
 import os
 import secrets
 import time
+import unicodedata
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from typing import Dict, Optional, Tuple
@@ -30,6 +31,7 @@ from typing import Dict, Optional, Tuple
 from loguru import logger
 
 from open_notebook.database.repository import repo_query
+from open_notebook.utils.encryption import get_secret_from_env
 
 # Marks a bearer value as a session token, so the middleware can tell it from
 # a raw password without a database lookup.
@@ -95,6 +97,44 @@ def password_bearer_allowed() -> bool:
             f"Invalid OPEN_NOTEBOOK_ALLOW_PASSWORD_BEARER={raw!r}; treating it as true"
         )
     return True
+
+
+def configured_username() -> Optional[str]:
+    """
+    The username the login asks for, or None when only the password is used.
+
+    Optional (``OPEN_NOTEBOOK_USERNAME``, or ``_FILE`` for a Docker secret) and
+    only meaningful together with ``OPEN_NOTEBOOK_PASSWORD``. Still one shared
+    login for the instance, not an account (ADR-024).
+    """
+    value = (get_secret_from_env("OPEN_NOTEBOOK_USERNAME") or "").strip()
+    return value or None
+
+
+def _normalize_username(value: str) -> bytes:
+    # Typed on phones and by password managers: ignore case, surrounding
+    # spaces and the composed/decomposed form of accented letters.
+    return unicodedata.normalize("NFKC", value).strip().casefold().encode("utf-8")
+
+
+def username_matches(given: Optional[str], expected: str) -> bool:
+    """Constant-time comparison of a typed username with the configured one."""
+    return hmac.compare_digest(
+        _normalize_username(given or ""), _normalize_username(expected)
+    )
+
+
+def session_secret(password: str, username: Optional[str] = None) -> str:
+    """
+    The key sessions are hashed with (``hash_session_token``).
+
+    The password alone when no username is configured, so existing sessions
+    stay valid on upgrade. With a username it is part of the key: adding,
+    changing or removing it signs every session out, like a password change.
+    """
+    if not username:
+        return password
+    return _normalize_username(username).decode("utf-8") + "\x00" + password
 
 
 def looks_like_session_token(value: str) -> bool:

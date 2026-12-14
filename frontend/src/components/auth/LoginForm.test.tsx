@@ -5,6 +5,7 @@ const login = vi.fn()
 const authState = {
   error: null as string | null,
   retryAfterSeconds: null as number | null,
+  usernameRequired: false,
 }
 
 vi.mock('next/navigation', () => ({
@@ -22,6 +23,7 @@ vi.mock('@/lib/hooks/use-auth', () => ({
 vi.mock('@/lib/stores/auth-store', () => ({
   useAuthStore: () => ({
     authRequired: true,
+    usernameRequired: authState.usernameRequired,
     checkAuthRequired: vi.fn(),
     hasHydrated: true,
     isAuthenticated: false,
@@ -46,6 +48,7 @@ describe('LoginForm', () => {
     login.mockReset()
     authState.error = null
     authState.retryAfterSeconds = null
+    authState.usernameRequired = false
   })
 
   it('submits the typed password', async () => {
@@ -56,7 +59,33 @@ describe('LoginForm', () => {
     })
     fireEvent.click(screen.getByRole('button', { name: 'auth.signIn' }))
 
-    await waitFor(() => expect(login).toHaveBeenCalledWith('secret'))
+    await waitFor(() => expect(login).toHaveBeenCalledWith('secret', undefined))
+    // No username on this server: no field for one.
+    expect(screen.queryByPlaceholderText('authSession.usernamePlaceholder')).toBeNull()
+  })
+
+  it('asks for a username when the server requires one, and sends it trimmed', async () => {
+    authState.usernameRequired = true
+    render(<LoginForm />)
+
+    expect(screen.getByText('authSession.loginDescWithUsername')).toBeInTheDocument()
+    const username = screen.getByPlaceholderText('authSession.usernamePlaceholder')
+    expect(username).toHaveAttribute('autocomplete', 'username')
+    expect(screen.getByPlaceholderText('auth.passwordPlaceholder')).toHaveAttribute(
+      'autocomplete',
+      'current-password'
+    )
+
+    // The password alone is not enough to submit.
+    fireEvent.change(screen.getByPlaceholderText('auth.passwordPlaceholder'), {
+      target: { value: 'secret' },
+    })
+    expect(screen.getByRole('button', { name: 'auth.signIn' })).toBeDisabled()
+
+    fireEvent.change(username, { target: { value: '  glen ' } })
+    fireEvent.click(screen.getByRole('button', { name: 'auth.signIn' }))
+
+    await waitFor(() => expect(login).toHaveBeenCalledWith('secret', 'glen'))
   })
 
   it('shows the error from the store', () => {

@@ -21,9 +21,11 @@ interface AuthState {
   isCheckingAuth: boolean
   hasHydrated: boolean
   authRequired: boolean | null
+  /** The server also asks for a username (OPEN_NOTEBOOK_USERNAME is set). */
+  usernameRequired: boolean
   setHasHydrated: (state: boolean) => void
   checkAuthRequired: () => Promise<boolean>
-  login: (password: string) => Promise<boolean>
+  login: (password: string, username?: string) => Promise<boolean>
   logout: () => void
   checkAuth: () => Promise<boolean>
 }
@@ -40,6 +42,7 @@ export const useAuthStore = create<AuthState>()(
       isCheckingAuth: false,
       hasHydrated: false,
       authRequired: null,
+      usernameRequired: false,
 
       setHasHydrated: (state: boolean) => {
         set({ hasHydrated: state })
@@ -47,12 +50,15 @@ export const useAuthStore = create<AuthState>()(
 
       checkAuthRequired: async () => {
         try {
-          const response = await apiClient.get<{ auth_enabled?: boolean }>('/auth/status', {
+          const response = await apiClient.get<{ auth_enabled?: boolean; username_required?: boolean }>('/auth/status', {
             headers: { 'Cache-Control': 'no-store' },
           })
 
           const required = response.data.auth_enabled || false
-          set({ authRequired: required })
+          set({
+            authRequired: required,
+            usernameRequired: required && response.data.username_required === true,
+          })
 
           // If auth is not required, mark as authenticated
           if (!required) {
@@ -79,7 +85,7 @@ export const useAuthStore = create<AuthState>()(
         }
       },
 
-      login: async (password: string) => {
+      login: async (password: string, username?: string) => {
         set({ isLoading: true, error: null, retryAfterSeconds: null })
         try {
           const apiUrl = await getApiUrl()
@@ -92,7 +98,8 @@ export const useAuthStore = create<AuthState>()(
             headers: {
               'Content-Type': 'application/json'
             },
-            body: JSON.stringify({ password })
+            // The username is sent only when the server asks for one.
+            body: JSON.stringify(username ? { username, password } : { password })
           })
 
           if (response.ok) {
@@ -118,7 +125,9 @@ export const useAuthStore = create<AuthState>()(
             let errorMessage = 'Authentication failed'
             let retryAfterSeconds: number | null = null
             if (response.status === 401) {
-              errorMessage = 'Invalid password. Please try again.'
+              errorMessage = get().usernameRequired
+                ? 'Invalid username or password. Please try again.'
+                : 'Invalid password. Please try again.'
             } else if (response.status === 403) {
               errorMessage = 'Access denied. Please check your credentials.'
             } else if (response.status === 429) {
