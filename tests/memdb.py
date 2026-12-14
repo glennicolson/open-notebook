@@ -34,7 +34,9 @@ async def memory_database(
         async def shared_connection() -> AsyncIterator[Any]:
             yield db
 
-        with patch(
-            "open_notebook.database.repository.db_connection", shared_connection
+        # Both modules hold their own reference to db_connection.
+        with (
+            patch("open_notebook.database.repository.db_connection", shared_connection),
+            patch("open_notebook.database.batch.db_connection", shared_connection),
         ):
             yield db
