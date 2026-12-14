@@ -582,6 +582,7 @@ STUDIO_SEED = """
 CREATE notebook:old SET name = 'Canals', description = '';
 CREATE source:s1 SET title = 'Canal history', full_text = 'The canal was dug in 1802.';
 RELATE source:s1->reference->notebook:old;
+CREATE artifact_type:local_map SET name = 'mind_map', title = 'Mind map';
 CREATE generated_artifact:deck SET notebook = notebook:old, type_name = 'flashcards',
     type_title = 'Flashcards', title = 'Flashcards: Canals', status = 'completed',
     output_format = 'json', renderer = 'flashcards', source_ids = ['source:s1'],
@@ -669,7 +670,18 @@ async def test_studio_artifacts_and_flashcards_survive_export_and_import(
     assert guide_row["content"] == f"Dug in 1802 [{new_source}]."
     assert mind["content"] == "mindmap\n  root((Canals))"
 
+    # Listed like artifacts made here: dated, in their original order, and
+    # tied to this instance's type of the same name when it has one.
+    assert all(a["created"].tzinfo and a["updated"] == a["created"] for a in artifacts)
+    assert mind["type_id"] == "artifact_type:local_map" and "type_id" not in deck
+    by_age = sorted(artifacts, key=lambda a: a["created"])
+    assert [a["type_name"] for a in by_age] == [
+        a["type_name"] for a in exported["artifacts"]
+    ]
+
     reviewed, fresh = cards
+    # The study queue takes new cards oldest first.
+    assert reviewed["created"] < fresh["created"]
     assert str(reviewed["artifact"]) == str(deck["id"]) == str(fresh["artifact"])
     assert reviewed["source_id"] == new_source and reviewed["quote"] == "dug in 1802"
     assert (reviewed["char_start"], reviewed["char_end"]) == (14, 25)

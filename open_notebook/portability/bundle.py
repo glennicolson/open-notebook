@@ -30,7 +30,7 @@ import stat
 import tempfile
 import zipfile
 from dataclasses import asdict, dataclass, field
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional, Tuple
 
 from loguru import logger
@@ -861,6 +861,20 @@ async def _import_studio(
 ) -> None:
     """Recreate Studio artifacts and flashcards, pointing at the new sources."""
     notebook = ensure_record_id(notebook_id)
+    # Neither table has schema defaults for its timestamps (the domain models
+    # set them on save), and the Studio list and the study queue order by
+    # `created`. Keep the original order: one tick per record.
+    now = datetime.now(timezone.utc)
+    ticks = iter(range(1_000_000))
+
+    def stamps() -> Dict[str, Any]:
+        moment = now + timedelta(microseconds=next(ticks))
+        return {"created": moment, "updated": moment}
+
+    type_ids = {
+        str(row["name"]): str(row["id"])
+        for row in await repo_query("SELECT id, name FROM artifact_type")
+    }
     for artifact in data.get("artifacts") or []:
         content = artifact.get("content")
         output_format = artifact.get("output_format")
@@ -878,6 +892,8 @@ async def _import_studio(
             "generated_artifact",
             {
                 "notebook": notebook,
+                # The type of the same name here, if there is one.
+                "type_id": type_ids.get(type_name),
                 "type_name": type_name,
                 "type_title": artifact.get("type_title") or type_name,
                 "title": artifact.get("title")
@@ -894,6 +910,7 @@ async def _import_studio(
                     if str(old) in mapping
                 ],
                 "instructions": artifact.get("instructions"),
+                **stamps(),
             },
         )
         mapping[str(artifact.get("id"))] = new_id
@@ -916,6 +933,7 @@ async def _import_studio(
             "state": state,
             "reps": 0,
             "lapses": 0,
+            **stamps(),
         }
         if fields["source_id"]:
             # The passage offsets only mean something with their source.
