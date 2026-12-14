@@ -32,7 +32,7 @@ export function useCreateNote() {
     mutationFn: (data: CreateNoteRequest) => notesApi.create(data),
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ 
-        queryKey: QUERY_KEYS.notes(variables.notebook_id) 
+        queryKey: QUERY_KEYS.notes(variables.notebook_id ?? undefined)
       })
       toast({
         title: t('common.success'),

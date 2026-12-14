@@ -1,111 +1,33 @@
 // Usage log and privacy ledger (ADR-020). Mirrors api/routers/usage.py and
-// api/routers/privacy.py.
+// api/routers/privacy.py. Derived from the API schema: see
+// src/lib/api/schema.ts.
+import type { ApiRequest, ApiResponse } from '@/lib/api/schema'
 
-export interface UsageTotals {
-  calls: number
-  input_tokens: number
-  output_tokens: number
-  errors: number
-  estimated_calls: number
-  avg_latency_ms: number
-}
+export type UsageTotals = ApiResponse<'UsageTotals'>
 
-export interface UsageByDay extends UsageTotals {
-  day: string
-}
+export type UsageByDay = ApiResponse<'UsageByDay'>
 
-export interface UsageByModel extends UsageTotals {
-  provider: string
-  model: string
-  kind: string
-}
+export type UsageByModel = ApiResponse<'UsageByModel'>
 
-export interface UsageByFeature extends UsageTotals {
-  feature: string
-}
+export type UsageByFeature = ApiResponse<'UsageByFeature'>
 
-export interface UsageSummary {
-  start: string
-  end: string
-  totals: UsageTotals
-  by_day: UsageByDay[]
-  by_model: UsageByModel[]
-  by_feature: UsageByFeature[]
-}
+export type UsageSummary = ApiResponse<'UsageSummaryResponse'>
 
-export interface UsageEvent {
-  id: string | null
-  created: string | null
-  kind: string
-  feature: string
-  provider: string
-  model: string
-  input_tokens: number
-  output_tokens: number
-  tokens_estimated: boolean
-  latency_ms: number
-  success: boolean
-  blocked: boolean
-  error_class: string | null
-  dest_host: string
-  dest_is_local: boolean
-  egress: boolean
-  chars_sent: number
-  bytes_sent: number
-  content_hash: string | null
-  notebook_id: string | null
-  source_id: string | null
-  note_id: string | null
-}
+export type UsageEvent = ApiResponse<'UsageEvent'>
 
-export interface UsageEventsPage {
-  events: UsageEvent[]
-  total: number
-  limit: number
-  offset: number
-}
+export type UsageEventsPage = ApiResponse<'UsageEventsResponse'>
 
-export interface PrivacyStatus {
-  local_only: boolean
-  /** True when the server environment forces local-only mode on. */
-  local_only_locked: boolean
-  local_only_env_var: string
-  recording_enabled: boolean
-  /** True when the server environment turns recording off. */
-  recording_locked: boolean
-  recording_env_var: string
-  retention_days: number
-  allowed_hosts: string[]
-  allowed_hosts_env_var: string
-}
+/**
+ * `local_only_locked` / `recording_locked` are true when the server
+ * environment forces the setting, so it cannot be changed here.
+ */
+export type PrivacyStatus = ApiResponse<'PrivacyStatusResponse'>
 
-export interface PrivacySettingsUpdate {
-  local_only_mode?: boolean
-  recording_enabled?: boolean
-  retention_days?: number
-}
+export type PrivacySettingsUpdate = ApiRequest<'PrivacySettingsUpdate'>
 
-export interface EgressHost {
-  host: string
-  is_local: boolean
-  providers: string[]
-  requests: number
-  bytes_sent: number
-  last_seen: string | null
-}
+export type EgressHost = ApiResponse<'EgressHost'>
 
-export interface PrivacySummary {
-  start: string
-  end: string
-  requests: number
-  bytes_sent: number
-  local_requests: number
-  local_bytes_sent: number
-  external_requests: number
-  external_bytes_sent: number
-  blocked_requests: number
-  hosts: EgressHost[]
-}
+export type PrivacySummary = ApiResponse<'PrivacySummaryResponse'>
 
 export type LedgerDestination = 'all' | 'local' | 'external'
 

@@ -2,7 +2,7 @@
 
 import os
 import re
-from typing import List, Optional
+from typing import List, Literal, Optional
 
 from fastapi import APIRouter, File, Form, UploadFile
 from fastapi.responses import FileResponse
@@ -25,7 +25,9 @@ _FILENAME_RE = re.compile(r"[^A-Za-z0-9._\- ]+")
 class NotebookImportResponse(BaseModel):
     notebook_id: str
     notebook_name: str
-    kind: str = Field(..., description="'bundle' or 'files'")
+    kind: Literal["bundle", "files"] = Field(
+        ..., description="What was imported: an exported bundle, or loose files"
+    )
     sources: int = 0
     notes: int = 0
     insights: int = 0

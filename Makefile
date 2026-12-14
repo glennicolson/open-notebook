@@ -224,6 +224,15 @@ status:
 	@echo "Next.js Frontend:"
 	@pgrep -f "[n]ext dev" >/dev/null && echo "  ✅ Running" || echo "  ❌ Not running"
 
+# === Generated API types ===
+# Export the API's OpenAPI schema and regenerate the frontend types from it.
+# Run after changing a request or response model; CI fails if the committed
+# files are stale (docs/7-DEVELOPMENT/change-playbooks.md).
+.PHONY: generate-api
+generate-api:
+	@uv run python scripts/export_openapi.py
+	@cd frontend && npm run generate:api
+
 # === Documentation Export ===
 export-docs:
 	@echo "📚 Exporting documentation..."

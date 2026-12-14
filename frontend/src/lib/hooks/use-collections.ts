@@ -3,7 +3,7 @@ import { toast } from 'sonner'
 import { collectionsApi } from '@/lib/api/organization'
 import { useTranslation } from '@/lib/hooks/use-translation'
 import { getApiErrorMessage } from '@/lib/utils/error-handler'
-import { CollectionInput } from '@/lib/types/organization'
+import { CreateCollectionInput, UpdateCollectionInput } from '@/lib/types/organization'
 
 export const COLLECTION_KEYS = {
   all: ['collections'] as const,
@@ -21,7 +21,7 @@ export function useCreateCollection() {
   const { t } = useTranslation()
 
   return useMutation({
-    mutationFn: (data: CollectionInput & { name: string }) => collectionsApi.create(data),
+    mutationFn: (data: CreateCollectionInput) => collectionsApi.create(data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: COLLECTION_KEYS.all })
       toast.success(t('organization.collectionCreated'))
@@ -38,7 +38,7 @@ export function useUpdateCollection() {
   const { t } = useTranslation()
 
   return useMutation({
-    mutationFn: ({ id, data }: { id: string; data: CollectionInput }) =>
+    mutationFn: ({ id, data }: { id: string; data: UpdateCollectionInput }) =>
       collectionsApi.update(id, data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: COLLECTION_KEYS.all })

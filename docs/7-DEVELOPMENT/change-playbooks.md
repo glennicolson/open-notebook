@@ -18,7 +18,7 @@ Every playbook ends the same way: tests, a CHANGELOG entry under `[Unreleased]`,
 | 2 | `open_notebook/database/migrations/N.surrealql` + `N_down.surrealql` | Only for `SCHEMAFULL` tables: `DEFINE FIELD`, plus an `UPDATE` to backfill if needed. Follow the [Database Migration](#playbook-database-migration) playbook. |
 | 3 | `api/models.py` | Add the field to the request (`*Create`, `*Update` as `Optional`) and `*Response` schemas. |
 | 4 | `api/routers/<resource>.py` | Pass the field through where the router builds the domain object or the response. |
-| 5 | `frontend/src/lib/types/*.ts` | Add it to the matching TypeScript interface (`api.ts`, `podcasts.ts`, `models.ts`, …). |
+| 5 | `frontend/src/lib/types/*.ts` | Run `make generate-api` ([Generated API types](#playbook-generated-api-types)). A type derived from the schema picks the field up by itself; add it by hand to an interface that is still hand-written (`podcasts.ts`, `models.ts`, …). |
 | 6 | Frontend component | Display or edit it. Every new label goes through `t()` and into **every** locale (see [i18n](#playbook-i18n--translation-update)). |
 | 7 | `tests/` | At least an API test for create and read. |
 
@@ -33,7 +33,7 @@ Every playbook ends the same way: tests, a CHANGELOG entry under `[Unreleased]`,
 | 1 | `api/models.py` | Request/response Pydantic schemas (`<Feature>Request`, `<Feature>Response`). |
 | 2 | `api/routers/<resource>.py` | Add the endpoint to the existing router, or create a router for a new resource. Most routers call domain models (`open_notebook/domain/`) and `repo_*` functions directly. Put logic in an `api/*_service.py` module only when several routers share it or it orchestrates jobs (as `command_service.py`, `credentials_service.py` and `podcast_service.py` do). |
 | 3 | `api/main.py` | New router only: `app.include_router(<module>.router, prefix="/api", tags=[...])`. |
-| 4 | `frontend/src/lib/types/` and `frontend/src/lib/api/<resource>.ts` | Types and a method on the API module (calls `apiClient`, returns `response.data`). |
+| 4 | `frontend/src/lib/types/` and `frontend/src/lib/api/<resource>.ts` | Run `make generate-api`, then derive the types from the schema ([Generated API types](#playbook-generated-api-types)) and add a method on the API module (calls `apiClient`, returns `response.data`). |
 | 5 | `frontend/src/lib/hooks/use-<resource>.ts` | TanStack Query hook: `useQuery` for reads, `useMutation` with cache invalidation and a toast for writes. |
 | 6 | Frontend component/page | Wire up the hook. |
 | 7 | `tests/` | Status codes, validation and error cases with `TestClient` (see [testing.md](testing.md)). |
@@ -162,6 +162,39 @@ Generation itself (`open_notebook/artifacts/generate.py`, `commands/artifact_com
 
 ---
 
+## Playbook: Generated API Types
+
+The frontend's request and response types come from the API's own OpenAPI schema, so a renamed or retyped field fails `tsc` instead of failing in the browser.
+
+| File | Written by | What it is |
+|------|------------|------------|
+| `frontend/src/lib/api/openapi.json` | `scripts/export_openapi.py` | The schema FastAPI builds from the routers and Pydantic models. The script imports the app and calls `app.openapi()`; no server or database is needed. |
+| `frontend/src/lib/api/generated.ts` | `npm run generate:api` (`openapi-typescript`) | TypeScript for every schema and operation. Never edited by hand. |
+| `frontend/src/lib/api/schema.ts` | hand | `ApiRequest<'Name'>` and `ApiResponse<'Name'>`, the two helpers the rest of the frontend uses. |
+| `frontend/src/lib/types/*.ts` | hand | App-facing names: `export type Tag = ApiResponse<'TagResponse'>`. |
+
+Both generated files are committed. The `Generated API Types Up To Date` job in `.github/workflows/test.yml` regenerates them and fails when they differ from what is committed.
+
+**After changing a request or response model, or adding an endpoint:**
+
+```bash
+make generate-api        # export_openapi.py, then npm run generate:api
+cd frontend && npx tsc --noEmit
+git add frontend/src/lib/api/openapi.json frontend/src/lib/api/generated.ts
+```
+
+`uv run python scripts/export_openapi.py --check` reports whether `openapi.json` is stale without writing it.
+
+**Deriving a type.** `Name` is the Pydantic class name (`TagResponse`, `NotebookCreate`).
+
+- `ApiRequest<'Name'>` for a body the frontend sends: a field with a default may be left out, and an `Optional` field may be `null`.
+- `ApiResponse<'Name'>` for a body the API returns: every field is present (FastAPI serializes fields that have defaults too), and an `Optional` field is `T | null`, never `undefined`.
+- The schema can only be as precise as the Pydantic model. If a field is a fixed set of strings, declare it as a `Literal[...]` in the model instead of narrowing it in TypeScript; a response that is built as a plain `dict` needs a `response_model` before it has a type at all.
+
+**Migrated so far:** notebooks and notes (in `types/api.ts`), `types/organization.ts` (tags, collections, merge), `types/usage.ts` (usage and privacy), `types/backup.ts`, `types/portability.ts`, and the health response in `lib/api/health.ts`. The other modules in `frontend/src/lib/types/` are still hand-written. To migrate one, replace each interface with the derived type and fix what `tsc` reports: each error is a place where the hand-written type and the API disagreed.
+
+---
+
 ## Playbook: Frontend-Only Change
 
 | Step | What to do |
@@ -209,5 +242,6 @@ You can't forget a locale silently: each non-en-US locale ends with `satisfies T
 | Background commands | `commands/` | `tests/` |
 | API routers and schemas | `api/routers/`, `api/models.py` | `tests/` |
 | Frontend types / API / hooks | `frontend/src/lib/types/`, `lib/api/`, `lib/hooks/` | colocated `*.test.ts` |
+| Generated API types | `frontend/src/lib/api/openapi.json`, `generated.ts` (`make generate-api`) | CI drift check, `tests/test_export_openapi.py` |
 | Frontend components / pages | `frontend/src/components/`, `frontend/src/app/` | colocated `*.test.tsx` |
 | i18n | `frontend/src/lib/locales/` | `locales/index.test.ts` |

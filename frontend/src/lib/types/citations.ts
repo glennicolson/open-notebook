@@ -1,3 +1,5 @@
+import type { Schemas } from '@/lib/api/schema'
+
 // Mirrors open_notebook/citations/models.py. Offsets are Unicode code points
 // into the record's text (Python string indices), not UTF-16 units: convert
 // with `codePointToUtf16Offset()` before slicing a JavaScript string.
@@ -14,7 +16,7 @@ export type SentenceStatus = CitationStatus | 'uncited'
 export interface SpanMatch {
   passage_id: string
   ref_id: string
-  kind: 'source' | 'note' | 'insight'
+  kind: Schemas['SpanMatch']['kind']
   parent_id?: string | null
   char_start: number
   char_end: number

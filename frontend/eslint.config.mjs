@@ -17,7 +17,14 @@ const eslintConfig = defineConfig([
       "react-hooks/preserve-manual-memoization": "warn",
     },
   },
-  globalIgnores([".next/**", "out/**", "build/**", "next-env.d.ts"]),
+  globalIgnores([
+    ".next/**",
+    "out/**",
+    "build/**",
+    "next-env.d.ts",
+    // Written by `npm run generate:api`; never edited by hand.
+    "src/lib/api/generated.ts",
+  ]),
 ]);
 
 export default eslintConfig;

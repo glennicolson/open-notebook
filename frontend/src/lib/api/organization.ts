@@ -1,7 +1,8 @@
 import apiClient from './client'
 import {
   Collection,
-  CollectionInput,
+  CreateCollectionInput,
+  UpdateCollectionInput,
   MergeNotebookRequest,
   MergeNotebookResponse,
   Tag,
@@ -55,12 +56,12 @@ export const collectionsApi = {
     return response.data
   },
 
-  create: async (data: CollectionInput & { name: string }) => {
+  create: async (data: CreateCollectionInput) => {
     const response = await apiClient.post<Collection>('/collections', data)
     return response.data
   },
 
-  update: async (id: string, data: CollectionInput) => {
+  update: async (id: string, data: UpdateCollectionInput) => {
     const response = await apiClient.put<Collection>(`/collections/${encodeURIComponent(id)}`, data)
     return response.data
   },

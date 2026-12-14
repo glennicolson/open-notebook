@@ -89,7 +89,7 @@ describe('remarkCitationStatus', () => {
   it('opens the parent source of an insight only when the passage is in the source', () => {
     const tree = root(paragraph(link('#ref-source_insight-i', '1')))
     remarkCitationStatus(
-      result([sentence({ citations: [verdict('source_insight:i', 'supported', { kind: 'insight', parent_id: 'source:a', char_end: 9 })] })])
+      result([sentence({ citations: [verdict('source_insight:i', 'supported', { kind: 'source_insight', parent_id: 'source:a', char_end: 9 })] })])
     )(tree)
     expect(readCitationProps(tree.children![0].children![0].data!.hProperties!).highlight).toBeNull()
   })

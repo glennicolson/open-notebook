@@ -1,22 +1,10 @@
-export interface NotebookResponse {
-  id: string
-  name: string
-  description: string
-  archived: boolean
-  created: string
-  updated: string
-  source_count: number
-  note_count: number
-}
+// Notebook and note types are derived from the API schema (see
+// src/lib/api/schema.ts). The rest of this file is still written by hand.
+import type { ApiRequest, ApiResponse } from '@/lib/api/schema'
 
-export interface NoteResponse {
-  id: string
-  title: string | null
-  content: string | null
-  note_type: string | null
-  created: string
-  updated: string
-}
+export type NotebookResponse = ApiResponse<'NotebookResponse'>
+
+export type NoteResponse = ApiResponse<'NoteResponse'>
 
 export interface SourceListResponse {
   id: string
@@ -72,38 +60,15 @@ export interface Capabilities {
   crawl4ai_remote_configured: boolean
 }
 
-export interface CreateNotebookRequest {
-  name: string
-  description?: string
-}
+export type CreateNotebookRequest = ApiRequest<'NotebookCreate'>
 
-export interface UpdateNotebookRequest {
-  name?: string
-  description?: string
-  archived?: boolean
-}
+export type UpdateNotebookRequest = ApiRequest<'NotebookUpdate'>
 
-export interface NotebookDeletePreview {
-  notebook_id: string
-  notebook_name: string
-  note_count: number
-  exclusive_source_count: number
-  shared_source_count: number
-}
+export type NotebookDeletePreview = ApiResponse<'NotebookDeletePreview'>
 
-export interface NotebookDeleteResponse {
-  message: string
-  deleted_notes: number
-  deleted_sources: number
-  unlinked_sources: number
-}
+export type NotebookDeleteResponse = ApiResponse<'NotebookDeleteResponse'>
 
-export interface CreateNoteRequest {
-  title?: string
-  content: string
-  note_type?: string
-  notebook_id?: string
-}
+export type CreateNoteRequest = ApiRequest<'NoteCreate'>
 
 export interface CreateSourceRequest {
   // Backward compatibility: support old single notebook_id
@@ -141,11 +106,7 @@ export interface DuplicateCheckRequest {
   content?: string
   filename?: string
  }
-export interface UpdateNoteRequest {
-  title?: string
-  content?: string
-  note_type?: string
-}
+export type UpdateNoteRequest = ApiRequest<'NoteUpdate'>
 
 export interface UpdateSourceRequest {
   title?: string
