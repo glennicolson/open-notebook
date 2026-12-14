@@ -56,6 +56,53 @@ export function useSetItemTags() {
   })
 }
 
+/** True for the API's 409: the name already belongs to another tag. */
+function isNameConflict(error: unknown): boolean {
+  return (error as { response?: { status?: number } } | null)?.response?.status === 409
+}
+
+/**
+ * Renames a tag. Every notebook, source and note that carries it shows the
+ * new name, because items reference the tag, not its name.
+ */
+export function useRenameTag() {
+  const queryClient = useQueryClient()
+  const { t } = useTranslation()
+
+  return useMutation({
+    mutationFn: ({ id, name }: { id: string; name: string }) => tagsApi.update(id, { name }),
+    onSuccess: () => {
+      // The tag list and every assignments map carry tag names.
+      queryClient.invalidateQueries({ queryKey: TAG_KEYS.all })
+      toast.success(t('organization.tagRenamed'))
+    },
+    onError: (error: unknown) => {
+      toast.error(
+        isNameConflict(error)
+          ? t('organization.tagNameTaken')
+          : getApiErrorMessage(error, (key) => t(key), 'organization.tagRenameFailed')
+      )
+    },
+  })
+}
+
+/** Deletes a tag everywhere; the items that carried it are untouched. */
+export function useDeleteTag() {
+  const queryClient = useQueryClient()
+  const { t } = useTranslation()
+
+  return useMutation({
+    mutationFn: (id: string) => tagsApi.delete(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: TAG_KEYS.all })
+      toast.success(t('organization.tagDeleted'))
+    },
+    onError: (error: unknown) => {
+      toast.error(getApiErrorMessage(error, (key) => t(key), 'organization.tagDeleteFailed'))
+    },
+  })
+}
+
 /** Normalizes a typed tag the way the server stores it (trimmed, lower-case). */
 export function normalizeTagName(name: string): string {
   return name.trim().toLowerCase()
