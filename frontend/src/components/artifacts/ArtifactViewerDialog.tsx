@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { CommentsButton } from '@/components/comments/CommentsButton'
 import { AlertCircle, Download, History, Link2, RefreshCw, Trash2 } from 'lucide-react'
 
 import { ARTIFACT_EXPORT_KEYS, ARTIFACT_STATUS_KEYS } from '@/components/artifacts/artifact-labels'
@@ -127,6 +128,10 @@ export function ArtifactViewerDialog({ artifactId, onClose }: ArtifactViewerDial
                   </DropdownMenuContent>
                 </DropdownMenu>
               )}
+              <CommentsButton
+                notebookId={artifact.notebook_id}
+                target={{ kind: 'artifact', id: artifact.id }}
+              />
               {multiUser && artifact.status === 'completed' && (
                 <Button variant="outline" size="sm" onClick={() => setSharing(true)}>
                   <Link2 className="mr-2 size-4" />

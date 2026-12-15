@@ -49,6 +49,8 @@ KEY_FORBIDDEN_PATTERNS = [
         r"^/api/restore(/|$)",
         r"^/api/share-links(/|$)",
         r"^/api/notebooks/[^/]+/(shares|share-links|owner)(/|$)",
+        # Featuring or publishing a notebook changes who can read it (ADR-044).
+        r"^/api/notebooks/[^/]+/(featured|gallery)(/|$)",
         r"^/api/connectors(/|$)",
         r"^/api/mcp-servers(/|$)",
         r"^/api/agents/plugins(/|$)",

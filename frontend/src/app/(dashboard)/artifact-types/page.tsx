@@ -14,13 +14,17 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { useArtifactTypes, useDeleteArtifactType, useRestoreArtifactTypes } from '@/lib/hooks/use-artifacts'
 import { useTranslation } from '@/lib/hooks/use-translation'
+import { useAccountRole } from '@/lib/hooks/use-accounts'
 import type { ArtifactType } from '@/lib/types/artifacts'
+import { SharingControls } from '@/components/collab/library/SharingControls'
+import { canChangeItem } from '@/lib/types/shared-library'
 
 export default function ArtifactTypesPage() {
   const { t } = useTranslation()
   const { data: types, isLoading } = useArtifactTypes()
   const remove = useDeleteArtifactType()
   const restore = useRestoreArtifactTypes()
+  const { canManageInstance, canWrite } = useAccountRole()
   const [editorOpen, setEditorOpen] = useState(false)
   const [editing, setEditing] = useState<ArtifactType | undefined>()
   const [deleting, setDeleting] = useState<ArtifactType | null>(null)
@@ -37,14 +41,18 @@ export default function ArtifactTypesPage() {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h1 className="font-display text-2xl font-bold tracking-tight">{t('artifacts.typesTitle')}</h1>
             <div className="flex items-center gap-2">
-              <Button variant="outline" size="sm" onClick={() => restore.mutate()} disabled={restore.isPending}>
-                <RotateCcw className="mr-2 size-4" />
-                {t('artifacts.restoreDefaults')}
-              </Button>
-              <Button size="sm" onClick={() => openEditor()}>
-                <Plus className="mr-2 size-4" />
-                {t('artifacts.newType')}
-              </Button>
+              {canManageInstance && (
+                <Button variant="outline" size="sm" onClick={() => restore.mutate()} disabled={restore.isPending}>
+                  <RotateCcw className="mr-2 size-4" />
+                  {t('artifacts.restoreDefaults')}
+                </Button>
+              )}
+              {canWrite && (
+                <Button size="sm" onClick={() => openEditor()}>
+                  <Plus className="mr-2 size-4" />
+                  {t('artifacts.newType')}
+                </Button>
+              )}
             </div>
           </div>
           <p className="max-w-3xl text-muted-foreground">{t('artifacts.typesDesc')}</p>
@@ -63,6 +71,7 @@ export default function ArtifactTypesPage() {
                     <CardHeader className="pb-3">
                       <div className="flex items-start justify-between gap-2">
                         <CardTitle className="text-base">{artifactType.title}</CardTitle>
+                        {canChangeItem(artifactType) && (
                         <div className="flex shrink-0 gap-1">
                           <Button
                             variant="ghost"
@@ -81,6 +90,7 @@ export default function ArtifactTypesPage() {
                             <Trash2 className="size-4" />
                           </Button>
                         </div>
+                        )}
                       </div>
                       <CardDescription>{artifactType.description}</CardDescription>
                     </CardHeader>
@@ -95,6 +105,12 @@ export default function ArtifactTypesPage() {
                           : artifactType.renderer}
                       </Badge>
                       {artifactType.builtin && <Badge>{t('artifacts.builtin')}</Badge>}
+                      <SharingControls
+                        kind="artifact-types"
+                        item={artifactType}
+                        name={artifactType.title}
+                        className="w-full"
+                      />
                     </CardContent>
                   </Card>
                 </li>

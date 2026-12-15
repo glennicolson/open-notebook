@@ -28,6 +28,9 @@ import pytest
 from fastapi.testclient import TestClient
 
 from open_notebook.exceptions import ConflictError, as_name_conflict
+from tests.library_fakes import open_library_items  # noqa: F401
+
+pytestmark = pytest.mark.usefixtures("open_library_items")
 
 # The message SurrealDB produces when a unique index rejects the write, taken
 # verbatim from the issue's API log.

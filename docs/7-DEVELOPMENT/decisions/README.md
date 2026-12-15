@@ -83,5 +83,8 @@ What this makes easier, what it makes harder, what to watch. (bullets)
 | [ADR-040](ADR-040-voice-and-mobile-capture.md) | Voice runs through the configured speech models, recordings upload in self-contained parts, the service worker caches the app shell only | Accepted |
 | [ADR-041](ADR-041-apps-widgets-and-bots.md) | Apps, widgets and bots go through a small client API; only the chat widget is public | Accepted |
 | [ADR-042](ADR-042-permissions-follow-the-request.md) | The caller travels with the request into tools and searches; a route-walking test guards every route | Accepted |
+| [ADR-043](ADR-043-real-time-co-editing.md) | Notes are co-edited live with Yjs (browser) and pycrdt (API) over server-sent events and batched POSTs; presence is in-memory heartbeats | Accepted |
+| [ADR-044](ADR-044-gallery-copies-and-folders.md) | Featured notebooks give every account viewer; gallery entries ride on share links and the public page is off by default; copies duplicate files; folders are nested collections | Accepted |
+| [ADR-045](ADR-045-jobs-and-bots-act-as-a-user.md) | Scheduled jobs, webhooks and the Telegram bot act as a user: the job's creator, an admin for older jobs, a linked account for the bot | Accepted |
 | [PDR-001](PDR-001-single-user-first.md) | Single-user first; don't preclude multi-user | Accepted |
 | [PDR-002](PDR-002-provider-agnostic-core.md) | Provider-agnostic core by default | Accepted |

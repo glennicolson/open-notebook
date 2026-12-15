@@ -325,6 +325,10 @@ async def get_notebook(notebook_id: str, principal: Principal = Depends(get_prin
         await _stamp_notebook_view(notebook_id)
 
         nb = result[0]
+        # Who opened a notebook they do not own, for its owner (usage analytics).
+        from api.routers.usage_analytics import record_notebook_visit
+
+        await record_notebook_visit(principal, str(nb.get("id")), nb.get("owner"))
         return NotebookResponse(
             id=str(nb.get("id", "")),
             name=nb.get("name", ""),

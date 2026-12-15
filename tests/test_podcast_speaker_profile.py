@@ -26,6 +26,9 @@ from commands.podcast_commands import (
 )
 from open_notebook.ai.models import DefaultModels
 from open_notebook.podcasts.models import EpisodeProfile, SpeakerProfile
+from tests.library_fakes import open_library_items  # noqa: F401
+
+pytestmark = pytest.mark.usefixtures("open_library_items")
 
 
 def make_episode_profile(speaker_config="speaker_profile:from_episode"):

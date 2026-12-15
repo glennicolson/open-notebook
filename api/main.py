@@ -78,8 +78,11 @@ from api.routers import chat_export as chat_export_router
 from api.routers import chat_routing as chat_routing_router
 from api.routers import chat_settings as chat_settings_router
 from api.routers import clients as clients_router
+from api.routers import coediting as coediting_router
 from api.routers import commands as commands_router
+from api.routers import comments as comments_router
 from api.routers import connectors as connectors_router
+from api.routers import gallery as gallery_router
 from api.routers import health as health_router
 from api.routers import ingestion as ingestion_router
 from api.routers import integrations as integrations_router
@@ -87,15 +90,18 @@ from api.routers import knowledge_graph as knowledge_graph_router
 from api.routers import library_chat as library_chat_router
 from api.routers import mcp_servers as mcp_servers_router
 from api.routers import memory as memory_router
+from api.routers import notifications as notifications_router
 from api.routers import oidc as oidc_router
 from api.routers import organization as organization_router
 from api.routers import outputs as outputs_router
 from api.routers import portability as portability_router
 from api.routers import research as research_router
 from api.routers import shared as shared_router
+from api.routers import shared_items as shared_items_router
 from api.routers import sharing as sharing_router
 from api.routers import source_media as source_media_router
 from api.routers import telegram as telegram_router
+from api.routers import usage_analytics as usage_analytics_router
 from api.routers import users as users_router
 from api.routers import voice as voice_router
 from api.routers import widgets as widgets_router
@@ -380,6 +386,11 @@ async def lifespan(app: FastAPI):
     if scheduler_task is not None:
         scheduler_task.cancel()
 
+    # Save notes still being edited live (ADR-043).
+    from open_notebook.coediting.hub import close_all as close_coediting
+
+    await close_coediting()
+
     # Shutdown: cleanup if needed
     logger.info("API shutdown complete")
 
@@ -437,6 +448,9 @@ app.add_middleware(
         # Embeddable chat widget: authenticated by the widget key and the
         # page's origin instead (api/routers/widgets.py, ADR-041).
         *widgets_router.PUBLIC_WIDGET_PATHS,
+        # The public gallery page (ADR-044): off until an admin turns it on;
+        # each entry opens through its own read-only share link.
+        gallery_router.PUBLIC_GALLERY_PATH,
     ],
     # Private podcast feeds: a podcast app can't send the password, so these
     # routes are authenticated by the feed token in their path instead.
@@ -670,6 +684,13 @@ app.include_router(widgets_router.public_router, prefix="/api", tags=["widgets"]
 app.include_router(widgets_router.script_router, tags=["widgets"])
 app.include_router(bundles_router.router, prefix="/api", tags=["bundles"])
 app.include_router(telegram_router.router, prefix="/api", tags=["telegram"])
+app.include_router(coediting_router.router, prefix="/api", tags=["co-editing"])
+app.include_router(comments_router.router, prefix="/api", tags=["comments"])
+app.include_router(notifications_router.router, prefix="/api", tags=["notifications"])
+app.include_router(shared_items_router.router, prefix="/api", tags=["shared-items"])
+app.include_router(
+    usage_analytics_router.router, prefix="/api", tags=["usage-analytics"]
+)
 # Built-in MCP server (Streamable HTTP), behind the same login as the API.
 app.router.routes.append(
     Route("/mcp", endpoint=MCPEndpoint(), methods=["GET", "POST", "DELETE"])
@@ -679,6 +700,8 @@ app.include_router(users_router.router, prefix="/api", tags=["users"])
 app.include_router(access_keys_router.router, prefix="/api", tags=["access-keys"])
 app.include_router(sharing_router.router, prefix="/api", tags=["sharing"])
 app.include_router(shared_router.router, prefix="/api", tags=["shared"])
+app.include_router(gallery_router.router, prefix="/api", tags=["gallery"])
+app.include_router(gallery_router.public_router, prefix="/api", tags=["gallery"])
 app.include_router(audit_router.router, prefix="/api", tags=["audit"])
 
 

@@ -28,6 +28,7 @@ from open_notebook.domain.notebook import (
 from open_notebook.domain.transformation import Transformation
 from open_notebook.exceptions import InvalidInputError
 from open_notebook.podcasts.models import EpisodeProfile, SpeakerProfile
+from tests.library_fakes import open_library_items  # noqa: F401
 
 # ============================================================================
 # TEST SUITE 1: RecordModel Singleton Pattern
@@ -571,6 +572,7 @@ class TestPodcastDomain:
         assert profile.speakers[0]["name"] == "Host"
 
 
+@pytest.mark.usefixtures("open_library_items")
 class TestPodcastService:
     """Test suite for podcast service notebook content resolution."""
 

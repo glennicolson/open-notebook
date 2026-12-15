@@ -18,6 +18,9 @@
     "e2e": "bash ../scripts/e2e-stack.sh run"
   },
   "dependencies": {
+    "@codemirror/lang-markdown": "^6.5.3",
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/view": "^6.44.3",
     "@hookform/resolvers": "^7.0.3",
     "@radix-ui/react-accordion": "^1.3.1",
     "@radix-ui/react-alert-dialog": "^1.2.1",
@@ -43,6 +46,7 @@
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "cmdk": "^1.1.1",
+    "codemirror": "^6.0.2",
     "date-fns": "^4.4.0",
     "i18next": "^27.0.0",
     "i18next-browser-languagedetector": "^8.3.0",
@@ -65,6 +69,9 @@
     "sonner": "^2.0.8",
     "tailwind-merge": "^3.7.0",
     "use-debounce": "^10.1.1",
+    "y-codemirror.next": "^0.3.6",
+    "y-protocols": "^1.0.7",
+    "yjs": "^13.6.33",
     "zod": "^4.6.7",
     "zustand": "^5.1.0"
   },

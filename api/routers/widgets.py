@@ -40,6 +40,7 @@ from open_notebook.clients.answering import (
     answer_question,
     numbered_answer,
 )
+from open_notebook.collab.analytics import record_view
 
 router = APIRouter()
 public_router = APIRouter()
@@ -246,6 +247,9 @@ async def _widget_for(request: Request) -> widgets.Widget:
 @public_router.get("/widgets/public/config", response_model=PublicConfigResponse)
 async def public_config(request: Request):
     widget = await _widget_for(request)
+    # One view each time a page loads the widget: a count per day, nothing
+    # about the visitor (usage analytics).
+    await record_view("widget", str(widget.id), str(widget.notebook))
     return PublicConfigResponse(
         title=widget.title or widget.notebook_name or "Ask",
         welcome_message=widget.welcome_message or "",

@@ -61,15 +61,23 @@ class ScheduledResearchOutput(CommandOutput):
 async def run_scheduled_research_command(
     input_data: ScheduledResearchInput,
 ) -> ScheduledResearchOutput:
+    from api.run_as import JobRefusedError, record_refusal, run_job
     from open_notebook.research.schedules import run_scheduled
 
     start = time.time()
     try:
-        result = await run_scheduled(
-            input_data.schedule_id, force=input_data.trigger == "manual"
-        )
+        # Runs as the person who made the schedule (ADR-045).
+        async with run_job(input_data.schedule_id):
+            result = await run_scheduled(
+                input_data.schedule_id, force=input_data.trigger == "manual"
+            )
     except NotFoundError:
         return ScheduledResearchOutput(success=False, status="deleted")
+    except JobRefusedError as e:
+        await record_refusal(input_data.schedule_id, str(e))
+        return ScheduledResearchOutput(
+            success=False, status="refused", error_message=str(e)
+        )
     return ScheduledResearchOutput(
         success=result["status"] in ("ok", "skipped", "partial", "disabled"),
         status=result["status"],
@@ -93,10 +101,16 @@ class DeliverWebhookOutput(CommandOutput):
 async def deliver_webhook_command(
     input_data: DeliverWebhookInput,
 ) -> DeliverWebhookOutput:
+    from api.run_as import webhook_job
     from open_notebook.integrations.webhooks import deliver
 
     try:
-        result = await deliver(input_data.delivery_id)
+        # Delivered as the webhook's creator, and only while they may still
+        # read what the event is about (ADR-045).
+        async with webhook_job(input_data.delivery_id) as allowed:
+            if not allowed:
+                return DeliverWebhookOutput(success=False, status="refused")
+            result = await deliver(input_data.delivery_id)
     except NotFoundError:
         return DeliverWebhookOutput(success=False, status="deleted")
     except Exception as e:

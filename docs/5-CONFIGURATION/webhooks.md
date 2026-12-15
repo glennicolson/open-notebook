@@ -19,6 +19,8 @@ A webhook tells another service (n8n, Zapier, Make, Home Assistant, your own scr
 
 Events carry ids and titles, not the content of your sources and notes; fetch what you need through the [API](../7-DEVELOPMENT/api-reference.md).
 
+**A webhook only hears about what its creator can read.** With user accounts, an event about a notebook, source, note, artifact or episode goes to a webhook only while the account that created the webhook can read that notebook; an event about nothing in particular goes only to webhooks made by an admin. If the creator is disabled or deleted, queued deliveries are marked failed ("The webhook's creator can no longer read this."). Webhooks made before accounts existed count as made by an admin ([ADR-045](../7-DEVELOPMENT/decisions/ADR-045-jobs-and-bots-act-as-a-user.md)).
+
 ## Add a webhook
 
 1. **Settings → Webhooks → Add webhook**.

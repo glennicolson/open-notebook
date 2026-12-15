@@ -61,6 +61,12 @@ describe('telegram API module', () => {
   })
 
   it('clears the default notebook with an empty id', async () => {
+    await telegramApi.linkUser(11, 'user:ann')
+    expect(apiClient.put).toHaveBeenCalledWith('/telegram/links/11', { user_id: 'user:ann' })
+
+    await telegramApi.unlinkUser(11)
+    expect(apiClient.delete).toHaveBeenCalledWith('/telegram/links/11')
+
     await telegramApi.updateSettings({ default_notebook_id: '' })
     expect(apiClient.put).toHaveBeenCalledWith('/telegram/settings', { default_notebook_id: '' })
   })

@@ -3,6 +3,8 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { MarkdownRenderer } from '@/components/ui/markdown-renderer'
+import { CommentsButton } from '@/components/comments/CommentsButton'
+import { SourcePassageComments } from '@/components/comments/SourcePassageComments'
 import { sourcesApi } from '@/lib/api/sources'
 import { QUERY_KEYS } from '@/lib/api/query-client'
 import { useSource, useUpdateSource, useDeleteSource } from '@/lib/hooks/use-sources'
@@ -87,6 +89,8 @@ interface SourceDetailContentProps {
    * offsets (what the citation verifier reports).
    */
   highlight?: { start: number; end: number } | null
+  /** The notebook it is opened from: its comments (and passage comments) show. */
+  notebookId?: string
 }
 
 const safeExternalHref = (url: string | null | undefined): string | null => {
@@ -113,7 +117,8 @@ function SourceDetailContentInner({
   showChatButton = false,
   onChatClick,
   onClose,
-  highlight
+  highlight,
+  notebookId
 }: SourceDetailContentProps) {
   const { t, language } = useTranslation()
   const queryClient = useQueryClient()
@@ -537,6 +542,10 @@ function SourceDetailContentInner({
               {getSourceType()}
             </Badge>
 
+            {notebookId && (
+              <CommentsButton notebookId={notebookId} target={{ kind: 'source', id: source.id }} />
+            )}
+
             {/* Chat with source button - only in modal */}
             {showChatButton && onChatClick && (
               <Button variant="outline" size="sm" onClick={onChatClick}>
@@ -731,9 +740,21 @@ function SourceDetailContentInner({
                 />
               ) : (
                 <div ref={contentRef} className="[&_mark]:rounded-sm [&_mark]:bg-excerpt-wash [&_mark]:px-0.5 [&_mark]:text-foreground">
-                  <MarkdownRenderer remarkPlugins={highlightPlugins}>
-                    {source.full_text || t('sources.noContent')}
-                  </MarkdownRenderer>
+                  {notebookId && source.full_text ? (
+                    <SourcePassageComments
+                      notebookId={notebookId}
+                      sourceId={source.id}
+                      fullText={source.full_text}
+                    >
+                      <MarkdownRenderer remarkPlugins={highlightPlugins}>
+                        {source.full_text}
+                      </MarkdownRenderer>
+                    </SourcePassageComments>
+                  ) : (
+                    <MarkdownRenderer remarkPlugins={highlightPlugins}>
+                      {source.full_text || t('sources.noContent')}
+                    </MarkdownRenderer>
+                  )}
                 </div>
               )}
             </section>

@@ -9,6 +9,9 @@ Roles on a notebook, from least to most: ``viewer`` (read), ``editor``
 - The user in a notebook's ``owner`` field is its owner. A notebook without
   an owner belongs to the instance: only admins reach it.
 - A ``notebook_share`` row gives a named user ``viewer`` or ``editor``.
+- A featured notebook (ADR-044) gives every signed-in user ``viewer``. It
+  is not added to ``accessible_notebook_ids``: featured notebooks are opened
+  from the Gallery, not mixed into everyone's own lists and searches.
 - An access key never gets more than ``viewer`` without the write scope, and
   reaches only its notebooks when it is limited to some.
 
@@ -184,7 +187,7 @@ async def notebook_roles(
     if not principal.user_id:
         return result
     rows = await repo_query(
-        "SELECT id, owner, (SELECT VALUE role FROM notebook_share "
+        "SELECT id, owner, featured, (SELECT VALUE role FROM notebook_share "
         "WHERE notebook = $parent.id AND user = $user)[0] AS shared "
         "FROM notebook WHERE id IN $ids",
         {
@@ -200,6 +203,9 @@ async def notebook_roles(
             role: Optional[str] = NB_OWNER
         elif row.get("shared") in (NB_VIEWER, NB_EDITOR):
             role = str(row["shared"])
+        elif row.get("featured") is True:
+            # Featured for the whole instance (ADR-044): everyone signed in reads it.
+            role = NB_VIEWER
         else:
             role = None
         result[nb] = _cap(principal, role)

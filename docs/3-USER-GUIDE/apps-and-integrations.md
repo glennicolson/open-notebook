@@ -80,6 +80,8 @@ What you can send:
 
 Only allowed users are answered; anyone else is told their own user id and nothing more. Messages and files you send pass through Telegram's servers.
 
+**Which account the bot acts as.** Once Open Notebook has [user accounts](../5-CONFIGURATION/security.md), an admin links each allowed Telegram id to an account under **Account for each Telegram user** on the same card. The bot then answers that Telegram user as that account: `/notebooks` lists only the notebooks the account can read, questions are answered only from them, and adding a link or file needs edit rights on the notebook (the new source belongs to that account). An allowed id that is not linked yet is told so politely and nothing else happens; a linked account that is disabled or deleted is refused the same way. Removing an id from **Allowed users** also removes its link. Without accounts (no login, or only the single configured login) the bot works as before, for the whole instance. See [ADR-045](../7-DEVELOPMENT/decisions/ADR-045-jobs-and-bots-act-as-a-user.md).
+
 ## Prompt library: share prompts and profiles
 
 **Manage → Prompt library** exports and imports **bundles**: JSON files holding your custom transformations, Studio artifact types, podcast speaker and episode profiles, and custom [agents](agents.md).

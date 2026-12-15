@@ -1,8 +1,9 @@
 """Tags, collections and notebook merging: working across notebooks.
 
 Tags are shared by notebooks, sources and notes (`tagged` edges). Collections
-are named groups of notebooks (`in_collection` edges). Both live in their own
-tables (migration 39) and never change the records they point at.
+are named groups of notebooks (`in_collection` edges); they are the folders of
+the sidebar and nest through `parent` (migration 59, ADR-044). Both live in
+their own tables (migration 39) and never change the records they point at.
 """
 
 import re
@@ -229,7 +230,8 @@ async def ids_with_tag(name: str, kind: str) -> List[str]:
 
 async def list_collections() -> List[Dict[str, Any]]:
     collections = await repo_query(
-        "SELECT id, name, description, created, updated FROM collection ORDER BY name"
+        "SELECT id, name, description, parent, position, created, updated "
+        "FROM collection ORDER BY position, name"
     )
     edges = await repo_query("SELECT in, out FROM in_collection")
     members: Dict[str, List[str]] = {}
@@ -240,6 +242,8 @@ async def list_collections() -> List[Dict[str, Any]]:
             "id": str(c["id"]),
             "name": c["name"],
             "description": c.get("description"),
+            "parent_id": str(c["parent"]) if c.get("parent") else None,
+            "position": int(c.get("position") or 0),
             "notebook_ids": sorted(members.get(str(c["id"]), [])),
         }
         for c in collections
@@ -252,6 +256,76 @@ async def get_collection(collection_id: str) -> Dict[str, Any]:
         if collection["id"] == str(record):
             return collection
     raise NotFoundError("Collection not found")
+
+
+# Folders nest (migration 59): ``parent`` points at the folder above. A move
+# that would put a folder inside itself or one of its own subfolders is
+# refused, and the depth is capped so a tree stays walkable.
+MAX_FOLDER_DEPTH = 12
+
+
+async def _parents() -> Dict[str, Optional[str]]:
+    rows = await repo_query("SELECT id, parent FROM collection")
+    return {str(r["id"]): (str(r["parent"]) if r.get("parent") else None) for r in rows}
+
+
+def _ancestors(folder: Optional[str], parents: Dict[str, Optional[str]]) -> List[str]:
+    """``folder`` and every folder above it, nearest first."""
+    chain: List[str] = []
+    while folder and folder not in chain and len(chain) <= MAX_FOLDER_DEPTH + 1:
+        chain.append(folder)
+        folder = parents.get(folder)
+    return chain
+
+
+def _depth_below(folder: str, parents: Dict[str, Optional[str]]) -> int:
+    """How many levels of subfolders ``folder`` has under it (0: none)."""
+    children: Dict[str, List[str]] = {}
+    for child, parent in parents.items():
+        if parent:
+            children.setdefault(parent, []).append(child)
+    deepest, stack = 0, [(folder, 0)]
+    seen: Set[str] = set()
+    while stack:
+        current, level = stack.pop()
+        if current in seen:
+            continue
+        seen.add(current)
+        deepest = max(deepest, level)
+        stack.extend((c, level + 1) for c in children.get(current, []))
+    return deepest
+
+
+async def _check_parent(
+    collection: Optional[str], parent_id: Optional[str]
+) -> Optional[RecordID]:
+    """Validate a new parent for ``collection`` (None: a new folder)."""
+    if not parent_id:
+        return None
+    parent = _record("collection", parent_id)
+    await _require(parent, "Parent folder")
+    parents = await _parents()
+    chain = _ancestors(str(parent), parents)
+    if collection is not None and collection in chain:
+        raise InvalidInputError("A folder cannot go inside itself or its own subfolder")
+    below = _depth_below(collection, parents) if collection else 0
+    if len(chain) + below >= MAX_FOLDER_DEPTH:
+        raise InvalidInputError(f"Folders can nest at most {MAX_FOLDER_DEPTH} deep")
+    return parent
+
+
+async def collection_path(collection_id: str) -> List[Dict[str, Any]]:
+    """The breadcrumb of a folder: from the top folder down to it."""
+    record = _record("collection", collection_id)
+    await _require(record, "Collection")
+    parents = await _parents()
+    chain = list(reversed(_ancestors(str(record), parents)))
+    rows = await repo_query(
+        "SELECT id, name FROM collection WHERE id INSIDE $ids",
+        {"ids": [ensure_record_id(c) for c in chain]},
+    )
+    names = {str(r["id"]): r["name"] for r in rows}
+    return [{"id": c, "name": names.get(c, "")} for c in chain]
 
 
 async def _set_collection_notebooks(record: RecordID, notebook_ids: List[str]) -> None:
@@ -281,18 +355,27 @@ async def create_collection(
     name: str,
     description: Optional[str] = None,
     notebook_ids: Optional[List[str]] = None,
+    parent_id: Optional[str] = None,
+    created_by: Optional[str] = None,
 ) -> Dict[str, Any]:
     cleaned = _SPACE_RE.sub(" ", (name or "").strip())
     if not cleaned:
         raise InvalidInputError("Collection name cannot be empty")
+    parent = await _check_parent(None, parent_id)
     try:
         created = await repo_query(
-            "CREATE collection SET name = $name, description = $description",
-            {"name": cleaned, "description": description or None},
+            "CREATE collection SET name = $name, description = $description, "
+            "parent = $parent, created_by = $by",
+            {
+                "name": cleaned,
+                "description": description or None,
+                "parent": parent,
+                "by": created_by,
+            },
         )
     except Exception as e:
         if _is_duplicate(e):
-            raise ConflictError("A collection with this name already exists") from e
+            raise ConflictError("A folder with this name already exists here") from e
         raise
     record = ensure_record_id(str(created[0]["id"]))
     if notebook_ids:
@@ -305,10 +388,25 @@ async def update_collection(
     name: Optional[str] = None,
     description: Optional[str] = None,
     notebook_ids: Optional[List[str]] = None,
+    parent_id: Optional[str] = None,
+    move: bool = False,
+    position: Optional[int] = None,
 ) -> Dict[str, Any]:
+    """Change a folder. ``move`` sets its parent to ``parent_id`` (None: top level)."""
     record = _record("collection", collection_id)
     await _require(record, "Collection")
     try:
+        if move:
+            parent = await _check_parent(str(record), parent_id)
+            await repo_query(
+                "UPDATE $id SET parent = $parent, updated = time::now()",
+                {"id": record, "parent": parent},
+            )
+        if position is not None:
+            await repo_query(
+                "UPDATE $id SET position = $position, updated = time::now()",
+                {"id": record, "position": int(position)},
+            )
         if name is not None:
             cleaned = _SPACE_RE.sub(" ", name.strip())
             if not cleaned:
@@ -326,7 +424,7 @@ async def update_collection(
         raise
     except Exception as e:
         if _is_duplicate(e):
-            raise ConflictError("A collection with this name already exists") from e
+            raise ConflictError("A folder with this name already exists here") from e
         raise
     if notebook_ids is not None:
         await _set_collection_notebooks(record, notebook_ids)
@@ -334,12 +432,44 @@ async def update_collection(
 
 
 async def delete_collection(collection_id: str) -> None:
+    """Delete a folder. Its subfolders move up to its own parent."""
     record = _record("collection", collection_id)
     await _require(record, "Collection")
     await repo_query_all(
-        "BEGIN; DELETE in_collection WHERE out = $id; DELETE $id; COMMIT;",
+        "BEGIN; LET $up = (SELECT VALUE parent FROM ONLY $id); "
+        "UPDATE collection SET parent = $up WHERE parent = $id; "
+        "DELETE in_collection WHERE out = $id; DELETE $id; COMMIT;",
         {"id": record},
     )
+
+
+async def move_notebook(
+    notebook_id: str, to_collection: Optional[str], from_collection: Optional[str]
+) -> None:
+    """Put a notebook in a folder, taking it out of ``from_collection``.
+
+    ``to_collection`` None only takes it out (back to "no folder").
+    """
+    notebook = _record("notebook", notebook_id)
+    await _require(notebook, "Notebook")
+    target = _record("collection", to_collection) if to_collection else None
+    origin = _record("collection", from_collection) if from_collection else None
+    if target is not None:
+        await _require(target, "Collection")
+    if origin is not None and origin != target:
+        await repo_query(
+            "DELETE in_collection WHERE in = $nb AND out = $origin",
+            {"nb": notebook, "origin": origin},
+        )
+    if target is not None:
+        have = await repo_query(
+            "SELECT VALUE id FROM in_collection WHERE in = $nb AND out = $target",
+            {"nb": notebook, "target": target},
+        )
+        if not have:
+            await repo_query(
+                "RELATE $nb->in_collection->$target", {"nb": notebook, "target": target}
+            )
 
 
 async def notebooks_in_collection(collection_id: str) -> List[str]:

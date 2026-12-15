@@ -9,6 +9,20 @@ from fastapi.responses import StreamingResponse
 from loguru import logger
 from pydantic import BaseModel, Field
 
+from api.library_access import (
+    LibrarySharing,
+    can_delete,
+    can_edit,
+    creator,
+    mark_created,
+    user_names,
+)
+from api.library_access import (
+    can_read as can_read_item,
+)
+from api.library_access import (
+    sharing_for as item_sharing,
+)
 from api.permissions import (
     NB_VIEWER,
     Principal,
@@ -48,7 +62,8 @@ KEEPALIVE_SECONDS = 15.0
 # Custom agents and flows belong to their author. Those made without an
 # account (the configured admin login, or before accounts) are the
 # instance's and everyone may use them; admins see and change all of them.
-# Other people get a copy of an agent through its exported JSON.
+# An agent's author may also publish it to the instance (ADR-044): then
+# everyone may use or copy it, and only the author changes it.
 # Conversations (and their approvals) are personal, like chats.
 
 
@@ -74,9 +89,20 @@ def _require_author(principal: Principal, row: Dict[str, Any], what: str) -> Non
 
 async def _visible_agent(principal: Principal, agent_id: str) -> Dict[str, Any]:
     agent = await store.get_agent(agent_id)
-    if not _visible(principal, agent):
+    if not can_read_item(caller(principal), agent):
         raise NotFoundError("Agent not found")
     return agent
+
+
+def _require_agent_change(
+    principal: Principal, agent: Dict[str, Any], deleting: bool = False
+) -> None:
+    principal = caller(principal)
+    if not can_read_item(principal, agent):
+        raise NotFoundError("Agent not found")
+    allowed = can_delete(principal, agent) if deleting else can_edit(principal, agent)
+    if not allowed:
+        raise PermissionDeniedError("Only the author of this agent can change it.")
 
 
 async def _visible_flow(principal: Principal, flow_id: str) -> Dict[str, Any]:
@@ -228,6 +254,9 @@ class AgentBody(BaseModel):
     allowed_tools: Optional[List[str]] = None
     notebook_ids: Optional[List[str]] = None
     max_steps: Optional[int] = Field(None, ge=1, le=20)
+    visibility: Optional[Literal["private", "instance"]] = Field(
+        None, description="New agents only: private (default) or the instance"
+    )
 
 
 class AgentResponse(BaseModel):
@@ -241,9 +270,12 @@ class AgentResponse(BaseModel):
     max_steps: int = 8
     created: Optional[str] = None
     updated: Optional[str] = None
+    sharing: Optional[LibrarySharing] = None
 
 
-def _agent_response(row: Dict[str, Any]) -> AgentResponse:
+def _agent_response(
+    row: Dict[str, Any], sharing: Optional[LibrarySharing] = None
+) -> AgentResponse:
     return AgentResponse(
         id=str(row["id"]),
         name=row["name"],
@@ -255,33 +287,50 @@ def _agent_response(row: Dict[str, Any]) -> AgentResponse:
         max_steps=int(row.get("max_steps") or 8),
         created=_iso(row.get("created")),
         updated=_iso(row.get("updated")),
+        sharing=sharing,
     )
+
+
+async def _with_sharing(
+    principal: Principal, rows: List[Dict[str, Any]]
+) -> List[AgentResponse]:
+    principal = caller(principal)
+    names = await user_names(str(r.get("created_by") or "") for r in rows)
+    return [
+        _agent_response(r, item_sharing(principal, r, names))
+        for r in rows
+        if can_read_item(principal, r)
+    ]
+
+
+async def _fresh(principal: Principal, agent_id: str) -> AgentResponse:
+    return (await _with_sharing(principal, [await store.get_agent(agent_id)]))[0]
 
 
 @router.get("/agents", response_model=List[AgentResponse])
 async def list_agents(principal: Principal = Depends(get_principal)):
-    return [
-        _agent_response(r) for r in await store.list_agents() if _visible(principal, r)
-    ]
+    """The caller's own agents and those shared with the instance."""
+    return await _with_sharing(principal, await store.list_agents())
 
 
 @router.post("/agents", response_model=AgentResponse)
-async def create_agent(body: AgentBody, principal: Principal = Depends(get_principal)):
+async def create_agent(body: AgentBody, principal: Principal = Depends(creator)):
     await _check_agent_notebooks(principal, body)
-    row = await store.create_agent(
-        body.model_dump(exclude_none=True), created_by=acting_user_id(principal)
-    )
-    return _agent_response(row)
+    data = body.model_dump(exclude_none=True)
+    visibility = data.pop("visibility", None)
+    row = await store.create_agent(data, created_by=acting_user_id(principal))
+    await mark_created(str(row["id"]), caller(principal), visibility)
+    return await _fresh(principal, str(row["id"]))
 
 
 @router.post("/agents/import", response_model=AgentResponse)
 async def import_agent(
-    document: Dict[str, Any], principal: Principal = Depends(get_principal)
+    document: Dict[str, Any], principal: Principal = Depends(creator)
 ):
     """Import an agent exported as JSON (notebook scope is not carried over)."""
-    return _agent_response(
-        await store.import_agent(document, created_by=acting_user_id(principal))
-    )
+    row = await store.import_agent(document, created_by=acting_user_id(principal))
+    await mark_created(str(row["id"]), caller(principal))
+    return await _fresh(principal, str(row["id"]))
 
 
 # --- conversations -------------------------------------------------------------------
@@ -590,22 +639,23 @@ async def run_flow(
 
 @router.get("/agents/{agent_id}", response_model=AgentResponse)
 async def get_agent(agent_id: str, principal: Principal = Depends(get_principal)):
-    return _agent_response(await _visible_agent(principal, agent_id))
+    agent = await _visible_agent(principal, agent_id)
+    return await _fresh(principal, str(agent["id"]))
 
 
 @router.put("/agents/{agent_id}", response_model=AgentResponse)
 async def update_agent(
     agent_id: str, body: AgentBody, principal: Principal = Depends(get_principal)
 ):
-    _require_author(principal, await store.get_agent(agent_id), "Agent")
+    _require_agent_change(principal, await store.get_agent(agent_id))
     await _check_agent_notebooks(principal, body)
     row = await store.update_agent(agent_id, body.model_dump(exclude_unset=True))
-    return _agent_response(row)
+    return await _fresh(principal, str(row["id"]))
 
 
 @router.delete("/agents/{agent_id}")
 async def delete_agent(agent_id: str, principal: Principal = Depends(get_principal)):
-    _require_author(principal, await store.get_agent(agent_id), "Agent")
+    _require_agent_change(principal, await store.get_agent(agent_id), deleting=True)
     await store.delete_agent(agent_id)
     return {"message": "Agent deleted"}
 

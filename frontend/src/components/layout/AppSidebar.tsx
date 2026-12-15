@@ -24,6 +24,7 @@ import {
 import { ThemeToggle } from '@/components/common/ThemeToggle'
 import { LanguageToggle } from '@/components/common/LanguageToggle'
 import { LocalOnlyIndicator } from './LocalOnlyIndicator'
+import { NotificationBell } from '@/components/comments/NotificationBell'
 import type { TFunction } from 'i18next'
 import { useTranslation } from '@/lib/hooks/use-translation'
 import { Separator } from '@/components/ui/separator'
@@ -44,6 +45,7 @@ import {
   Wrench,
   Command,
   Activity,
+  BarChart3,
   ShieldCheck,
   GraduationCap,
   Shapes,
@@ -58,6 +60,8 @@ import {
   Users,
 } from 'lucide-react'
 import { useAccountRole } from '@/lib/hooks/use-accounts'
+import { LayoutGrid } from 'lucide-react'
+import { SidebarFolders } from '@/components/folders/SidebarFolders'
 
 export const getNavigation = (t: TFunction) => [
   {
@@ -72,6 +76,7 @@ export const getNavigation = (t: TFunction) => [
     title: t('navigation.process'),
     items: [
       { name: t('navigation.notebooks'), href: '/notebooks', icon: Book, iconClass: 'text-teal' },
+      { name: t('collab.gallery.navLabel'), href: '/gallery', icon: LayoutGrid, iconClass: undefined },
       { name: t('navigation.askAndSearch'), href: '/search', icon: Search, iconClass: undefined },
       { name: t('study.navTitle'), href: '/study', icon: GraduationCap, iconClass: undefined },
       { name: t('libraryChat.navLabel'), href: '/library-chat', icon: MessagesSquare, iconClass: 'text-teal' },
@@ -100,6 +105,7 @@ export const getNavigation = (t: TFunction) => [
       { name: t('accounts.navAccount'), href: '/settings/account', icon: UserCircle, iconClass: undefined, accountsOnly: true },
       { name: t('accounts.navUsers'), href: '/settings/users', icon: Users, iconClass: undefined, adminOnly: true },
       { name: t('usage.navLabel'), href: '/usage', icon: Activity, iconClass: undefined },
+      { name: t('collab.analytics.navLabel'), href: '/settings/activity', icon: BarChart3, iconClass: undefined, instanceAdmin: true },
       { name: t('privacy.navLabel'), href: '/privacy', icon: ShieldCheck, iconClass: undefined, instanceAdmin: true },
       { name: t('navigation.advanced'), href: '/advanced', icon: Wrench, iconClass: undefined },
     ],
@@ -350,6 +356,10 @@ export function AppSidebar() {
                     </Link>
                   )
                 })}
+                {/* Nested folders under the Process section (ADR-044). */}
+                {section.items.some((item) => item.href === '/notebooks') && (
+                  <SidebarFolders collapsed={isCollapsed} />
+                )}
               </div>
             </div>
           ))}
@@ -362,6 +372,7 @@ export function AppSidebar() {
           )}
         >
           <LocalOnlyIndicator collapsed={isCollapsed} />
+          <NotificationBell collapsed={isCollapsed} />
 
           {/* Command Palette hint */}
           {!isCollapsed && (

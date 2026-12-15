@@ -15,6 +15,10 @@ import { getDateLocale } from '@/lib/utils/date-locale'
 import { InlineEdit } from '@/components/common/InlineEdit'
 import { useTranslation } from '@/lib/hooks/use-translation'
 import { ShareButton } from '@/components/accounts/ShareDialog'
+import { NotebookCommentsButton } from '@/components/comments/CommentsButton'
+import { NotebookPresence } from '@/components/coediting/NotebookPresence'
+import { NotebookGalleryButton } from '@/components/gallery/NotebookGalleryButton'
+import { NotebookUsageButton } from '@/components/collab/analytics/NotebookUsageDialog'
 
 interface NotebookHeaderProps {
   notebook: NotebookResponse
@@ -71,9 +75,13 @@ export function NotebookHeader({ notebook }: NotebookHeaderProps) {
                 <Badge variant="secondary">{t('notebooks.archived')}</Badge>
               )}
             </div>
-            <div className="flex gap-2">
+            <div className="flex items-center gap-2">
+              <NotebookPresence notebookId={notebook.id} />
               <KnowledgeGraphButton notebookId={notebook.id} />
+              <NotebookCommentsButton notebookId={notebook.id} />
               <ShareButton notebookId={notebook.id} />
+              <NotebookGalleryButton notebook={notebook} />
+              <NotebookUsageButton notebookId={notebook.id} />
               <NotebookExtraActionsMenu notebook={notebook} />
               <Button
                 variant="outline"

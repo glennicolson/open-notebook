@@ -117,8 +117,8 @@ async def _key(world: Dict[str, Any], scopes: list) -> dict:
         ("get", "/api/credentials", None),
         ("get", "/api/credentials/status", None),
         ("post", "/api/credentials", {"name": "k", "provider": "openai"}),
-        ("post", "/api/transformations", {"name": "t", "title": "t", "prompt": "p"}),
-        ("delete", "/api/transformations/transformation:x", None),
+        # Transformations are owned library items now (ADR-044): editors make
+        # their own; tests/test_shared_library_items.py covers who changes what.
         (
             "put",
             "/api/transformations/default-prompt",

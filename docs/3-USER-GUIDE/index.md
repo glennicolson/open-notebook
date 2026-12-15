@@ -49,12 +49,17 @@ What each feature needs:
 | [Studio and Artifacts](studio-artifacts.md) | Mind maps, timelines, slide decks, study guides and your own artifact types |
 | [Study Mode](study-mode.md) | Flashcards with spaced repetition, quizzes, Anki export |
 | [Working with Notes](working-with-notes.md) | Writing notes and saving AI answers |
+| [Editing Notes Together](co-editing.md) | Live co-editing with others' cursors, and who is viewing a notebook |
+| [Comments and Notifications](comments.md) | Comment threads on notes, source passages, Studio items and chat answers, @mentions, the notification bell |
 | [Search and Ask](search.md) | Text and vector search, and Ask across your knowledge base |
 | [Creating Podcasts](creating-podcasts.md) | Generating episodes, episode and speaker profiles |
 | [Voice, Mobile and Quick Capture](voice-and-mobile.md) | Dictation, spoken answers, voice mode, Ask the hosts, meeting recorder, installing the app, sharing to it |
 | [Subscribe in a Podcast App](podcast-feed.md) | The private podcast feed, replacing and turning off its link |
 | [Working Across Notebooks](working-across-notebooks.md) | Tags, collections, Library chat over several notebooks, merging notebooks |
 | [Accounts, Sharing and Access Keys](accounts-and-sharing.md) | Your account, people and roles, sharing notebooks, read-only links, access keys for agents |
+| [Gallery and Copies](gallery-and-copies.md) | Featuring a notebook for everyone, the public gallery page, duplicating notebooks, copying from the gallery |
+| [Sharing Agents, Transformations and Profiles](shared-library-items.md) | Publishing your agents, transformations, artifact types and podcast profiles to everyone, using and copying others' |
+| [Usage of Shared Notebooks](usage-analytics.md) | Views of share links, widgets and gallery entries, who opened a notebook, comment activity, the admin Activity page |
 | [Moving Notebooks In and Out](portable-notebooks.md) | Exporting a notebook as a zip, importing bundles and files from other tools |
 | [Apps and Integrations](apps-and-integrations.md) | AI assistants over MCP, the browser, Obsidian, Emacs, desktop and mobile apps, website chat widgets, the Telegram bot, sharing prompts as bundles |
 

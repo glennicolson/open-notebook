@@ -3,6 +3,8 @@
 import { Controller, useForm, useWatch } from 'react-hook-form'
 import { useEffect, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
+import { usePathname } from 'next/navigation'
+import { CommentsButton } from '@/components/comments/CommentsButton'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
@@ -16,6 +18,11 @@ import { useTranslation } from '@/lib/hooks/use-translation'
 import { ContentUnavailable } from '@/components/common/ContentUnavailable'
 import { isNotFoundError } from '@/lib/utils/error-handler'
 import type { ReferenceType } from '@/lib/utils/source-references'
+import { useNoteCoediting } from '@/lib/hooks/use-note-coediting'
+import {
+  CollaborativeEditorPeers,
+  CollaborativeNoteEditor,
+} from '@/components/coediting/CollaborativeNoteEditor'
 
 const createNoteSchema = z.object({
   title: z.string().optional(),
@@ -45,6 +52,11 @@ export function NoteEditorDialog({ open, onOpenChange, notebookId, note, onRefer
   const updateNote = useUpdateNote()
   const queryClient = useQueryClient()
   const isEditing = Boolean(note)
+  const pathname = usePathname()
+  // The URL-driven instance gets no notebook id: take it from the page.
+  const pageNotebook = /^\/notebooks\/([^/]+)/.exec(pathname ?? '')
+  const commentNotebookId =
+    notebookId || (pageNotebook ? decodeURIComponent(pageNotebook[1]) : '')
 
   // Ensure note ID has 'note:' prefix for API calls
   const noteIdWithPrefix = note?.id
@@ -78,6 +90,15 @@ export function NoteEditorDialog({ open, onOpenChange, notebookId, note, onRefer
   const watchTitle = useWatch({ control, name: 'title' })
   const [isEditorFullscreen, setIsEditorFullscreen] = useState(false)
 
+  // An existing note is edited live with everyone else who has it open
+  // (ADR-043). Without editor rights the session is refused and the plain
+  // editor stays.
+  const coediting = useNoteCoediting(noteIdWithPrefix || null, {
+    name: t('collab.coediting.you'),
+    enabled: open && isEditing && !noteUnavailable && !noteLoading,
+  })
+  const live = Boolean(coediting && coediting.status !== 'denied')
+
   useEffect(() => {
     if (!open) {
       reset({ title: '', content: '' })
@@ -103,12 +124,20 @@ export function NoteEditorDialog({ open, onOpenChange, notebookId, note, onRefer
 
   const onSubmit = async (data: CreateNoteFormData) => {
     if (note) {
+      if (live && coediting) {
+        // The text is saved by the live session; send what is still
+        // waiting, then save the title only, so a save never overwrites
+        // what someone else just typed.
+        await coediting.provider.flush()
+      }
       await updateNote.mutateAsync({
         id: noteIdWithPrefix,
-        data: {
-          title: data.title || undefined,
-          content: data.content,
-        },
+        data: live
+          ? { title: data.title || undefined }
+          : {
+              title: data.title || undefined,
+              content: data.content,
+            },
       })
       // Only invalidate notebook-specific queries if we have a notebookId
       if (notebookId) {
@@ -170,6 +199,11 @@ export function NoteEditorDialog({ open, onOpenChange, notebookId, note, onRefer
                   className="text-xl font-semibold"
                   inputClassName="text-xl font-semibold"
                 />
+                {live && coediting && (
+                  <div className="mt-2">
+                    <CollaborativeEditorPeers session={coediting} />
+                  </div>
+                )}
               </div>
 
               <div className={cn(
@@ -179,7 +213,13 @@ export function NoteEditorDialog({ open, onOpenChange, notebookId, note, onRefer
                 <Controller
                   control={control}
                   name="content"
-                  render={({ field }) => (
+                  render={({ field }) => live && coediting ? (
+                    <CollaborativeNoteEditor
+                      session={coediting}
+                      onTextChange={field.onChange}
+                      className="rounded-md border"
+                    />
+                  ) : (
                     <MarkdownEditor
                       key={note?.id ?? 'new'}
                       textareaId="note-content"
@@ -203,6 +243,13 @@ export function NoteEditorDialog({ open, onOpenChange, notebookId, note, onRefer
           )}
 
           <div className="border-t px-6 py-4 flex justify-end gap-2">
+            {isEditing && commentNotebookId && noteIdWithPrefix && (
+              <CommentsButton
+                className="mr-auto"
+                notebookId={commentNotebookId}
+                target={{ kind: 'note', id: noteIdWithPrefix }}
+              />
+            )}
             <Button type="button" variant="outline" onClick={handleClose}>
               {t('common.cancel')}
             </Button>

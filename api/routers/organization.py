@@ -55,6 +55,10 @@ class CollectionResponse(BaseModel):
     id: str
     name: str
     description: Optional[str] = None
+    parent_id: Optional[str] = Field(
+        None, description="The folder this one is in (None: top level)"
+    )
+    position: int = 0
     notebook_ids: List[str] = Field(default_factory=list)
 
 
@@ -62,6 +66,26 @@ class CreateCollectionRequest(BaseModel):
     name: str = Field(..., min_length=1, max_length=120)
     description: Optional[str] = Field(None, max_length=2000)
     notebook_ids: List[str] = Field(default_factory=list)
+    parent_id: Optional[str] = Field(None, description="Create inside this folder")
+
+
+class MoveCollectionRequest(BaseModel):
+    parent_id: Optional[str] = Field(
+        None, description="The new parent folder; None moves it to the top level"
+    )
+    position: Optional[int] = Field(None, ge=0, le=100000)
+
+
+class CollectionPathEntry(BaseModel):
+    id: str
+    name: str
+
+
+class MoveNotebookRequest(BaseModel):
+    notebook_id: str = Field(..., min_length=1)
+    from_collection_id: Optional[str] = Field(
+        None, description="Take the notebook out of this folder (a move, not a copy)"
+    )
 
 
 class UpdateCollectionRequest(BaseModel):
@@ -234,7 +258,11 @@ async def create_collection(
         await require_notebooks_role(principal, request.notebook_ids, NB_VIEWER)
     return CollectionResponse(
         **await organization.create_collection(
-            request.name, request.description, request.notebook_ids
+            request.name,
+            request.description,
+            request.notebook_ids,
+            parent_id=request.parent_id,
+            created_by=caller(principal).user_id,
         )
     )
 
@@ -264,11 +292,79 @@ async def update_collection(
     )
 
 
+@router.post("/collections/{collection_id}/move", response_model=CollectionResponse)
+async def move_collection(
+    collection_id: str,
+    request: MoveCollectionRequest,
+    principal: Principal = Depends(get_principal),
+):
+    """Put a folder inside another (or at the top level). Never into itself."""
+    await require_can_create(principal)
+    collection = await organization.update_collection(
+        collection_id,
+        parent_id=request.parent_id,
+        move=True,
+        position=request.position,
+    )
+    collection["notebook_ids"] = await _readable_notebooks_only(
+        principal, list(collection.get("notebook_ids") or [])
+    )
+    return CollectionResponse(**collection)
+
+
+@router.get(
+    "/collections/{collection_id}/path", response_model=List[CollectionPathEntry]
+)
+async def get_collection_path(
+    collection_id: str, principal: Principal = Depends(get_principal)
+):
+    """The breadcrumb of a folder, from the top level down."""
+    return [
+        CollectionPathEntry(**entry)
+        for entry in await organization.collection_path(collection_id)
+    ]
+
+
+@router.post(
+    "/collections/{collection_id}/notebooks", response_model=CollectionResponse
+)
+async def move_notebook_to_collection(
+    collection_id: str,
+    request: MoveNotebookRequest,
+    principal: Principal = Depends(get_principal),
+):
+    """Put a notebook in this folder (dragged onto it), out of its old one."""
+    await require_can_create(principal)
+    await require_notebook_role(principal, request.notebook_id, NB_VIEWER)
+    await organization.move_notebook(
+        request.notebook_id, collection_id, request.from_collection_id
+    )
+    collection = await organization.get_collection(collection_id)
+    collection["notebook_ids"] = await _readable_notebooks_only(
+        principal, list(collection.get("notebook_ids") or [])
+    )
+    return CollectionResponse(**collection)
+
+
+@router.delete(
+    "/collections/{collection_id}/notebooks/{notebook_id}",
+    response_model=DeletedResponse,
+)
+async def remove_notebook_from_collection(
+    collection_id: str, notebook_id: str, principal: Principal = Depends(get_principal)
+):
+    """Take a notebook out of a folder. The notebook itself is untouched."""
+    await require_can_create(principal)
+    await require_notebook_role(principal, notebook_id, NB_VIEWER)
+    await organization.move_notebook(notebook_id, None, collection_id)
+    return DeletedResponse()
+
+
 @router.delete("/collections/{collection_id}", response_model=DeletedResponse)
 async def delete_collection(
     collection_id: str, principal: Principal = Depends(require_admin)
 ):
-    """Delete a collection. Its notebooks are untouched."""
+    """Delete a collection. Its notebooks are untouched; subfolders move up."""
     await organization.delete_collection(collection_id)
     return DeletedResponse()
 

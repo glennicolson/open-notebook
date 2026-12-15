@@ -320,6 +320,54 @@
         "title": "ActivityResponse",
         "type": "object"
       },
+      "ActivityTotals": {
+        "properties": {
+          "active_users": {
+            "title": "Active Users",
+            "type": "integer"
+          },
+          "comments": {
+            "title": "Comments",
+            "type": "integer"
+          },
+          "gallery_views": {
+            "title": "Gallery Views",
+            "type": "integer"
+          },
+          "new_notebooks": {
+            "title": "New Notebooks",
+            "type": "integer"
+          },
+          "share_link_views": {
+            "title": "Share Link Views",
+            "type": "integer"
+          },
+          "views": {
+            "title": "Views",
+            "type": "integer"
+          },
+          "visitors": {
+            "title": "Visitors",
+            "type": "integer"
+          },
+          "widget_views": {
+            "title": "Widget Views",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "views",
+          "share_link_views",
+          "widget_views",
+          "gallery_views",
+          "comments",
+          "new_notebooks",
+          "active_users",
+          "visitors"
+        ],
+        "title": "ActivityTotals",
+        "type": "object"
+      },
       "AddCandidatesRequest": {
         "properties": {
           "urls": {
@@ -433,6 +481,32 @@
         "title": "AddPagesResponse",
         "type": "object"
       },
+      "AdminGalleryResponse": {
+        "properties": {
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/GalleryEntry"
+            },
+            "title": "Entries",
+            "type": "array"
+          },
+          "featured": {
+            "items": {
+              "$ref": "#/components/schemas/FeaturedNotebook"
+            },
+            "title": "Featured",
+            "type": "array"
+          },
+          "settings": {
+            "$ref": "#/components/schemas/GallerySettings"
+          }
+        },
+        "required": [
+          "settings"
+        ],
+        "title": "AdminGalleryResponse",
+        "type": "object"
+      },
       "AgentBody": {
         "properties": {
           "allowed_tools": {
@@ -522,6 +596,22 @@
               }
             ],
             "title": "Notebook Ids"
+          },
+          "visibility": {
+            "anyOf": [
+              {
+                "enum": [
+                  "private",
+                  "instance"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "New agents only: private (default) or the instance",
+            "title": "Visibility"
           }
         },
         "title": "AgentBody",
@@ -595,6 +685,16 @@
             },
             "title": "Notebook Ids",
             "type": "array"
+          },
+          "sharing": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LibrarySharing"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "updated": {
             "anyOf": [
@@ -1264,6 +1364,21 @@
             "minLength": 1,
             "title": "Title",
             "type": "string"
+          },
+          "visibility": {
+            "anyOf": [
+              {
+                "enum": [
+                  "private",
+                  "instance"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Visibility"
           }
         },
         "required": [
@@ -1332,6 +1447,16 @@
           "renderer": {
             "title": "Renderer",
             "type": "string"
+          },
+          "sharing": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LibrarySharing"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "title": {
             "title": "Title",
@@ -4058,6 +4183,91 @@
         "title": "ClientAskResponse",
         "type": "object"
       },
+      "CollabLeave": {
+        "properties": {
+          "connection_id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Connection Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "connection_id"
+        ],
+        "title": "CollabLeave",
+        "type": "object"
+      },
+      "CollabOk": {
+        "properties": {
+          "ok": {
+            "default": true,
+            "title": "Ok",
+            "type": "boolean"
+          }
+        },
+        "title": "CollabOk",
+        "type": "object"
+      },
+      "CollabPush": {
+        "properties": {
+          "awareness": {
+            "anyOf": [
+              {
+                "maxLength": 16384,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A y-protocols awareness update, base64",
+            "title": "Awareness"
+          },
+          "connection_id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Connection Id",
+            "type": "string"
+          },
+          "update": {
+            "anyOf": [
+              {
+                "maxLength": 524288,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A Yjs update (v1), base64",
+            "title": "Update"
+          }
+        },
+        "required": [
+          "connection_id"
+        ],
+        "title": "CollabPush",
+        "type": "object"
+      },
+      "CollectionPathEntry": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "CollectionPathEntry",
+        "type": "object"
+      },
       "CollectionResponse": {
         "properties": {
           "description": {
@@ -4085,6 +4295,23 @@
             },
             "title": "Notebook Ids",
             "type": "array"
+          },
+          "parent_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The folder this one is in (None: top level)",
+            "title": "Parent Id"
+          },
+          "position": {
+            "default": 0,
+            "title": "Position",
+            "type": "integer"
           }
         },
         "required": [
@@ -4184,6 +4411,576 @@
           }
         },
         "title": "CommandResponse",
+        "type": "object"
+      },
+      "CommentAnchor": {
+        "description": "The passage of a source a comment is about.",
+        "properties": {
+          "end": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End"
+          },
+          "prefix": {
+            "default": "",
+            "maxLength": 300,
+            "title": "Prefix",
+            "type": "string"
+          },
+          "quote": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Quote",
+            "type": "string"
+          },
+          "start": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start"
+          },
+          "suffix": {
+            "default": "",
+            "maxLength": 300,
+            "title": "Suffix",
+            "type": "string"
+          }
+        },
+        "required": [
+          "quote"
+        ],
+        "title": "CommentAnchor",
+        "type": "object"
+      },
+      "CommentCount": {
+        "properties": {
+          "open": {
+            "title": "Open",
+            "type": "integer"
+          },
+          "target_id": {
+            "title": "Target Id",
+            "type": "string"
+          },
+          "target_kind": {
+            "title": "Target Kind",
+            "type": "string"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "target_kind",
+          "target_id",
+          "open",
+          "total"
+        ],
+        "title": "CommentCount",
+        "type": "object"
+      },
+      "CommentCountsResponse": {
+        "properties": {
+          "counts": {
+            "items": {
+              "$ref": "#/components/schemas/CommentCount"
+            },
+            "title": "Counts",
+            "type": "array"
+          }
+        },
+        "required": [
+          "counts"
+        ],
+        "title": "CommentCountsResponse",
+        "type": "object"
+      },
+      "CommentCreateRequest": {
+        "properties": {
+          "anchor": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CommentAnchor"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "body": {
+            "maxLength": 10000,
+            "minLength": 1,
+            "title": "Body",
+            "type": "string"
+          },
+          "mentions": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 20,
+            "title": "Mentions",
+            "type": "array"
+          },
+          "target_id": {
+            "maxLength": 400,
+            "minLength": 1,
+            "title": "Target Id",
+            "type": "string"
+          },
+          "target_kind": {
+            "enum": [
+              "note",
+              "source",
+              "artifact",
+              "chat_message"
+            ],
+            "title": "Target Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "target_kind",
+          "target_id",
+          "body"
+        ],
+        "title": "CommentCreateRequest",
+        "type": "object"
+      },
+      "CommentDeletedResponse": {
+        "properties": {
+          "deleted": {
+            "default": true,
+            "title": "Deleted",
+            "type": "boolean"
+          }
+        },
+        "title": "CommentDeletedResponse",
+        "type": "object"
+      },
+      "CommentPerson": {
+        "properties": {
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "username": {
+            "title": "Username",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "username",
+          "display_name"
+        ],
+        "title": "CommentPerson",
+        "type": "object"
+      },
+      "CommentReplyRequest": {
+        "properties": {
+          "body": {
+            "maxLength": 10000,
+            "minLength": 1,
+            "title": "Body",
+            "type": "string"
+          },
+          "mentions": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 20,
+            "title": "Mentions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "body"
+        ],
+        "title": "CommentReplyRequest",
+        "type": "object"
+      },
+      "CommentResponse": {
+        "properties": {
+          "anchor": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Anchor"
+          },
+          "author_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Author Id"
+          },
+          "author_name": {
+            "default": "",
+            "title": "Author Name",
+            "type": "string"
+          },
+          "body": {
+            "title": "Body",
+            "type": "string"
+          },
+          "can_delete": {
+            "default": false,
+            "title": "Can Delete",
+            "type": "boolean"
+          },
+          "can_edit": {
+            "default": false,
+            "title": "Can Edit",
+            "type": "boolean"
+          },
+          "created": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created"
+          },
+          "edited_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Edited At"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "is_mine": {
+            "default": false,
+            "title": "Is Mine",
+            "type": "boolean"
+          },
+          "mentions": {
+            "items": {
+              "$ref": "#/components/schemas/CommentPerson"
+            },
+            "title": "Mentions",
+            "type": "array"
+          },
+          "notebook_id": {
+            "title": "Notebook Id",
+            "type": "string"
+          },
+          "parent_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Id"
+          },
+          "resolved": {
+            "default": false,
+            "title": "Resolved",
+            "type": "boolean"
+          },
+          "resolved_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolved At"
+          },
+          "resolved_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolved By"
+          },
+          "target_id": {
+            "title": "Target Id",
+            "type": "string"
+          },
+          "target_kind": {
+            "title": "Target Kind",
+            "type": "string"
+          },
+          "updated": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated"
+          }
+        },
+        "required": [
+          "id",
+          "notebook_id",
+          "target_kind",
+          "target_id",
+          "body"
+        ],
+        "title": "CommentResponse",
+        "type": "object"
+      },
+      "CommentThreadListResponse": {
+        "properties": {
+          "can_comment": {
+            "title": "Can Comment",
+            "type": "boolean"
+          },
+          "threads": {
+            "items": {
+              "$ref": "#/components/schemas/CommentThreadResponse"
+            },
+            "title": "Threads",
+            "type": "array"
+          }
+        },
+        "required": [
+          "threads",
+          "can_comment"
+        ],
+        "title": "CommentThreadListResponse",
+        "type": "object"
+      },
+      "CommentThreadResponse": {
+        "properties": {
+          "anchor": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Anchor"
+          },
+          "author_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Author Id"
+          },
+          "author_name": {
+            "default": "",
+            "title": "Author Name",
+            "type": "string"
+          },
+          "body": {
+            "title": "Body",
+            "type": "string"
+          },
+          "can_delete": {
+            "default": false,
+            "title": "Can Delete",
+            "type": "boolean"
+          },
+          "can_edit": {
+            "default": false,
+            "title": "Can Edit",
+            "type": "boolean"
+          },
+          "created": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created"
+          },
+          "edited_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Edited At"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "is_mine": {
+            "default": false,
+            "title": "Is Mine",
+            "type": "boolean"
+          },
+          "mentions": {
+            "items": {
+              "$ref": "#/components/schemas/CommentPerson"
+            },
+            "title": "Mentions",
+            "type": "array"
+          },
+          "notebook_id": {
+            "title": "Notebook Id",
+            "type": "string"
+          },
+          "parent_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Id"
+          },
+          "replies": {
+            "items": {
+              "$ref": "#/components/schemas/CommentResponse"
+            },
+            "title": "Replies",
+            "type": "array"
+          },
+          "resolved": {
+            "default": false,
+            "title": "Resolved",
+            "type": "boolean"
+          },
+          "resolved_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolved At"
+          },
+          "resolved_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolved By"
+          },
+          "target_id": {
+            "title": "Target Id",
+            "type": "string"
+          },
+          "target_kind": {
+            "title": "Target Kind",
+            "type": "string"
+          },
+          "updated": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated"
+          }
+        },
+        "required": [
+          "id",
+          "notebook_id",
+          "target_kind",
+          "target_id",
+          "body"
+        ],
+        "title": "CommentThreadResponse",
+        "type": "object"
+      },
+      "CommentUpdateRequest": {
+        "properties": {
+          "body": {
+            "maxLength": 10000,
+            "minLength": 1,
+            "title": "Body",
+            "type": "string"
+          },
+          "mentions": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 20,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mentions"
+          }
+        },
+        "required": [
+          "body"
+        ],
+        "title": "CommentUpdateRequest",
         "type": "object"
       },
       "ConnectorCreate": {
@@ -4434,6 +5231,33 @@
         "title": "ContextIndicator",
         "type": "object"
       },
+      "CopyResponse": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "sharing": {
+            "$ref": "#/components/schemas/LibrarySharing"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "name",
+          "sharing"
+        ],
+        "title": "CopyResponse",
+        "type": "object"
+      },
       "CrawlRequest": {
         "properties": {
           "delay_seconds": {
@@ -4528,6 +5352,18 @@
             },
             "title": "Notebook Ids",
             "type": "array"
+          },
+          "parent_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Create inside this folder",
+            "title": "Parent Id"
           }
         },
         "required": [
@@ -5099,6 +5935,47 @@
         "title": "CredentialResponse",
         "type": "object"
       },
+      "CurateRequest": {
+        "properties": {
+          "hidden": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hidden"
+          },
+          "pinned": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pinned"
+          },
+          "position": {
+            "anyOf": [
+              {
+                "maximum": 100000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Position"
+          }
+        },
+        "title": "CurateRequest",
+        "type": "object"
+      },
       "CurrentPasswordRequest": {
         "properties": {
           "current_password": {
@@ -5166,6 +6043,24 @@
           "status"
         ],
         "title": "DatabaseHealth",
+        "type": "object"
+      },
+      "DayCount": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "day": {
+            "title": "Day",
+            "type": "string"
+          }
+        },
+        "required": [
+          "day",
+          "count"
+        ],
+        "title": "DayCount",
         "type": "object"
       },
       "DefaultModelsResponse": {
@@ -5896,6 +6791,73 @@
         "title": "DuplicateCheckResponse",
         "type": "object"
       },
+      "DuplicateRequest": {
+        "properties": {
+          "include_chats": {
+            "default": true,
+            "description": "Copy the chats you can see, with their messages",
+            "title": "Include Chats",
+            "type": "boolean"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          }
+        },
+        "title": "DuplicateRequest",
+        "type": "object"
+      },
+      "DuplicateResponse": {
+        "properties": {
+          "artifacts": {
+            "default": 0,
+            "title": "Artifacts",
+            "type": "integer"
+          },
+          "chat_sessions": {
+            "default": 0,
+            "title": "Chat Sessions",
+            "type": "integer"
+          },
+          "files": {
+            "default": 0,
+            "title": "Files",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "notebook_id": {
+            "title": "Notebook Id",
+            "type": "string"
+          },
+          "notes": {
+            "default": 0,
+            "title": "Notes",
+            "type": "integer"
+          },
+          "sources": {
+            "default": 0,
+            "title": "Sources",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "notebook_id",
+          "name"
+        ],
+        "title": "DuplicateResponse",
+        "type": "object"
+      },
       "DuplicateSourceInfo": {
         "properties": {
           "created": {
@@ -6256,6 +7218,22 @@
             ],
             "description": "Model record ID for transcript",
             "title": "Transcript Llm"
+          },
+          "visibility": {
+            "anyOf": [
+              {
+                "enum": [
+                  "private",
+                  "instance"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "New profiles only: private (default) or the instance",
+            "title": "Visibility"
           }
         },
         "required": [
@@ -6331,6 +7309,16 @@
               }
             ],
             "title": "Outline Llm"
+          },
+          "sharing": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LibrarySharing"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "speaker_config": {
             "anyOf": [
@@ -6491,6 +7479,68 @@
           }
         },
         "title": "ExportRequest",
+        "type": "object"
+      },
+      "FeatureRequest": {
+        "properties": {
+          "featured": {
+            "title": "Featured",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "featured"
+        ],
+        "title": "FeatureRequest",
+        "type": "object"
+      },
+      "FeaturedNotebook": {
+        "properties": {
+          "description": {
+            "default": "",
+            "title": "Description",
+            "type": "string"
+          },
+          "featured_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Featured At"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "note_count": {
+            "default": 0,
+            "title": "Note Count",
+            "type": "integer"
+          },
+          "notebook_id": {
+            "title": "Notebook Id",
+            "type": "string"
+          },
+          "owner_name": {
+            "default": "",
+            "title": "Owner Name",
+            "type": "string"
+          },
+          "source_count": {
+            "default": 0,
+            "title": "Source Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "notebook_id",
+          "name"
+        ],
+        "title": "FeaturedNotebook",
         "type": "object"
       },
       "FieldSpecResponse": {
@@ -6818,6 +7868,172 @@
         "title": "FlowStep",
         "type": "object"
       },
+      "GalleryEntry": {
+        "properties": {
+          "hidden": {
+            "default": false,
+            "title": "Hidden",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "link_alive": {
+            "default": true,
+            "title": "Link Alive",
+            "type": "boolean"
+          },
+          "notebook_id": {
+            "title": "Notebook Id",
+            "type": "string"
+          },
+          "notebook_name": {
+            "default": "",
+            "title": "Notebook Name",
+            "type": "string"
+          },
+          "pinned": {
+            "default": false,
+            "title": "Pinned",
+            "type": "boolean"
+          },
+          "position": {
+            "default": 0,
+            "title": "Position",
+            "type": "integer"
+          },
+          "published_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published At"
+          },
+          "published_by": {
+            "default": "",
+            "title": "Published By",
+            "type": "string"
+          },
+          "summary": {
+            "default": "",
+            "title": "Summary",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "url_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The share link page of the entry (/shared/<token>)",
+            "title": "Url Path"
+          }
+        },
+        "required": [
+          "id",
+          "notebook_id",
+          "title"
+        ],
+        "title": "GalleryEntry",
+        "type": "object"
+      },
+      "GalleryResponse": {
+        "properties": {
+          "can_copy": {
+            "default": false,
+            "title": "Can Copy",
+            "type": "boolean"
+          },
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/GalleryEntry"
+            },
+            "title": "Entries",
+            "type": "array"
+          },
+          "featured": {
+            "items": {
+              "$ref": "#/components/schemas/FeaturedNotebook"
+            },
+            "title": "Featured",
+            "type": "array"
+          },
+          "is_admin": {
+            "default": false,
+            "title": "Is Admin",
+            "type": "boolean"
+          },
+          "public_enabled": {
+            "default": false,
+            "title": "Public Enabled",
+            "type": "boolean"
+          },
+          "public_title": {
+            "default": "",
+            "title": "Public Title",
+            "type": "string"
+          }
+        },
+        "title": "GalleryResponse",
+        "type": "object"
+      },
+      "GallerySettings": {
+        "properties": {
+          "public_enabled": {
+            "default": false,
+            "title": "Public Enabled",
+            "type": "boolean"
+          },
+          "title": {
+            "default": "",
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "title": "GallerySettings",
+        "type": "object"
+      },
+      "GallerySettingsUpdate": {
+        "properties": {
+          "public_enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Public Enabled"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "title": "GallerySettingsUpdate",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -7093,6 +8309,63 @@
           "transformation_id"
         ],
         "title": "InsightCreationResponse",
+        "type": "object"
+      },
+      "InstanceActivityResponse": {
+        "properties": {
+          "active_users_by_day": {
+            "items": {
+              "$ref": "#/components/schemas/DayCount"
+            },
+            "title": "Active Users By Day",
+            "type": "array"
+          },
+          "comments_by_day": {
+            "items": {
+              "$ref": "#/components/schemas/DayCount"
+            },
+            "title": "Comments By Day",
+            "type": "array"
+          },
+          "days": {
+            "title": "Days",
+            "type": "integer"
+          },
+          "new_notebooks_by_day": {
+            "items": {
+              "$ref": "#/components/schemas/DayCount"
+            },
+            "title": "New Notebooks By Day",
+            "type": "array"
+          },
+          "top_notebooks": {
+            "items": {
+              "$ref": "#/components/schemas/TopNotebook"
+            },
+            "title": "Top Notebooks",
+            "type": "array"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/ActivityTotals"
+          },
+          "views_by_day": {
+            "items": {
+              "$ref": "#/components/schemas/DayCount"
+            },
+            "title": "Views By Day",
+            "type": "array"
+          }
+        },
+        "required": [
+          "days",
+          "views_by_day",
+          "comments_by_day",
+          "new_notebooks_by_day",
+          "active_users_by_day",
+          "totals",
+          "top_notebooks"
+        ],
+        "title": "InstanceActivityResponse",
         "type": "object"
       },
       "IntegrationSettingsResponse": {
@@ -7872,6 +9145,70 @@
           "updated"
         ],
         "title": "LibrarySessionWithMessagesResponse",
+        "type": "object"
+      },
+      "LibrarySharing": {
+        "description": "How an item is shared, as the caller sees it.",
+        "properties": {
+          "can_edit": {
+            "default": false,
+            "title": "Can Edit",
+            "type": "boolean"
+          },
+          "can_publish": {
+            "default": false,
+            "title": "Can Publish",
+            "type": "boolean"
+          },
+          "copied_from": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Copied From"
+          },
+          "is_mine": {
+            "default": false,
+            "title": "Is Mine",
+            "type": "boolean"
+          },
+          "owner_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Id"
+          },
+          "owner_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Name"
+          },
+          "visibility": {
+            "default": "instance",
+            "enum": [
+              "private",
+              "instance"
+            ],
+            "title": "Visibility",
+            "type": "string"
+          }
+        },
+        "title": "LibrarySharing",
         "type": "object"
       },
       "LoginAccountResponse": {
@@ -8784,6 +10121,22 @@
         "title": "MemoryUpdate",
         "type": "object"
       },
+      "MentionableResponse": {
+        "properties": {
+          "people": {
+            "items": {
+              "$ref": "#/components/schemas/CommentPerson"
+            },
+            "title": "People",
+            "type": "array"
+          }
+        },
+        "required": [
+          "people"
+        ],
+        "title": "MentionableResponse",
+        "type": "object"
+      },
       "MergeNotebookRequest": {
         "properties": {
           "delete_source_notebook": {
@@ -8964,6 +10317,63 @@
         "title": "ModelTestResponse",
         "type": "object"
       },
+      "MoveCollectionRequest": {
+        "properties": {
+          "parent_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The new parent folder; None moves it to the top level",
+            "title": "Parent Id"
+          },
+          "position": {
+            "anyOf": [
+              {
+                "maximum": 100000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Position"
+          }
+        },
+        "title": "MoveCollectionRequest",
+        "type": "object"
+      },
+      "MoveNotebookRequest": {
+        "properties": {
+          "from_collection_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Take the notebook out of this folder (a move, not a copy)",
+            "title": "From Collection Id"
+          },
+          "notebook_id": {
+            "minLength": 1,
+            "title": "Notebook Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "notebook_id"
+        ],
+        "title": "MoveNotebookRequest",
+        "type": "object"
+      },
       "NoteCreate": {
         "properties": {
           "content": {
@@ -9013,6 +10423,30 @@
           "content"
         ],
         "title": "NoteCreate",
+        "type": "object"
+      },
+      "NoteEditorInfo": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "user_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Id"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "NoteEditorInfo",
         "type": "object"
       },
       "NoteResponse": {
@@ -9389,6 +10823,49 @@
         "title": "NotebookDue",
         "type": "object"
       },
+      "NotebookGalleryStatus": {
+        "properties": {
+          "can_copy": {
+            "default": false,
+            "title": "Can Copy",
+            "type": "boolean"
+          },
+          "can_manage": {
+            "default": false,
+            "title": "Can Manage",
+            "type": "boolean"
+          },
+          "entry": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GalleryEntry"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "featured": {
+            "default": false,
+            "title": "Featured",
+            "type": "boolean"
+          },
+          "notebook_id": {
+            "title": "Notebook Id",
+            "type": "string"
+          },
+          "public_enabled": {
+            "default": false,
+            "title": "Public Enabled",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "notebook_id"
+        ],
+        "title": "NotebookGalleryStatus",
+        "type": "object"
+      },
       "NotebookImportResponse": {
         "properties": {
           "artifacts": {
@@ -9697,6 +11174,252 @@
           }
         },
         "title": "NotebookUpdate",
+        "type": "object"
+      },
+      "NotebookUsageResponse": {
+        "properties": {
+          "commenters": {
+            "title": "Commenters",
+            "type": "integer"
+          },
+          "comments_by_day": {
+            "items": {
+              "$ref": "#/components/schemas/DayCount"
+            },
+            "title": "Comments By Day",
+            "type": "array"
+          },
+          "days": {
+            "title": "Days",
+            "type": "integer"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SharedItemUsage"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "threads": {
+            "title": "Threads",
+            "type": "integer"
+          },
+          "total_comments": {
+            "title": "Total Comments",
+            "type": "integer"
+          },
+          "total_views": {
+            "title": "Total Views",
+            "type": "integer"
+          },
+          "views_by_day": {
+            "items": {
+              "$ref": "#/components/schemas/DayCount"
+            },
+            "title": "Views By Day",
+            "type": "array"
+          },
+          "visitors": {
+            "items": {
+              "$ref": "#/components/schemas/NotebookVisitor"
+            },
+            "title": "Visitors",
+            "type": "array"
+          }
+        },
+        "required": [
+          "days",
+          "items",
+          "views_by_day",
+          "total_views",
+          "visitors",
+          "comments_by_day",
+          "total_comments",
+          "threads",
+          "commenters"
+        ],
+        "title": "NotebookUsageResponse",
+        "type": "object"
+      },
+      "NotebookVisitor": {
+        "properties": {
+          "first_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First At"
+          },
+          "last_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last At"
+          },
+          "user_id": {
+            "title": "User Id",
+            "type": "string"
+          },
+          "user_name": {
+            "title": "User Name",
+            "type": "string"
+          },
+          "visits": {
+            "title": "Visits",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "user_id",
+          "user_name",
+          "visits"
+        ],
+        "title": "NotebookVisitor",
+        "type": "object"
+      },
+      "NotificationListResponse": {
+        "properties": {
+          "notifications": {
+            "items": {
+              "$ref": "#/components/schemas/NotificationResponse"
+            },
+            "title": "Notifications",
+            "type": "array"
+          },
+          "unread": {
+            "title": "Unread",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "notifications",
+          "unread"
+        ],
+        "title": "NotificationListResponse",
+        "type": "object"
+      },
+      "NotificationResponse": {
+        "properties": {
+          "actor_name": {
+            "default": "",
+            "title": "Actor Name",
+            "type": "string"
+          },
+          "comment_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Comment Id"
+          },
+          "created": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created"
+          },
+          "excerpt": {
+            "default": "",
+            "title": "Excerpt",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "notebook_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notebook Id"
+          },
+          "notebook_name": {
+            "default": "",
+            "title": "Notebook Name",
+            "type": "string"
+          },
+          "read": {
+            "default": false,
+            "title": "Read",
+            "type": "boolean"
+          },
+          "target_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Id"
+          },
+          "target_kind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Kind"
+          },
+          "thread_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Thread Id"
+          }
+        },
+        "required": [
+          "id",
+          "kind"
+        ],
+        "title": "NotificationResponse",
+        "type": "object"
+      },
+      "NotificationsMarkedResponse": {
+        "properties": {
+          "ok": {
+            "default": true,
+            "title": "Ok",
+            "type": "boolean"
+          }
+        },
+        "title": "NotificationsMarkedResponse",
         "type": "object"
       },
       "OAuthCompleteRequest": {
@@ -10844,6 +12567,49 @@
         "title": "PodcastGenerationResponse",
         "type": "object"
       },
+      "PresenceBeat": {
+        "properties": {
+          "client_id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Client Id",
+            "type": "string"
+          },
+          "viewing": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The note or source open in this tab",
+            "title": "Viewing"
+          }
+        },
+        "required": [
+          "client_id"
+        ],
+        "title": "PresenceBeat",
+        "type": "object"
+      },
+      "PresenceLeave": {
+        "properties": {
+          "client_id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Client Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "client_id"
+        ],
+        "title": "PresenceLeave",
+        "type": "object"
+      },
       "PresetInput": {
         "properties": {
           "instructions": {
@@ -11454,6 +13220,87 @@
           "notebook_name"
         ],
         "title": "PublicConfigResponse",
+        "type": "object"
+      },
+      "PublicGalleryEntry": {
+        "properties": {
+          "notebook_name": {
+            "default": "",
+            "title": "Notebook Name",
+            "type": "string"
+          },
+          "pinned": {
+            "default": false,
+            "title": "Pinned",
+            "type": "boolean"
+          },
+          "summary": {
+            "default": "",
+            "title": "Summary",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "url_path": {
+            "title": "Url Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "url_path"
+        ],
+        "title": "PublicGalleryEntry",
+        "type": "object"
+      },
+      "PublicGalleryResponse": {
+        "properties": {
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/PublicGalleryEntry"
+            },
+            "title": "Entries",
+            "type": "array"
+          },
+          "title": {
+            "default": "",
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "title": "PublicGalleryResponse",
+        "type": "object"
+      },
+      "PublishRequest": {
+        "properties": {
+          "summary": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summary"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "title": "PublishRequest",
         "type": "object"
       },
       "QuizAnswer": {
@@ -14527,6 +16374,47 @@
         "title": "SharedChatMessage",
         "type": "object"
       },
+      "SharedItemUsage": {
+        "properties": {
+          "by_day": {
+            "items": {
+              "$ref": "#/components/schemas/DayCount"
+            },
+            "title": "By Day",
+            "type": "array"
+          },
+          "detail": {
+            "default": "",
+            "title": "Detail",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "default": "",
+            "title": "Label",
+            "type": "string"
+          },
+          "target": {
+            "title": "Target",
+            "type": "string"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "target",
+          "total",
+          "by_day"
+        ],
+        "title": "SharedItemUsage",
+        "type": "object"
+      },
       "SharedNote": {
         "properties": {
           "content": {
@@ -15679,6 +17567,22 @@
             "title": "Speakers",
             "type": "array"
           },
+          "visibility": {
+            "anyOf": [
+              {
+                "enum": [
+                  "private",
+                  "instance"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "New profiles only: private (default) or the instance",
+            "title": "Visibility"
+          },
           "voice_model": {
             "anyOf": [
               {
@@ -15712,6 +17616,16 @@
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "sharing": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LibrarySharing"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "speakers": {
             "items": {
@@ -16273,6 +18187,21 @@
         "title": "TakeoutResponse",
         "type": "object"
       },
+      "TelegramLinkRequest": {
+        "properties": {
+          "user_id": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id"
+        ],
+        "title": "TelegramLinkRequest",
+        "type": "object"
+      },
       "TelegramSettingsResponse": {
         "properties": {
           "allowed_user_ids": {
@@ -16352,6 +18281,14 @@
               }
             ],
             "title": "Token Hint"
+          },
+          "user_links": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/TelegramUserLink"
+            },
+            "title": "User Links",
+            "type": "array"
           }
         },
         "required": [
@@ -16459,6 +18396,51 @@
           "token"
         ],
         "title": "TelegramTokenRequest",
+        "type": "object"
+      },
+      "TelegramUserLink": {
+        "properties": {
+          "disabled": {
+            "default": false,
+            "title": "Disabled",
+            "type": "boolean"
+          },
+          "display_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display Name"
+          },
+          "telegram_id": {
+            "title": "Telegram Id",
+            "type": "integer"
+          },
+          "user_id": {
+            "title": "User Id",
+            "type": "string"
+          },
+          "username": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Username"
+          }
+        },
+        "required": [
+          "telegram_id",
+          "user_id"
+        ],
+        "title": "TelegramUserLink",
         "type": "object"
       },
       "TestEmailRequest": {
@@ -16596,6 +18578,39 @@
           "available"
         ],
         "title": "ToolInfo",
+        "type": "object"
+      },
+      "TopNotebook": {
+        "properties": {
+          "comments": {
+            "title": "Comments",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "notebook_id": {
+            "title": "Notebook Id",
+            "type": "string"
+          },
+          "views": {
+            "title": "Views",
+            "type": "integer"
+          },
+          "visitors": {
+            "title": "Visitors",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "notebook_id",
+          "name",
+          "views",
+          "comments",
+          "visitors"
+        ],
+        "title": "TopNotebook",
         "type": "object"
       },
       "TotpEnableRequest": {
@@ -16828,6 +18843,22 @@
             "description": "Display title for the transformation",
             "title": "Title",
             "type": "string"
+          },
+          "visibility": {
+            "anyOf": [
+              {
+                "enum": [
+                  "private",
+                  "instance"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who may use it: only its creator (default) or everyone on the instance",
+            "title": "Visibility"
           }
         },
         "required": [
@@ -16939,6 +18970,16 @@
           "prompt": {
             "title": "Prompt",
             "type": "string"
+          },
+          "sharing": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LibrarySharing"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "title": {
             "title": "Title",
@@ -17174,6 +19215,19 @@
           "status"
         ],
         "title": "TurnResponse",
+        "type": "object"
+      },
+      "UnreadCountResponse": {
+        "properties": {
+          "unread": {
+            "title": "Unread",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "unread"
+        ],
+        "title": "UnreadCountResponse",
         "type": "object"
       },
       "UpdateCollectionRequest": {
@@ -18400,6 +20454,65 @@
           }
         },
         "title": "VerificationSummary",
+        "type": "object"
+      },
+      "Viewer": {
+        "properties": {
+          "is_you": {
+            "default": false,
+            "title": "Is You",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "tabs": {
+            "default": 1,
+            "title": "Tabs",
+            "type": "integer"
+          },
+          "user_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Id"
+          },
+          "viewing": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Viewing",
+            "type": "array"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "Viewer",
+        "type": "object"
+      },
+      "VisibilityUpdate": {
+        "properties": {
+          "visibility": {
+            "enum": [
+              "private",
+              "instance"
+            ],
+            "title": "Visibility",
+            "type": "string"
+          }
+        },
+        "required": [
+          "visibility"
+        ],
+        "title": "VisibilityUpdate",
         "type": "object"
       },
       "VisionOverridesBody": {
@@ -20057,8 +22170,214 @@
         ]
       }
     },
+    "/api/admin/activity": {
+      "get": {
+        "description": "Activity across the instance, by day, and the busiest notebooks.",
+        "operationId": "instance_activity_api_admin_activity_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "maximum": 365,
+              "minimum": 1,
+              "title": "Days",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstanceActivityResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Instance Activity",
+        "tags": [
+          "usage-analytics",
+          "usage-analytics"
+        ]
+      }
+    },
+    "/api/admin/gallery": {
+      "get": {
+        "operationId": "admin_gallery_api_admin_gallery_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminGalleryResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Admin Gallery",
+        "tags": [
+          "gallery",
+          "gallery"
+        ]
+      }
+    },
+    "/api/admin/gallery/entries/{entry_id}": {
+      "delete": {
+        "operationId": "remove_entry_api_admin_gallery_entries__entry_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "entry_id",
+            "required": true,
+            "schema": {
+              "title": "Entry Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminGalleryResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove Entry",
+        "tags": [
+          "gallery",
+          "gallery"
+        ]
+      },
+      "patch": {
+        "operationId": "curate_entry_api_admin_gallery_entries__entry_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "entry_id",
+            "required": true,
+            "schema": {
+              "title": "Entry Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CurateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GalleryEntry"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Curate Entry",
+        "tags": [
+          "gallery",
+          "gallery"
+        ]
+      }
+    },
+    "/api/admin/gallery/settings": {
+      "put": {
+        "operationId": "update_gallery_settings_api_admin_gallery_settings_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GallerySettingsUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GallerySettings"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Gallery Settings",
+        "tags": [
+          "gallery",
+          "gallery"
+        ]
+      }
+    },
     "/api/agents": {
       "get": {
+        "description": "The caller's own agents and those shared with the instance.",
         "operationId": "list_agents_api_agents_get",
         "responses": {
           "200": {
@@ -23298,7 +25617,7 @@
     },
     "/api/bundles/catalog": {
       "get": {
-        "description": "Everything that can go into a bundle, per kind.",
+        "description": "Everything the caller can put into a bundle, per kind (no one else's\nprivate items).",
         "operationId": "bundle_catalog_api_bundles_catalog_get",
         "responses": {
           "200": {
@@ -24877,7 +27196,7 @@
     },
     "/api/collections/{collection_id}": {
       "delete": {
-        "description": "Delete a collection. Its notebooks are untouched.",
+        "description": "Delete a collection. Its notebooks are untouched; subfolders move up.",
         "operationId": "delete_collection_api_collections__collection_id__delete",
         "parameters": [
           {
@@ -24963,6 +27282,211 @@
           }
         },
         "summary": "Update Collection",
+        "tags": [
+          "organization"
+        ]
+      }
+    },
+    "/api/collections/{collection_id}/move": {
+      "post": {
+        "description": "Put a folder inside another (or at the top level). Never into itself.",
+        "operationId": "move_collection_api_collections__collection_id__move_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "collection_id",
+            "required": true,
+            "schema": {
+              "title": "Collection Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MoveCollectionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CollectionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Move Collection",
+        "tags": [
+          "organization"
+        ]
+      }
+    },
+    "/api/collections/{collection_id}/notebooks": {
+      "post": {
+        "description": "Put a notebook in this folder (dragged onto it), out of its old one.",
+        "operationId": "move_notebook_to_collection_api_collections__collection_id__notebooks_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "collection_id",
+            "required": true,
+            "schema": {
+              "title": "Collection Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MoveNotebookRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CollectionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Move Notebook To Collection",
+        "tags": [
+          "organization"
+        ]
+      }
+    },
+    "/api/collections/{collection_id}/notebooks/{notebook_id}": {
+      "delete": {
+        "description": "Take a notebook out of a folder. The notebook itself is untouched.",
+        "operationId": "remove_notebook_from_collection_api_collections__collection_id__notebooks__notebook_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "collection_id",
+            "required": true,
+            "schema": {
+              "title": "Collection Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "notebook_id",
+            "required": true,
+            "schema": {
+              "title": "Notebook Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeletedResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove Notebook From Collection",
+        "tags": [
+          "organization"
+        ]
+      }
+    },
+    "/api/collections/{collection_id}/path": {
+      "get": {
+        "description": "The breadcrumb of a folder, from the top level down.",
+        "operationId": "get_collection_path_api_collections__collection_id__path_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "collection_id",
+            "required": true,
+            "schema": {
+              "title": "Collection Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CollectionPathEntry"
+                  },
+                  "title": "Response Get Collection Path Api Collections  Collection Id  Path Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Collection Path",
         "tags": [
           "organization"
         ]
@@ -25154,6 +27678,244 @@
         "summary": "Debug Registry",
         "tags": [
           "commands"
+        ]
+      }
+    },
+    "/api/comments/{comment_id}": {
+      "delete": {
+        "description": "Delete your own comment; the notebook's owner may delete any. Deleting\nthe first comment of a thread deletes the thread.",
+        "operationId": "delete_comment_api_comments__comment_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "comment_id",
+            "required": true,
+            "schema": {
+              "title": "Comment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommentDeletedResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Comment",
+        "tags": [
+          "comments",
+          "comments"
+        ]
+      },
+      "patch": {
+        "description": "Change the text of your own comment.",
+        "operationId": "edit_comment_api_comments__comment_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "comment_id",
+            "required": true,
+            "schema": {
+              "title": "Comment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CommentUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommentResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Edit Comment",
+        "tags": [
+          "comments",
+          "comments"
+        ]
+      }
+    },
+    "/api/comments/{comment_id}/reopen": {
+      "post": {
+        "description": "Open a resolved thread again.",
+        "operationId": "reopen_api_comments__comment_id__reopen_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "comment_id",
+            "required": true,
+            "schema": {
+              "title": "Comment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommentThreadResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Reopen",
+        "tags": [
+          "comments",
+          "comments"
+        ]
+      }
+    },
+    "/api/comments/{comment_id}/replies": {
+      "post": {
+        "description": "Reply to a thread (replying to a reply joins its thread).",
+        "operationId": "reply_api_comments__comment_id__replies_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "comment_id",
+            "required": true,
+            "schema": {
+              "title": "Comment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CommentReplyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommentResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Reply",
+        "tags": [
+          "comments",
+          "comments"
+        ]
+      }
+    },
+    "/api/comments/{comment_id}/resolve": {
+      "post": {
+        "description": "Mark a thread resolved (anyone who can comment).",
+        "operationId": "resolve_api_comments__comment_id__resolve_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "comment_id",
+            "required": true,
+            "schema": {
+              "title": "Comment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommentThreadResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Resolve",
+        "tags": [
+          "comments",
+          "comments"
         ]
       }
     },
@@ -26644,7 +29406,7 @@
     },
     "/api/episode-profiles": {
       "get": {
-        "description": "List all available episode profiles",
+        "description": "The caller's own episode profiles and those shared with the instance.",
         "operationId": "list_episode_profiles_api_episode_profiles_get",
         "responses": {
           "200": {
@@ -26668,7 +29430,7 @@
         ]
       },
       "post": {
-        "description": "Create a new episode profile",
+        "description": "Create an episode profile, private to its creator unless published.",
         "operationId": "create_episode_profile_api_episode_profiles_post",
         "requestBody": {
           "content": {
@@ -26710,7 +29472,7 @@
     },
     "/api/episode-profiles/{profile_id}": {
       "delete": {
-        "description": "Delete an episode profile",
+        "description": "Delete an episode profile (its owner; admins may remove any)",
         "operationId": "delete_episode_profile_api_episode_profiles__profile_id__delete",
         "parameters": [
           {
@@ -26749,7 +29511,7 @@
         ]
       },
       "put": {
-        "description": "Update an existing episode profile",
+        "description": "Update an episode profile (its owner; admins for the instance's own).",
         "operationId": "update_episode_profile_api_episode_profiles__profile_id__put",
         "parameters": [
           {
@@ -26802,7 +29564,7 @@
     },
     "/api/episode-profiles/{profile_id}/duplicate": {
       "post": {
-        "description": "Duplicate an episode profile",
+        "description": "A private copy of an episode profile the caller can see, owned by them.",
         "operationId": "duplicate_episode_profile_api_episode_profiles__profile_id__duplicate_post",
         "parameters": [
           {
@@ -26883,6 +29645,52 @@
         "summary": "Get Episode Profile",
         "tags": [
           "episode-profiles"
+        ]
+      }
+    },
+    "/api/gallery": {
+      "get": {
+        "description": "Featured notebooks (read-only to all) and published gallery entries.",
+        "operationId": "get_gallery_api_gallery_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GalleryResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Gallery",
+        "tags": [
+          "gallery",
+          "gallery"
+        ]
+      }
+    },
+    "/api/gallery/public": {
+      "get": {
+        "description": "The public gallery: off (404) until an admin turns it on.",
+        "operationId": "public_gallery_api_gallery_public_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicGalleryResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Public Gallery",
+        "tags": [
+          "gallery",
+          "gallery"
         ]
       }
     },
@@ -29209,6 +32017,185 @@
         ]
       }
     },
+    "/api/notebooks/{notebook_id}/comments": {
+      "get": {
+        "description": "Threads of a notebook, or of one item in it, newest first.",
+        "operationId": "list_comments_api_notebooks__notebook_id__comments_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "notebook_id",
+            "required": true,
+            "schema": {
+              "title": "Notebook Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "target_kind",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "note",
+                    "source",
+                    "artifact",
+                    "chat_message"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Target Kind"
+            }
+          },
+          {
+            "in": "query",
+            "name": "target_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 400,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Target Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommentThreadListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Comments",
+        "tags": [
+          "comments",
+          "comments"
+        ]
+      },
+      "post": {
+        "description": "Start a thread on a note, a source passage, an artifact or a chat answer.",
+        "operationId": "create_comment_api_notebooks__notebook_id__comments_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "notebook_id",
+            "required": true,
+            "schema": {
+              "title": "Notebook Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CommentCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommentThreadResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Comment",
+        "tags": [
+          "comments",
+          "comments"
+        ]
+      }
+    },
+    "/api/notebooks/{notebook_id}/comments/counts": {
+      "get": {
+        "description": "How many threads each item has (chat answers: only the caller's chats).",
+        "operationId": "comment_counts_api_notebooks__notebook_id__comments_counts_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "notebook_id",
+            "required": true,
+            "schema": {
+              "title": "Notebook Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommentCountsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Comment Counts",
+        "tags": [
+          "comments",
+          "comments"
+        ]
+      }
+    },
     "/api/notebooks/{notebook_id}/connector-syncs": {
       "get": {
         "operationId": "list_notebook_syncs_api_notebooks__notebook_id__connector_syncs_get",
@@ -29499,6 +32486,60 @@
         ]
       }
     },
+    "/api/notebooks/{notebook_id}/duplicate": {
+      "post": {
+        "description": "Copy the notebook into your own space: sources (their files copied),\nnotes, Studio artifacts, settings and, unless turned off, the chats you\ncan see. You own the copy. Works for any notebook you can read, featured\nnotebooks included.",
+        "operationId": "duplicate_api_notebooks__notebook_id__duplicate_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "notebook_id",
+            "required": true,
+            "schema": {
+              "title": "Notebook Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DuplicateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DuplicateResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Duplicate",
+        "tags": [
+          "gallery",
+          "gallery"
+        ]
+      }
+    },
     "/api/notebooks/{notebook_id}/export": {
       "get": {
         "description": "Download one notebook as a zip bundle (JSON + original files + Markdown).\n\nAnyone who can read the notebook can export it.",
@@ -29537,6 +32578,197 @@
         "summary": "Export Notebook Bundle",
         "tags": [
           "portability"
+        ]
+      }
+    },
+    "/api/notebooks/{notebook_id}/featured": {
+      "put": {
+        "description": "Show the notebook to everyone on this instance (read-only), or stop.",
+        "operationId": "feature_notebook_api_notebooks__notebook_id__featured_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "notebook_id",
+            "required": true,
+            "schema": {
+              "title": "Notebook Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FeatureRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotebookGalleryStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Feature Notebook",
+        "tags": [
+          "gallery",
+          "gallery"
+        ]
+      }
+    },
+    "/api/notebooks/{notebook_id}/gallery": {
+      "delete": {
+        "description": "Take the notebook off the gallery and revoke its gallery link.",
+        "operationId": "unpublish_from_gallery_api_notebooks__notebook_id__gallery_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "notebook_id",
+            "required": true,
+            "schema": {
+              "title": "Notebook Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotebookGalleryStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Unpublish From Gallery",
+        "tags": [
+          "gallery",
+          "gallery"
+        ]
+      },
+      "get": {
+        "operationId": "get_notebook_gallery_api_notebooks__notebook_id__gallery_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "notebook_id",
+            "required": true,
+            "schema": {
+              "title": "Notebook Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotebookGalleryStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Notebook Gallery",
+        "tags": [
+          "gallery",
+          "gallery"
+        ]
+      },
+      "post": {
+        "description": "List the notebook on the public gallery page, opened through a read-only\nshare link of its own. Publishing again changes the title and summary.",
+        "operationId": "publish_to_gallery_api_notebooks__notebook_id__gallery_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "notebook_id",
+            "required": true,
+            "schema": {
+              "title": "Notebook Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublishRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotebookGalleryStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Publish To Gallery",
+        "tags": [
+          "gallery",
+          "gallery"
         ]
       }
     },
@@ -29739,6 +32971,67 @@
         ]
       }
     },
+    "/api/notebooks/{notebook_id}/mentionable": {
+      "get": {
+        "description": "People who can see the notebook, for @mention suggestions.",
+        "operationId": "mentionable_api_notebooks__notebook_id__mentionable_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "notebook_id",
+            "required": true,
+            "schema": {
+              "title": "Notebook Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MentionableResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Mentionable",
+        "tags": [
+          "comments",
+          "comments"
+        ]
+      }
+    },
     "/api/notebooks/{notebook_id}/merge": {
       "post": {
         "description": "Move the sources, notes and chats of another notebook into this one.\n\nOne transaction: a failure leaves both notebooks exactly as they were.\nNeeds editor on this notebook and ownership of the one emptied.",
@@ -29896,6 +33189,161 @@
         "summary": "Paste Rich Content",
         "tags": [
           "ingestion"
+        ]
+      }
+    },
+    "/api/notebooks/{notebook_id}/presence": {
+      "get": {
+        "description": "Who has the notebook open right now.",
+        "operationId": "presence_list_api_notebooks__notebook_id__presence_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "notebook_id",
+            "required": true,
+            "schema": {
+              "title": "Notebook Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Viewer"
+                  },
+                  "title": "Response Presence List Api Notebooks  Notebook Id  Presence Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Presence List",
+        "tags": [
+          "co-editing"
+        ]
+      },
+      "post": {
+        "description": "This tab has the notebook open. Answers who else has.",
+        "operationId": "presence_heartbeat_api_notebooks__notebook_id__presence_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "notebook_id",
+            "required": true,
+            "schema": {
+              "title": "Notebook Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PresenceBeat"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Viewer"
+                  },
+                  "title": "Response Presence Heartbeat Api Notebooks  Notebook Id  Presence Post",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Presence Heartbeat",
+        "tags": [
+          "co-editing"
+        ]
+      }
+    },
+    "/api/notebooks/{notebook_id}/presence/leave": {
+      "post": {
+        "description": "This tab closed the notebook.",
+        "operationId": "presence_leave_api_notebooks__notebook_id__presence_leave_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "notebook_id",
+            "required": true,
+            "schema": {
+              "title": "Notebook Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PresenceLeave"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CollabOk"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Presence Leave",
+        "tags": [
+          "co-editing"
         ]
       }
     },
@@ -30429,6 +33877,62 @@
         ]
       }
     },
+    "/api/notebooks/{notebook_id}/usage-analytics": {
+      "get": {
+        "description": "Views of the notebook's links, widgets and gallery entry, who opened\nit and its comment activity. The notebook's owner only.",
+        "operationId": "notebook_usage_analytics_api_notebooks__notebook_id__usage_analytics_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "notebook_id",
+            "required": true,
+            "schema": {
+              "title": "Notebook Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "maximum": 365,
+              "minimum": 1,
+              "title": "Days",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotebookUsageResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Notebook Usage Analytics",
+        "tags": [
+          "usage-analytics",
+          "usage-analytics"
+        ]
+      }
+    },
     "/api/notebooks/{notebook_id}/watchers": {
       "get": {
         "operationId": "list_notebook_watchers_api_notebooks__notebook_id__watchers_get",
@@ -30751,6 +34255,343 @@
         "summary": "Update Note",
         "tags": [
           "notes"
+        ]
+      }
+    },
+    "/api/notes/{note_id}/collab/editors": {
+      "get": {
+        "description": "Who is editing the note right now.",
+        "operationId": "collab_editors_api_notes__note_id__collab_editors_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "note_id",
+            "required": true,
+            "schema": {
+              "title": "Note Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/NoteEditorInfo"
+                  },
+                  "title": "Response Collab Editors Api Notes  Note Id  Collab Editors Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Collab Editors",
+        "tags": [
+          "co-editing"
+        ]
+      }
+    },
+    "/api/notes/{note_id}/collab/leave": {
+      "post": {
+        "description": "Leave the session (closing the stream does the same).",
+        "operationId": "collab_leave_api_notes__note_id__collab_leave_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "note_id",
+            "required": true,
+            "schema": {
+              "title": "Note Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CollabLeave"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CollabOk"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Collab Leave",
+        "tags": [
+          "co-editing"
+        ]
+      }
+    },
+    "/api/notes/{note_id}/collab/push": {
+      "post": {
+        "description": "Send this tab's document changes and cursor to the session.",
+        "operationId": "collab_push_api_notes__note_id__collab_push_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "note_id",
+            "required": true,
+            "schema": {
+              "title": "Note Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CollabPush"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CollabOk"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Collab Push",
+        "tags": [
+          "co-editing"
+        ]
+      }
+    },
+    "/api/notes/{note_id}/collab/stream": {
+      "get": {
+        "description": "Join the live session of a note: the merged document, then every\nchange and cursor move of the other editors, as server-sent events.",
+        "operationId": "collab_stream_api_notes__note_id__collab_stream_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "note_id",
+            "required": true,
+            "schema": {
+              "title": "Note Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Collab Stream",
+        "tags": [
+          "co-editing"
+        ]
+      }
+    },
+    "/api/notifications": {
+      "get": {
+        "operationId": "list_notifications_api_notifications_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "unread_only",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Unread Only",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Notifications",
+        "tags": [
+          "notifications",
+          "notifications"
+        ]
+      }
+    },
+    "/api/notifications/read-all": {
+      "post": {
+        "operationId": "mark_all_read_api_notifications_read_all_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationsMarkedResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Mark All Read",
+        "tags": [
+          "notifications",
+          "notifications"
+        ]
+      }
+    },
+    "/api/notifications/unread-count": {
+      "get": {
+        "operationId": "unread_count_api_notifications_unread_count_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnreadCountResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Unread Count",
+        "tags": [
+          "notifications",
+          "notifications"
+        ]
+      }
+    },
+    "/api/notifications/{notification_id}/read": {
+      "post": {
+        "operationId": "mark_read_api_notifications__notification_id__read_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "notification_id",
+            "required": true,
+            "schema": {
+              "title": "Notification Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationsMarkedResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Mark Read",
+        "tags": [
+          "notifications",
+          "notifications"
         ]
       }
     },
@@ -32321,6 +36162,196 @@
         ]
       }
     },
+    "/api/shared-items/{kind}/{item_id}": {
+      "get": {
+        "description": "How an item is shared, and what the caller may do with it.",
+        "operationId": "get_sharing_api_shared_items__kind___item_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "enum": [
+                "agents",
+                "transformations",
+                "artifact-types",
+                "episode-profiles",
+                "speaker-profiles"
+              ],
+              "title": "Kind",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "title": "Item Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibrarySharing"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Sharing",
+        "tags": [
+          "shared-items",
+          "shared-items"
+        ]
+      }
+    },
+    "/api/shared-items/{kind}/{item_id}/copy": {
+      "post": {
+        "description": "A private copy of an item the caller can see, owned by the caller.",
+        "operationId": "copy_item_api_shared_items__kind___item_id__copy_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "enum": [
+                "agents",
+                "transformations",
+                "artifact-types",
+                "episode-profiles",
+                "speaker-profiles"
+              ],
+              "title": "Kind",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "title": "Item Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CopyResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Copy Item",
+        "tags": [
+          "shared-items",
+          "shared-items"
+        ]
+      }
+    },
+    "/api/shared-items/{kind}/{item_id}/visibility": {
+      "put": {
+        "description": "Publish an item to everyone on the instance, or make it private again.",
+        "operationId": "update_visibility_api_shared_items__kind___item_id__visibility_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "enum": [
+                "agents",
+                "transformations",
+                "artifact-types",
+                "episode-profiles",
+                "speaker-profiles"
+              ],
+              "title": "Kind",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "title": "Item Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VisibilityUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibrarySharing"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Visibility",
+        "tags": [
+          "shared-items",
+          "shared-items"
+        ]
+      }
+    },
     "/api/shared/{token}": {
       "get": {
         "description": "What the link shares, read only. Never credentials or other notebooks.",
@@ -33539,7 +37570,7 @@
     },
     "/api/speaker-profiles": {
       "get": {
-        "description": "List all available speaker profiles",
+        "description": "The caller's own speaker profiles and those shared with the instance.",
         "operationId": "list_speaker_profiles_api_speaker_profiles_get",
         "responses": {
           "200": {
@@ -33563,7 +37594,7 @@
         ]
       },
       "post": {
-        "description": "Create a new speaker profile",
+        "description": "Create a speaker profile, private to its creator unless published.",
         "operationId": "create_speaker_profile_api_speaker_profiles_post",
         "requestBody": {
           "content": {
@@ -33605,7 +37636,7 @@
     },
     "/api/speaker-profiles/{profile_id}": {
       "delete": {
-        "description": "Delete a speaker profile",
+        "description": "Delete a speaker profile (its owner; admins may remove any)",
         "operationId": "delete_speaker_profile_api_speaker_profiles__profile_id__delete",
         "parameters": [
           {
@@ -33644,7 +37675,7 @@
         ]
       },
       "put": {
-        "description": "Update an existing speaker profile",
+        "description": "Update a speaker profile (its owner; admins for the instance's own).",
         "operationId": "update_speaker_profile_api_speaker_profiles__profile_id__put",
         "parameters": [
           {
@@ -33697,7 +37728,7 @@
     },
     "/api/speaker-profiles/{profile_id}/duplicate": {
       "post": {
-        "description": "Duplicate a speaker profile",
+        "description": "A private copy of a speaker profile the caller can see, owned by them.",
         "operationId": "duplicate_speaker_profile_api_speaker_profiles__profile_id__duplicate_post",
         "parameters": [
           {
@@ -34710,6 +38741,100 @@
         ]
       }
     },
+    "/api/telegram/links/{telegram_id}": {
+      "delete": {
+        "description": "The Telegram user can no longer use the bot until linked again.",
+        "operationId": "unlink_telegram_user_api_telegram_links__telegram_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "telegram_id",
+            "required": true,
+            "schema": {
+              "title": "Telegram Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TelegramSettingsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Unlink Telegram User",
+        "tags": [
+          "telegram"
+        ]
+      },
+      "put": {
+        "description": "Let an allow-listed Telegram user act as an account (ADR-045).",
+        "operationId": "link_telegram_user_api_telegram_links__telegram_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "telegram_id",
+            "required": true,
+            "schema": {
+              "title": "Telegram Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TelegramLinkRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TelegramSettingsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Link Telegram User",
+        "tags": [
+          "telegram"
+        ]
+      }
+    },
     "/api/telegram/settings": {
       "get": {
         "operationId": "get_telegram_settings_api_telegram_settings_get",
@@ -34856,7 +38981,7 @@
     },
     "/api/transformations": {
       "get": {
-        "description": "Get all transformations.",
+        "description": "The caller's own transformations and those shared with the instance.",
         "operationId": "get_transformations_api_transformations_get",
         "responses": {
           "200": {
@@ -34880,7 +39005,7 @@
         ]
       },
       "post": {
-        "description": "Create a new transformation.",
+        "description": "Create a transformation, private to its creator unless published.",
         "operationId": "create_transformation_api_transformations_post",
         "requestBody": {
           "content": {
@@ -35026,7 +39151,7 @@
     },
     "/api/transformations/{transformation_id}": {
       "delete": {
-        "description": "Delete a transformation.",
+        "description": "Delete a transformation (its owner; admins may remove any).",
         "operationId": "delete_transformation_api_transformations__transformation_id__delete",
         "parameters": [
           {
@@ -35106,7 +39231,7 @@
         ]
       },
       "put": {
-        "description": "Update a transformation.",
+        "description": "Update a transformation (its owner; admins for the instance's own).",
         "operationId": "update_transformation_api_transformations__transformation_id__put",
         "parameters": [
           {

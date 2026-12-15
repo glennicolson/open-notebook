@@ -20,6 +20,7 @@ import {
 } from '@/components/ui/select'
 import { Separator } from '@/components/ui/separator'
 import { parseUserIds } from '@/lib/api/telegram'
+import { TelegramUserLinks } from '@/components/clients/TelegramUserLinks'
 import { useNotebooks } from '@/lib/hooks/use-notebooks'
 import {
   useClearTelegramToken,
@@ -212,6 +213,8 @@ export function TelegramBotCard() {
               />
               <p className="text-xs text-muted-foreground">{t('clients.telegram.allowedUsersHint')}</p>
             </div>
+
+            {settings ? <TelegramUserLinks settings={settings} /> : null}
 
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-1.5">

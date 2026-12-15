@@ -6,7 +6,11 @@ messages, so the instance needs no public address and no webhook.
 
 Who may use it: only the Telegram user ids on the allow-list. Anyone else is
 told their id (so the owner can add it) and nothing more; the library is
-private. Allowed users can:
+private. While accounts exist, each allowed id must also be linked to an
+Open Notebook account (``telegram_user_link``, ADR-045): every message is
+handled as that account, with its notebooks, roles and searches, and an
+allowed id without a link (or whose account is disabled) is refused. With no
+login configured the bot acts as the instance, as before. Allowed users can:
 
 - ask a question (plain text or ``/ask``): answered from the library, or the
   chosen notebook, with numbered citations naming the sources;
@@ -31,7 +35,17 @@ import httpx
 from loguru import logger
 
 from api.middleware import get_max_upload_size_bytes
+from api.permissions import (
+    NB_EDITOR,
+    NB_VIEWER,
+    accessible_notebook_ids,
+    caller,
+    require_notebook_role,
+    set_owner,
+)
+from api.principal import KIND_OPEN, Principal, use_principal
 from api.routers.sources.files import generate_unique_filename
+from api.run_as import JobRefusedError, job_principal, principal_for_user
 from open_notebook.clients.answering import answer_question, numbered_answer
 from open_notebook.clients.capture import capture
 from open_notebook.database.repository import ensure_record_id, repo_query
@@ -39,7 +53,9 @@ from open_notebook.exceptions import (
     ConfigurationError,
     ExternalServiceError,
     InvalidInputError,
+    NotFoundError,
     OpenNotebookError,
+    PermissionDeniedError,
 )
 from open_notebook.utils.encryption import (
     decrypt_value,
@@ -84,6 +100,8 @@ class TelegramSettings:
     last_update_id: int = 0
     last_poll: Optional[datetime] = None
     last_error: Optional[str] = None
+    # Telegram user id -> the user record id it acts as (ADR-045).
+    user_links: Dict[int, str] = field(default_factory=dict)
 
     @property
     def has_token(self) -> bool:
@@ -95,12 +113,24 @@ class TelegramSettings:
         return decrypt_value(self.token_encrypted)
 
 
+async def load_user_links() -> Dict[int, str]:
+    """Which account each Telegram user id acts as."""
+    rows = await repo_query("SELECT telegram_id, user FROM telegram_user_link")
+    return {
+        int(r["telegram_id"]): str(r["user"])
+        for r in rows or []
+        if isinstance(r, dict) and r.get("user")
+    }
+
+
 async def load_settings() -> TelegramSettings:
     rows = await repo_query("SELECT * FROM $id", {"id": ensure_record_id(SETTINGS_ID)})
+    links = await load_user_links()
     if not rows:
-        return TelegramSettings()
+        return TelegramSettings(user_links=links)
     row = rows[0]
     return TelegramSettings(
+        user_links=links,
         enabled=bool(row.get("enabled")),
         token_encrypted=row.get("token_encrypted"),
         token_hint=row.get("token_hint"),
@@ -142,6 +172,10 @@ async def update_settings(
                 f"List up to {MAX_ALLOWED_USERS} positive Telegram user ids"
             )
         data["allowed_user_ids"] = ids
+        # A link stops with the id's place on the allow-list.
+        await repo_query(
+            "DELETE telegram_user_link WHERE telegram_id NOTINSIDE $ids", {"ids": ids}
+        )
     if answer_scope is not None:
         if answer_scope not in ANSWER_SCOPES:
             raise InvalidInputError('answer_scope must be "library" or "notebook"')
@@ -194,6 +228,40 @@ async def clear_token() -> TelegramSettings:
             "bot_username": None,
             "enabled": False,
         }
+    )
+    return await load_settings()
+
+
+async def link_user(
+    telegram_id: int, user_id: str, created_by: Optional[str] = None
+) -> TelegramSettings:
+    """Let an allow-listed Telegram user act as an Open Notebook account."""
+    from api import users
+
+    settings = await load_settings()
+    if int(telegram_id) not in settings.allowed_user_ids:
+        raise InvalidInputError("Add this Telegram user id to the allow-list first")
+    user = await users.get_user(str(user_id))
+    if user is None:
+        raise NotFoundError("User not found")
+    if user.disabled:
+        raise InvalidInputError("That account is disabled")
+    await repo_query(
+        "DELETE telegram_user_link WHERE telegram_id = $tid; "
+        "CREATE telegram_user_link SET telegram_id = $tid, user = $user, "
+        "created_by = $created_by",
+        {
+            "tid": int(telegram_id),
+            "user": ensure_record_id(user.id),
+            "created_by": created_by,
+        },
+    )
+    return await load_settings()
+
+
+async def unlink_user(telegram_id: int) -> TelegramSettings:
+    await repo_query(
+        "DELETE telegram_user_link WHERE telegram_id = $tid", {"tid": int(telegram_id)}
     )
     return await load_settings()
 
@@ -362,13 +430,46 @@ class TelegramBot:
                 "Settings > Clients > Telegram.",
             )
             return
+        principal = await self.principal_for(int(chat_id), int(user_id))
+        if principal is None:
+            return
         try:
-            await self._dispatch(int(chat_id), int(user_id), message)
+            # Everything below is checked as that account (ADR-045).
+            with use_principal(principal):
+                await self._dispatch(int(chat_id), int(user_id), message)
         except OpenNotebookError as e:
             await self.reply(chat_id, f"Sorry: {e}")
         except Exception as e:  # never let one message stop the bot
             logger.exception(f"Telegram bot: message failed: {e}")
             await self.reply(chat_id, "Sorry, something went wrong with that message.")
+
+    async def principal_for(self, chat_id: int, user_id: int) -> Optional[Principal]:
+        """
+        The account this Telegram user acts as, or None (after telling them
+        why) when there is none they may use. Without a login configured the
+        bot acts as the instance (``job_principal`` answers the open caller).
+        """
+        linked = self.settings.user_links.get(user_id)
+        try:
+            principal = await job_principal(None)
+            if principal.kind == KIND_OPEN:
+                return principal
+            if not linked:
+                await self.reply(
+                    chat_id,
+                    "Your Telegram account is not linked to an Open Notebook "
+                    f"account yet. Your Telegram user id is {user_id}; an admin "
+                    "can link it under Settings > Clients > Telegram.",
+                )
+                return None
+            return await principal_for_user(linked)
+        except JobRefusedError:
+            await self.reply(
+                chat_id,
+                "The Open Notebook account linked to your Telegram account is "
+                "disabled or was removed. Ask an admin to link it again.",
+            )
+            return None
 
     async def _dispatch(
         self, chat_id: int, user_id: int, message: Dict[str, Any]
@@ -404,9 +505,21 @@ class TelegramBot:
             await self._ask(chat_id, user_id, text)
 
     async def _notebooks(self) -> List[Dict[str, str]]:
-        rows = await repo_query(
-            "SELECT id, name FROM notebook WHERE archived != true ORDER BY updated DESC LIMIT 30"
-        )
+        """The notebooks the account behind this message can read."""
+        allowed = await accessible_notebook_ids(caller(None))
+        if allowed is None:
+            rows = await repo_query(
+                "SELECT id, name, updated FROM notebook WHERE archived != true "
+                "ORDER BY updated DESC LIMIT 30"
+            )
+        elif not allowed:
+            rows = []
+        else:
+            rows = await repo_query(
+                "SELECT id, name, updated FROM notebook WHERE archived != true "
+                "AND id IN $ids ORDER BY updated DESC LIMIT 30",
+                {"ids": [ensure_record_id(n) for n in allowed]},
+            )
         return [{"id": str(r["id"]), "name": str(r.get("name") or "")} for r in rows]
 
     async def _list_notebooks(self, chat_id: int, user_id: int) -> None:
@@ -438,23 +551,36 @@ class TelegramBot:
         self.state.chosen[user_id] = picked["id"]
         await self.reply(chat_id, f"Using “{picked['name']}”.")
 
-    def _require_notebook(self, user_id: int) -> str:
+    async def _require_notebook(self, user_id: int, needed: str = NB_VIEWER) -> str:
         notebook = self.notebook_for(user_id)
         if not notebook:
             raise InvalidInputError(
                 "Choose a notebook first: /notebooks, then /use <number>."
             )
+        try:
+            await require_notebook_role(caller(None), notebook, needed)
+        except NotFoundError:
+            raise InvalidInputError(
+                "Your account cannot open that notebook. Choose another one: "
+                "/notebooks, then /use <number>."
+            ) from None
+        except PermissionDeniedError:
+            raise InvalidInputError(
+                "Your account can only read that notebook, so nothing can be "
+                "added to it. Choose another one with /use."
+            ) from None
         return notebook
 
     async def _add(self, chat_id: int, user_id: int, content: str) -> None:
         if not content:
             await self.reply(chat_id, "Send /add followed by a link or some text.")
             return
-        notebook = self._require_notebook(user_id)
+        notebook = await self._require_notebook(user_id, NB_EDITOR)
         if URL_RE.fullmatch(content):
-            await capture(notebook, url=content)
+            source_id = await capture(notebook, url=content)
         else:
-            await capture(notebook, text=content, title=content[:60])
+            source_id = await capture(notebook, text=content, title=content[:60])
+        await set_owner(str(source_id), caller(None))
         await self.reply(chat_id, "Added. It will be ready in the notebook shortly.")
 
     async def _add_file(
@@ -465,7 +591,7 @@ class TelegramBot:
         attachment: Dict[str, Any],
         caption: str,
     ) -> None:
-        notebook = self._require_notebook(user_id)
+        notebook = await self._require_notebook(user_id, NB_EDITOR)
         from open_notebook.config import UPLOADS_FOLDER
         from open_notebook.ingest import ingest_source
 
@@ -484,10 +610,13 @@ class TelegramBot:
         data = await self.api.download_file(str(attachment["file_id"]), limit)
         path = await asyncio.to_thread(_write_upload, UPLOADS_FOLDER, name, data)
         try:
-            await ingest_source(notebook, file_path=path, title=caption[:200] or None)
+            source_id = await ingest_source(
+                notebook, file_path=path, title=caption[:200] or None
+            )
         except Exception:
             Path(path).unlink(missing_ok=True)
             raise
+        await set_owner(str(source_id), caller(None))
         await self.reply(chat_id, "Added. It will be ready in the notebook shortly.")
 
     async def _ask(self, chat_id: int, user_id: int, question: str) -> None:
@@ -497,7 +626,7 @@ class TelegramBot:
         await self.api.send_chat_action(chat_id, "typing")
         scope: List[str] = []
         if self.settings.answer_scope == "notebook":
-            scope = [self._require_notebook(user_id)]
+            scope = [await self._require_notebook(user_id)]
         result = await answer_question(question, scope, feature="telegram")
         await self.reply(
             chat_id,

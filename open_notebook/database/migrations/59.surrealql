@@ -8,11 +8,12 @@
 -- through its own share link. Admins pin, hide and order entries.
 -- gallery_settings: the single record (gallery_settings:main); the public
 -- gallery page is off until an admin turns it on.
--- collection.parent: folders (collections) nest.
+-- collection.parent: folders (collections) nest; names are unique per parent.
 -- visibility on agents, transformations, artifact types and podcast
 -- profiles: "private" (its creator only) or "instance" (everyone may use or
--- copy it; only its creator, or an admin, edits it). Rows from before this
--- migration stay "instance", as everyone already used them.
+-- copy it; only its creator edits it, an admin edits ownerless ones). Rows
+-- from before this migration stay "instance", as everyone already used them,
+-- except agents made with an account, which only their author saw.
 
 DEFINE FIELD IF NOT EXISTS featured ON notebook TYPE bool DEFAULT false;
 DEFINE FIELD IF NOT EXISTS featured_at ON notebook TYPE option<datetime>;
@@ -47,6 +48,9 @@ DEFINE FIELD IF NOT EXISTS parent ON collection TYPE option<record<collection>>;
 DEFINE FIELD IF NOT EXISTS position ON collection TYPE int DEFAULT 0;
 DEFINE FIELD IF NOT EXISTS created_by ON collection TYPE option<string>;
 DEFINE INDEX IF NOT EXISTS idx_collection_parent ON collection FIELDS parent;
+-- Folder names are unique among siblings, not across the whole instance.
+REMOVE INDEX IF EXISTS idx_collection_name ON TABLE collection;
+DEFINE INDEX IF NOT EXISTS idx_collection_parent_name ON TABLE collection FIELDS parent, name UNIQUE;
 
 DEFINE FIELD IF NOT EXISTS visibility ON agent TYPE string DEFAULT "instance" ASSERT $value IN ["private", "instance"];
 DEFINE FIELD IF NOT EXISTS copied_from ON agent TYPE option<string>;
@@ -63,6 +67,8 @@ DEFINE FIELD IF NOT EXISTS created_by ON speaker_profile TYPE option<string>;
 DEFINE FIELD IF NOT EXISTS visibility ON speaker_profile TYPE string DEFAULT "instance" ASSERT $value IN ["private", "instance"];
 DEFINE FIELD IF NOT EXISTS copied_from ON speaker_profile TYPE option<string>;
 
+-- Agents made with an account were their author's alone before: they stay so.
+UPDATE agent SET visibility = "private" WHERE visibility = NONE AND created_by != NONE;
 UPDATE agent SET visibility = "instance" WHERE visibility = NONE;
 UPDATE transformation SET visibility = "instance" WHERE visibility = NONE;
 UPDATE artifact_type SET visibility = "instance" WHERE visibility = NONE;

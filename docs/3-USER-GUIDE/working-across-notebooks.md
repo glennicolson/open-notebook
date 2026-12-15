@@ -18,6 +18,18 @@ A collection is a named group of notebooks, such as *Thesis* or *Client work*. A
 
 Tags and collections overlap on purpose: tags are quick and apply to anything; collections are a deliberate grouping of notebooks, and are a natural scope for Library chat.
 
+### Folders
+
+Collections are also folders, and folders nest: a folder can sit inside another, as deep as twelve levels. The **Folders** tree in the sidebar (under Notebooks) shows them; click a folder to list its notebooks, with a breadcrumb (*Notebooks › Research › Physics*) and its subfolders above the list.
+
+- **New folder**: the folder-plus button next to *Folders* in the sidebar.
+- **Nest a folder**: drag it onto another folder in the sidebar, the breadcrumb or the subfolder list. Drop it on *Folders* (or *Notebooks* in the breadcrumb) to bring it back to the top level. A folder cannot go inside itself or one of its own subfolders.
+- **Move a notebook**: drag its card onto a folder. Dragged from inside a folder, it leaves that folder; dragged from the full list, it is added to the folder (a notebook can still be in several).
+- Names are unique among the folders in the same place: two *Drafts* folders can exist under different parents.
+- Deleting a folder keeps its notebooks and moves its subfolders up one level.
+
+Viewers see the folders but cannot rearrange them.
+
 ## Library chat
 
 **Library chat** (in the sidebar) is a chat that reads from more than one notebook. When you start a session you choose its scope:
@@ -57,6 +69,7 @@ The merge is a single database transaction: if anything fails, both notebooks ar
 | Tags of one item | `GET` / `PUT /api/tags/items/{id}` (`{"tags": ["biology"]}`) |
 | Tags of all items | `GET /api/tags/assignments?type=notebook` |
 | Collections | `GET` / `POST /api/collections`, `PUT` / `DELETE /api/collections/{id}` |
+| Folders | `POST /api/collections` takes `parent_id`; `POST /api/collections/{id}/move` (`{"parent_id": ...}`), `GET /api/collections/{id}/path`, `POST /api/collections/{id}/notebooks` (`{"notebook_id": ..., "from_collection_id": ...}`), `DELETE /api/collections/{id}/notebooks/{notebook_id}` |
 | Library chat sessions | `GET` / `POST /api/library-chat/sessions`, `GET` / `PUT` / `DELETE /api/library-chat/sessions/{id}` |
 | Preview what a question retrieves | `POST /api/library-chat/context` |
 | Send a message (SSE) | `POST /api/library-chat/execute/stream` |

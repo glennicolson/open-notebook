@@ -11,6 +11,8 @@ import { Transformation } from '@/lib/types/transformations'
 import { useDeleteTransformation } from '@/lib/hooks/use-transformations'
 import { useTranslation } from '@/lib/hooks/use-translation'
 import { cn } from '@/lib/utils'
+import { SharingBadge, SharingControls } from '@/components/collab/library/SharingControls'
+import { canChangeItem, sharingOf } from '@/lib/types/shared-library'
 
 interface TransformationCardProps {
   transformation: Transformation
@@ -23,6 +25,7 @@ export function TransformationCard({ transformation, onPlayground, onEdit }: Tra
   const [isExpanded, setIsExpanded] = useState(false)
   const [showDeleteDialog, setShowDeleteDialog] = useState(false)
   const deleteTransformation = useDeleteTransformation()
+  const mine = canChangeItem(transformation)
 
   const handleDelete = () => {
     deleteTransformation.mutate(transformation.id)
@@ -51,6 +54,7 @@ export function TransformationCard({ transformation, onPlayground, onEdit }: Tra
                   {transformation.apply_default && (
                     <Badge variant="secondary">{t('common.default')}</Badge>
                   )}
+                  <SharingBadge sharing={sharingOf(transformation)} />
                 </div>
               </CollapsibleTrigger>
 
@@ -61,26 +65,30 @@ export function TransformationCard({ transformation, onPlayground, onEdit }: Tra
                     {t('transformations.playground')}
                   </Button>
                 )}
-                {onEdit && (
+                {onEdit && mine && (
                   <Button variant="outline" size="sm" onClick={onEdit}>
                     <Edit className="h-4 w-4 mr-2" />
                     {t('common.edit')}
                   </Button>
                 )}
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="text-destructive hover:text-destructive"
-                  onClick={() => setShowDeleteDialog(true)}
-                >
-                  <Trash2 className="h-4 w-4" />
-                </Button>
+                {mine && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="text-destructive hover:text-destructive"
+                    aria-label={t('common.delete')}
+                    onClick={() => setShowDeleteDialog(true)}
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </Button>
+                )}
               </div>
             </div>
           </CardHeader>
 
           <CollapsibleContent>
             <CardContent className="space-y-4">
+              <SharingControls kind="transformations" item={transformation} name={transformation.name} />
               <div>
                 <p className="text-sm text-muted-foreground">{t('common.title')}</p>
                 <p className="text-sm font-medium">{transformation.title || t('sources.untitledSource')}</p>

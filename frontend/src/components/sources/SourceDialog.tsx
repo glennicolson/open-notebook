@@ -1,6 +1,6 @@
 'use client'
 
-import { useRouter } from 'next/navigation'
+import { usePathname, useRouter } from 'next/navigation'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { SourceDetailContent } from './SourceDetailContent'
 import { useTranslation } from '@/lib/hooks/use-translation'
@@ -22,6 +22,10 @@ interface SourceDialogProps {
 export function SourceDialog({ open, onOpenChange, sourceId, highlight }: SourceDialogProps) {
   const { t } = useTranslation()
   const router = useRouter()
+  const pathname = usePathname()
+  // Opened from a notebook page: the comments are that notebook's.
+  const notebookMatch = /^\/notebooks\/([^/]+)/.exec(pathname ?? '')
+  const notebookId = notebookMatch ? decodeURIComponent(notebookMatch[1]) : undefined
   // Ensure source ID has 'source:' prefix for API calls and routing
   const sourceIdWithPrefix = sourceId
     ? (sourceId.includes(':') ? sourceId : `source:${sourceId}`)
@@ -56,6 +60,7 @@ export function SourceDialog({ open, onOpenChange, sourceId, highlight }: Source
             onChatClick={handleChatClick}
             onClose={handleClose}
             highlight={highlight}
+            notebookId={notebookId}
           />
         </div>
       </DialogContent>

@@ -79,6 +79,8 @@ If Open Notebook was stopped at the scheduled time, the briefing runs once when 
 | `OPEN_NOTEBOOK_SCHEDULER` | `worker` | Where the scheduler runs: `worker` (the background worker), `api` (the API process) or `off` |
 | `OPEN_NOTEBOOK_SCHEDULER_INTERVAL` | `30` | Seconds between checks for due feeds and briefings (minimum 5) |
 
+**Who a feed or briefing runs as.** With user accounts, a feed or briefing runs as the person who set it up, with that person's notebook permissions, whether it runs on schedule or through **Run now** (Run now itself needs edit rights on the notebook). If that person can no longer edit the notebook, or their account was disabled or deleted, the run stops before doing anything and the status says **Refused**; an editor of the notebook can delete it and set it up again. Feeds and briefings made before accounts existed run as the oldest admin account. See [ADR-045](../7-DEVELOPMENT/decisions/ADR-045-jobs-and-bots-act-as-a-user.md).
+
 With `OPEN_NOTEBOOK_SCHEDULER=off`, feeds and briefings only run when you choose **Run now**. It is safe to run several workers: a due feed or briefing is claimed by one of them. See [ADR-023](../7-DEVELOPMENT/decisions/ADR-023-scheduler-loop-in-the-worker.md) for how it works.
 
 ---
@@ -92,4 +94,5 @@ With `OPEN_NOTEBOOK_SCHEDULER=off`, feeds and briefings only run when you choose
 | A Zotero feed reports an access error | The key was revoked or cannot read that library. Create a new key and add the feed again |
 | "Skipped …: … is on this machine or a private network" | The entry links to an address on your network and the feed is somewhere else. This is deliberate (see [RSS or Atom feed](#rss-or-atom-feed)). Add the page by hand if you want it |
 | Added sources stay in "failed" | The source was added but could not be processed. Open it to see why; see [Adding Sources](adding-sources.md) |
+| A feed or briefing says **Refused** | The person who set it up can no longer edit this notebook, or their account was disabled or deleted. Set it up again as someone who can |
 | The briefing was skipped | Nothing was added since the last one. Turn off "Skip the briefing when nothing new was added" to get a note anyway |

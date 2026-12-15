@@ -13,6 +13,7 @@ from api.permissions import (
     NB_EDITOR,
     NB_VIEWER,
     Principal,
+    acting_user_id,
     get_principal,
     notebook_access,
     require_admin,
@@ -311,7 +312,13 @@ async def check_notebook_updates(
     await Notebook.get(notebook_id)
     return CommandResponse(
         command_id=await _submit(
-            "resync_notebook", {"notebook_id": notebook_id, "trigger": "manual"}
+            "resync_notebook",
+            {
+                "notebook_id": notebook_id,
+                "trigger": "manual",
+                # A re-sync asked for by hand runs as the person asking (ADR-045).
+                "run_as": acting_user_id(principal),
+            },
         )
     )
 

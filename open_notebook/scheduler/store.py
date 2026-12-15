@@ -17,6 +17,7 @@ from typing import Any, Dict, List, Optional
 
 from loguru import logger
 
+from open_notebook.access import acting_user_id
 from open_notebook.database.repository import ensure_record_id, repo_query
 from open_notebook.scheduler.spec import next_run_after, validate_spec
 
@@ -51,10 +52,14 @@ async def upsert_schedule(
         "enabled": enabled,
         "next_run_at": next_run,
         "now": now,
+        # The job runs as the person who scheduled it (ADR-045); a schedule
+        # from before accounts is adopted by the next person to change it.
+        "created_by": acting_user_id(),
     }
     rows = await repo_query(
         "UPDATE schedule SET kind = $kind, spec = $spec, timezone = $timezone, "
         "enabled = $enabled, next_run_at = $next_run_at, claim_seq += 1, "
+        "created_by = created_by OR $created_by, "
         "updated = $now WHERE target = $target RETURN AFTER",
         values,
     )
@@ -62,7 +67,7 @@ async def upsert_schedule(
         rows = await repo_query(
             "CREATE schedule SET kind = $kind, target = $target, spec = $spec, "
             "timezone = $timezone, enabled = $enabled, next_run_at = $next_run_at, "
-            "claim_seq = 0, created = $now, updated = $now",
+            "claim_seq = 0, created_by = $created_by, created = $now, updated = $now",
             values,
         )
     return rows[0]

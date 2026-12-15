@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from loguru import logger
 from surreal_commands import submit_command
 
+from api.library_access import require_read
 from api.models import (
     CreateSourceInsightRequest,
     InsightCreationResponse,
@@ -86,7 +87,8 @@ async def create_source_insight(
         if not source.full_text or not source.full_text.strip():
             raise InvalidInputError("Source has no text content")
 
-        # Validate transformation exists
+        # Validate transformation exists (and may be used by the caller)
+        await require_read(principal, "transformation", request.transformation_id)
         transformation = await Transformation.get(request.transformation_id)
         if not transformation:
             raise HTTPException(status_code=404, detail="Transformation not found")

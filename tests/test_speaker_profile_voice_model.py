@@ -10,6 +10,9 @@ from fastapi.testclient import TestClient
 from open_notebook.ai.models import Model
 from open_notebook.exceptions import ConfigurationError
 from open_notebook.podcasts.models import SpeakerProfile
+from tests.library_fakes import open_library_items  # noqa: F401
+
+pytestmark = pytest.mark.usefixtures("open_library_items")
 
 MODELS = {
     "model:tts": Model(name="t", provider="openai", type="text_to_speech"),

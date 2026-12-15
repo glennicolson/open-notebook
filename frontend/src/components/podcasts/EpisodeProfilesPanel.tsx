@@ -39,6 +39,8 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { useTranslation } from '@/lib/hooks/use-translation'
+import { SharingControls } from '@/components/collab/library/SharingControls'
+import { canChangeItem } from '@/lib/types/shared-library'
 
 interface EpisodeProfilesPanelProps {
   episodeProfiles: EpisodeProfile[]
@@ -141,13 +143,15 @@ export function EpisodeProfilesPanel({
                     </CardDescription>
                   </div>
                   <div className="flex items-center gap-1">
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => setEditProfile(profile)}
-                    >
-                      <Edit3 className="mr-2 h-4 w-4" /> {t('podcasts.edit')}
-                    </Button>
+                    {canChangeItem(profile) && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => setEditProfile(profile)}
+                      >
+                        <Edit3 className="mr-2 h-4 w-4" /> {t('podcasts.edit')}
+                      </Button>
+                    )}
                     <AlertDialog>
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
@@ -173,13 +177,17 @@ export function EpisodeProfilesPanel({
                             <Copy className="h-4 w-4 mr-2" />
                             {t('podcasts.duplicate')}
                           </DropdownMenuItem>
-                          <DropdownMenuSeparator />
-                          <AlertDialogTrigger asChild>
-                            <DropdownMenuItem className="text-destructive focus:text-destructive">
-                              <Trash2 className="h-4 w-4 mr-2" />
-                              {t('podcasts.delete')}
-                            </DropdownMenuItem>
-                          </AlertDialogTrigger>
+                          {canChangeItem(profile) && (
+                            <>
+                              <DropdownMenuSeparator />
+                              <AlertDialogTrigger asChild>
+                                <DropdownMenuItem className="text-destructive focus:text-destructive">
+                                  <Trash2 className="h-4 w-4 mr-2" />
+                                  {t('podcasts.delete')}
+                                </DropdownMenuItem>
+                              </AlertDialogTrigger>
+                            </>
+                          )}
                         </DropdownMenuContent>
                       </DropdownMenu>
                       <AlertDialogContent>
@@ -204,6 +212,7 @@ export function EpisodeProfilesPanel({
                 </CardHeader>
 
                 <CardContent className="space-y-4 text-sm">
+                  <SharingControls kind="episode-profiles" item={profile} name={profile.name} />
                   <div className="grid gap-3 md:grid-cols-2">
                     <div>
                       <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">

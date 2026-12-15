@@ -66,4 +66,6 @@ Every finished run sends a `research.finished` event to the [webhooks](../5-CONF
 
 Cron syntax: five fields (minute, hour, day of month, month, day of week). `*`, numbers, ranges `1-5`, lists `1,15`, steps `*/15` and names `jan`-`dec`, `sun`-`sat` are supported; day of week 0 and 7 are Sunday. When both day of month and day of week are restricted, a day matching either runs, as in classic cron.
 
+With user accounts, a schedule runs as the person who created it: it searches only the notebooks that person can read and writes into its notebook only while that person can still edit it; otherwise the run is **refused** and says why. **Run now** runs it the same way, as its creator. Schedules created before accounts existed run as the oldest admin account ([ADR-045](../7-DEVELOPMENT/decisions/ADR-045-jobs-and-bots-act-as-a-user.md)).
+
 Schedules run in the worker ([ADR-023](../7-DEVELOPMENT/decisions/ADR-023-scheduler-loop-in-the-worker.md)): without a running worker nothing runs on schedule.

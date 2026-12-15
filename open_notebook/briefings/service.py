@@ -7,6 +7,7 @@ from typing import Any, Awaitable, Callable, Dict, List, Optional
 from ai_prompter import Prompter
 from loguru import logger
 
+from open_notebook.access import acting_user_id
 from open_notebook.database.repository import ensure_record_id, repo_query
 from open_notebook.domain.notebook import Note, Notebook
 from open_notebook.exceptions import InvalidInputError, NotFoundError
@@ -114,12 +115,16 @@ async def save_briefing(notebook_id: str, changes: Dict[str, Any]) -> Dict[str, 
         "make_podcast": bool(settings["make_podcast"]),
         "episode_profile": settings["episode_profile"],
         "now": now,
+        # Scheduled runs act as the person who made the briefing (ADR-045);
+        # one from before accounts is adopted by the next person to change it.
+        "created_by": acting_user_id(),
     }
     assignments = (
         "enabled = $enabled, frequency = $frequency, time = $time, "
         "weekday = $weekday, timezone = $timezone, "
         "skip_when_empty = $skip_when_empty, make_podcast = $make_podcast, "
-        "episode_profile = $episode_profile, updated = $now"
+        "episode_profile = $episode_profile, updated = $now, "
+        "created_by = created_by OR $created_by"
     )
     if existing:
         rows = await repo_query(

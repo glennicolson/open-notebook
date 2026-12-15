@@ -51,3 +51,7 @@ Notes can't be used as input to transformations; transformations only run on sou
 - **Write a short summary at the top** of long notes. It helps you and the model.
 - **Clean up saved answers.** AI answers often include filler; trimming them keeps chat context small when the note is included.
 - **Keep the notebook description current.** It is sent to the model in every notebook chat, which helps the AI understand what your notes are about.
+
+## Editing together
+
+Several people with editor rights can edit an existing note at the same time and see each other's changes and cursors live. See [Editing Notes Together](co-editing.md).

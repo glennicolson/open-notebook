@@ -2,6 +2,7 @@
 
 import { memo, useCallback, useState, useRef, useEffect, useId, type ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
+import { CommentsButton } from '@/components/comments/CommentsButton'
 import { Textarea } from '@/components/ui/textarea'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -232,6 +233,7 @@ export function ChatPanel({
                   key={message.id}
                   message={message}
                   notebookId={notebookId}
+                  commentSessionId={currentSessionId}
                   onReferenceClick={handleReferenceClick}
                   verification={message.type === 'ai' ? verificationFor?.(message.content) : undefined}
                   streaming={isStreaming && message.id === lastAiId}
@@ -509,11 +511,20 @@ interface ChatMessageProps {
   streaming?: boolean
   onRegenerate?: () => Promise<boolean>
   onEditResend?: (text: string) => Promise<boolean>
+  /** The saved chat this answer is in: people comment on its answers. */
+  commentSessionId?: string | null
+}
+
+/** A chat answer as comments name it: `chat_session:<id>#<message id>`. */
+function chatAnswerTarget(sessionId: string, messageId: string): string {
+  const session = sessionId.includes(':') ? sessionId : `chat_session:${sessionId}`
+  return `${session}#${messageId}`
 }
 
 const ChatMessage = memo(function ChatMessage({
   message,
   notebookId,
+  commentSessionId,
   onReferenceClick,
   verification,
   streaming = false,
@@ -609,6 +620,13 @@ const ChatMessage = memo(function ChatMessage({
               notebookId={notebookId}
               speakOwner={`reply:${message.id}`}
             />
+            {notebookId && commentSessionId && !streaming && !/^(ai|temp)-/.test(message.id) && (
+              <CommentsButton
+                compact
+                notebookId={notebookId}
+                target={{ kind: 'chat_message', id: chatAnswerTarget(commentSessionId, message.id) }}
+              />
+            )}
             {onRegenerate && (
               <Button
                 variant="ghost"

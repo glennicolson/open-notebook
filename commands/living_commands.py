@@ -29,16 +29,22 @@ class RunWatcherOutput(CommandOutput):
 
 @command("run_watcher", app="open_notebook", retry=_ONCE)
 async def run_watcher_command(input_data: RunWatcherInput) -> RunWatcherOutput:
+    from api.run_as import JobRefusedError, record_refusal, run_job
     from open_notebook.watchers.service import run_watcher
 
     start = time.time()
     try:
-        result = await run_watcher(
-            input_data.watcher_id, force=input_data.trigger == "manual"
-        )
+        # Runs as the person who made the feed, scheduled or "Run now" (ADR-045).
+        async with run_job(input_data.watcher_id):
+            result = await run_watcher(
+                input_data.watcher_id, force=input_data.trigger == "manual"
+            )
     except NotFoundError:
         # The feed was deleted while its schedule was in flight.
         return RunWatcherOutput(success=False, status="deleted")
+    except JobRefusedError as e:
+        await record_refusal(input_data.watcher_id, str(e))
+        return RunWatcherOutput(success=False, status="refused", errors=[str(e)])
     return RunWatcherOutput(
         success=result["status"] in ("ok", "partial", "paused"),
         status=result["status"],
@@ -64,15 +70,20 @@ class RunBriefingOutput(CommandOutput):
 
 @command("run_briefing", app="open_notebook", retry=_ONCE)
 async def run_briefing_command(input_data: RunBriefingInput) -> RunBriefingOutput:
+    from api.run_as import JobRefusedError, record_refusal, run_job
     from open_notebook.briefings.service import run_briefing
 
     start = time.time()
     try:
-        result = await run_briefing(
-            input_data.briefing_id, force=input_data.trigger == "manual"
-        )
+        async with run_job(input_data.briefing_id):
+            result = await run_briefing(
+                input_data.briefing_id, force=input_data.trigger == "manual"
+            )
     except NotFoundError:
         return RunBriefingOutput(success=False, status="deleted")
+    except JobRefusedError as e:
+        await record_refusal(input_data.briefing_id, str(e))
+        return RunBriefingOutput(success=False, status="refused", error_message=str(e))
     except Exception as e:
         # Already recorded on the briefing for the notebook panel.
         return RunBriefingOutput(

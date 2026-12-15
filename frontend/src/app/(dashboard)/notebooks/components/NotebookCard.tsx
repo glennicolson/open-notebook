@@ -21,6 +21,8 @@ import { ItemTagChips } from '@/components/tags/TagChips'
 import { useState } from 'react'
 import { useTranslation } from '@/lib/hooks/use-translation'
 import { getDateLocale } from '@/lib/utils/date-locale'
+import { setDraggedNotebook } from '@/lib/utils/folder-tree'
+import { currentFolderFromUrl } from '@/components/folders/FolderBreadcrumb'
 interface NotebookCardProps {
   notebook: NotebookResponse
 }
@@ -50,6 +52,9 @@ export function NotebookCard({ notebook }: NotebookCardProps) {
         className="group card-hover"
         onClick={handleCardClick}
         style={{ cursor: 'pointer' }}
+        // Drag onto a folder in the sidebar to move it there (ADR-044).
+        draggable
+        onDragStart={(e) => setDraggedNotebook(e.dataTransfer, notebook.id, currentFolderFromUrl())}
       >
           <CardHeader className="pb-3">
             <div className="flex items-start justify-between">

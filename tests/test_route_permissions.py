@@ -17,7 +17,7 @@ import pytest
 import pytest_asyncio
 from fastapi.routing import APIRoute
 from httpx import ASGITransport, AsyncClient
-from pydantic import BaseModel, TypeAdapter
+from pydantic import TypeAdapter
 
 from api import access_keys, auth_login, users
 from api.auth import KEY_FORBIDDEN_PATTERNS, PasswordAuthMiddleware, key_may_request
@@ -53,6 +53,7 @@ PUBLIC = {
     "GET /api/widgets/public/config": "widget key and origin, one notebook",
     "POST /api/widgets/public/chat": "widget key and origin, one notebook",
     "GET /widget.js": "the script a website embeds",
+    "GET /api/gallery/public": "public gallery page, off until an admin turns it on",
 }
 
 # Anyone signed in: instance-wide settings and lists that hold no notebook
@@ -73,16 +74,8 @@ SIGNED_IN = {
     "GET /api/health/detailed",
     "GET /api/privacy/status",
     "GET /metrics",
-    "GET /api/transformations",
     "GET /api/transformations/default-prompt",
-    "GET /api/transformations/{transformation_id}",
-    "GET /api/episode-profiles",
-    "GET /api/episode-profiles/{profile_name}",
-    "GET /api/speaker-profiles",
-    "GET /api/speaker-profiles/{profile_name}",
-    "GET /api/artifact-types",
     "GET /api/artifact-types/formats",
-    "GET /api/artifact-types/{type_id}",
     "GET /api/watchers/options",
     "GET /api/discovery/providers",
     "GET /api/discovery/settings",
@@ -107,8 +100,6 @@ SIGNED_IN = {
     "POST /api/voice/transcribe",
     "POST /api/voice/speak",
     "GET /api/clients/ping",
-    "GET /api/bundles/catalog",
-    "POST /api/bundles/export",
     "POST /api/bundles/preview",
 }
 
@@ -274,6 +265,8 @@ SEEDED = {
     "episode_id": "episode:ealpha",
     "recording_id": "voice_recording:valpha",
     "run_id": "research_run:ralpha",
+    "comment_id": "comment:kalpha",
+    "notification_id": "notification:xalpha",
 }
 # Path parameters that are not notebook data (or a number in one).
 NEUTRAL = {"number": "1", "index": "0"}
@@ -297,46 +290,202 @@ def _targets() -> List[Tuple[str, str, APIRoute]]:
     return out
 
 
+# --- valid request bodies --------------------------------------------------------
+#
+# Each route is called with a body that passes its own validation, generated
+# from its schema (required fields, lengths, item counts, formats, forms and
+# files), so a refusal proves the permission check ran: a 422 is never
+# accepted as "nothing reached".
+
+_FORMATS = {
+    "uri": "https://example.com/a",
+    "url": "https://example.com/a",
+    "email": "someone@example.com",
+    "date-time": "2026-01-01T00:00:00Z",
+    "date": "2026-01-01",
+    "time": "07:00:00",
+    "uuid": "00000000-0000-4000-8000-000000000000",
+}
+
+
+# Bodies whose model checks one field against another (a validator the schema
+# cannot show): the fields added to the generated body. Keyed by path.
+BODY_ADDITIONS: Dict[str, Dict[str, Any]] = {
+    "/api/clients/capture": {"text": "planted"},
+}
+
+
+def _string(schema: Dict[str, Any]) -> str:
+    fmt = schema.get("format")
+    if fmt in _FORMATS:
+        return _FORMATS[fmt]
+    pattern = schema.get("pattern")
+    if pattern:
+        for candidate in ("07:00", "#1a2b3c", "abc", "a1", "x", "1"):
+            if re.search(pattern, candidate):
+                return candidate
+    low = int(schema.get("minLength", 1))
+    high = int(schema.get("maxLength", max(low, 1)))
+    return "a" * max(1, min(max(low, 1), high))
+
+
+def _number(schema: Dict[str, Any]) -> Any:
+    if "minimum" in schema:
+        value = schema["minimum"]
+    elif "exclusiveMinimum" in schema:
+        value = schema["exclusiveMinimum"] + 1
+    else:
+        value = 1
+    if "maximum" in schema:
+        value = min(value, schema["maximum"])
+    return int(value) if schema.get("type") == "integer" else value
+
+
 def _example(schema: Dict[str, Any], defs: Dict[str, Any]) -> Any:
     if "$ref" in schema:
         return _example(defs[schema["$ref"].split("/")[-1]], defs)
+    if "const" in schema:
+        return schema["const"]
     for union in ("anyOf", "oneOf"):
         if union in schema:
             options = [o for o in schema[union] if o.get("type") != "null"]
             return _example(options[0], defs) if options else None
+    if "allOf" in schema and schema["allOf"]:
+        return _example(schema["allOf"][0], defs)
     if "enum" in schema:
         return schema["enum"][0]
-    if "default" in schema:
+    if "default" in schema and schema["default"] is not None:
         return schema["default"]
     kind = schema.get("type")
+    if isinstance(kind, list):
+        kind = next((k for k in kind if k != "null"), None)
     if kind == "object":
         required = set(schema.get("required", []))
         props = schema.get("properties", {})
         return {k: _example(v, defs) for k, v in props.items() if k in required}
     if kind == "array":
-        return []
+        count = int(schema.get("minItems", 0))
+        if not count:
+            return []
+        items = schema.get("items") or {"type": "string"}
+        return [_example(items, defs) for _ in range(count)]
     if kind == "string":
-        return "a" * max(1, int(schema.get("minLength", 1)))
+        return _string(schema)
     if kind in ("integer", "number"):
-        return schema.get("minimum", 1)
+        return _number(schema)
     if kind == "boolean":
         return False
     return None
 
 
-def _body(route: APIRoute) -> Any:
-    params = route.dependant.body_params
-    if not params:
-        return None
-    annotation = params[0].field_info.annotation
+def _schema_of(annotation: Any) -> Dict[str, Any]:
     try:
-        schema = TypeAdapter(annotation).json_schema()
+        return TypeAdapter(annotation).json_schema()
     except Exception:
         return {}
-    if len(params) == 1 and isinstance(annotation, type):
-        if issubclass(annotation, BaseModel):
-            return _example(schema, schema.get("$defs", {}))
+
+
+def _value(field: Any) -> Any:
+    schema = _schema_of(field.field_info.annotation)
+    # Constraints given on the parameter itself (Form(..., ge=0), Body(min_length=1)).
+    for item in getattr(field.field_info, "metadata", []) or []:
+        for attr, key in (
+            ("ge", "minimum"),
+            ("gt", "exclusiveMinimum"),
+            ("le", "maximum"),
+            ("min_length", "minLength"),
+            ("max_length", "maxLength"),
+        ):
+            if getattr(item, attr, None) is not None:
+                schema[key] = getattr(item, attr)
     return _example(schema, schema.get("$defs", {}))
+
+
+def _form_text(value: Any) -> str:
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, (dict, list)):
+        import json
+
+        return json.dumps(value)
+    return "" if value is None else str(value)
+
+
+def _request_kwargs(route: APIRoute) -> Dict[str, Any]:
+    """``json=`` or ``data=``/``files=`` for a body the route will accept."""
+    from fastapi import params as fastapi_params
+
+    fields = route.dependant.body_params
+    if not fields:
+        return {}
+    if any(isinstance(f.field_info, fastapi_params.Form) for f in fields):
+        data: Dict[str, str] = {}
+        files: Dict[str, Any] = {}
+        for field in fields:
+            name = field.alias or field.name
+            if isinstance(field.field_info, fastapi_params.File):
+                files[name] = ("part.webm", b"\x1aE\xdf\xa3 test", "audio/webm")
+            elif field.field_info.is_required():
+                data[name] = _form_text(_value(field))
+        return {"data": data, "files": files or {"_": ("empty.txt", b"", "text/plain")}}
+    embed = len(fields) > 1 or bool(getattr(fields[0].field_info, "embed", False))
+    if embed:
+        return {
+            "json": {
+                (f.alias or f.name): _value(f)
+                for f in fields
+                if f.field_info.is_required()
+            }
+        }
+    body = _value(fields[0])
+    if isinstance(body, dict):
+        body.update(BODY_ADDITIONS.get(route.path, {}))
+    return {"json": body}
+
+
+def _body(route: APIRoute) -> Any:
+    """The JSON body sent to a route (None without one); kept for other tests."""
+    return _request_kwargs(route).get("json")
+
+
+def test_generated_bodies_pass_validation() -> None:
+    """The walk below only proves something if each body is one the route
+    accepts: check every generated body against the route's own models."""
+    from fastapi import params as fastapi_params
+
+    bad: List[str] = []
+    for key, route in _routes():
+        fields = route.dependant.body_params
+        if not fields:
+            continue
+        kwargs = _request_kwargs(route)
+        for field in fields:
+            if isinstance(field.field_info, fastapi_params.File):
+                continue
+            name = field.alias or field.name
+            if isinstance(field.field_info, fastapi_params.Form):
+                if not field.field_info.is_required():
+                    continue
+                value: Any = kwargs["data"][name]
+            elif len(fields) > 1 or getattr(field.field_info, "embed", False):
+                if not field.field_info.is_required():
+                    continue
+                value = kwargs["json"][name]
+            else:
+                value = kwargs["json"]
+            try:
+                TypeAdapter(field.field_info.annotation).validate_python(
+                    value, strict=False
+                )
+                if isinstance(field.field_info, fastapi_params.Form):
+                    continue
+                for item in getattr(field.field_info, "metadata", []) or []:
+                    low = getattr(item, "min_length", None)
+                    if low is not None and len(value) < low:
+                        raise ValueError(f"shorter than {low}")
+            except Exception as e:
+                bad.append(f"{key} {name}: {str(e)[:160]}")
+    assert bad == [], "\n".join(bad)
 
 
 @pytest.fixture(autouse=True)
@@ -385,7 +534,12 @@ async def outsiders(accounts_db: Any) -> AsyncIterator[Dict[str, Any]]:
         "CREATE voice_recording:valpha SET title = 'R', kind = 'meeting',"
         " notebook = notebook:alpha, created_by = $edid;"
         "CREATE research_run:ralpha SET question = 'Q', notebook = notebook:alpha,"
-        " created_by = $edid;",
+        " created_by = $edid;"
+        "CREATE comment:kalpha SET notebook = notebook:alpha, target_kind = 'note',"
+        " target_id = 'note:nalpha', body = 'Look', created_by = $edid,"
+        " author_name = 'ed';"
+        "CREATE notification:xalpha SET user = $edid, kind = 'reply',"
+        " comment = comment:kalpha, notebook = notebook:alpha, excerpt = 'Look';",
         {**rid, "edid": ids["ed"]},
     )
     transport = ASGITransport(app=_app())
@@ -416,19 +570,12 @@ async def test_other_peoples_notebook_data_is_out_of_reach(
     assert len(targets) > 80, "the route walk found too few routes"
     leaks: List[str] = []
     for method, path, route in targets:
-        body = _body(route)
+        kwargs = _request_kwargs(route)
         for who, headers in outsiders["as"].items():
-            response = await client.request(
-                method,
-                path,
-                headers=headers,
-                json=body if body is not None else None,
-            )
-            allowed = {403, 404}
-            if body is not None:
-                # The body was refused before the route ran: nothing reached.
-                allowed.add(422)
-            if response.status_code not in allowed:
+            response = await client.request(method, path, headers=headers, **kwargs)
+            # A valid body is sent, so only a refusal counts: a 422 would mean
+            # the permission check never ran.
+            if response.status_code not in (403, 404):
                 leaks.append(
                     f"{method} {path} as {who}: {response.status_code} "
                     f"{response.text[:120]}"

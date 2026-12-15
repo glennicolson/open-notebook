@@ -130,6 +130,8 @@ export function FeedsBriefingsDialog({ open, onOpenChange, notebookId }: FeedsBr
     if (watcher.paused) return <Badge variant="outline">{t('livingNotebook.statusPaused')}</Badge>
     if (watcher.last_status === 'error')
       return <Badge variant="destructive">{t('livingNotebook.statusError')}</Badge>
+    if (watcher.last_status === 'refused')
+      return <Badge variant="destructive">{t('collab.jobs.statusRefused')}</Badge>
     if (watcher.last_status === 'partial')
       return <Badge className="bg-warn-tint text-warn border-warn/30">{t('livingNotebook.statusPartial')}</Badge>
     if (watcher.last_status === 'ok') return <Badge variant="secondary">{t('livingNotebook.statusOk')}</Badge>

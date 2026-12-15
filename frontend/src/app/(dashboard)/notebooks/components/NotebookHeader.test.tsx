@@ -18,8 +18,15 @@ vi.mock('@/components/notebooks/NotebookExtraActions', () => ({
   NotebookExtraActionsMenu: () => null,
 }))
 
+vi.mock('@/components/comments/CommentsButton', () => ({
+  NotebookCommentsButton: () => null,
+}))
+vi.mock('@/components/gallery/NotebookGalleryButton', () => ({ NotebookGalleryButton: () => null }))
 vi.mock('@/components/accounts/ShareDialog', () => ({
   ShareButton: () => null,
+}))
+vi.mock('@/components/collab/analytics/NotebookUsageDialog', () => ({
+  NotebookUsageButton: () => null,
 }))
 
 vi.mock('@/components/tags/TagChips', () => ({

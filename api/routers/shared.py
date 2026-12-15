@@ -16,6 +16,7 @@ from api.login_rate_limit import client_key
 from api.models_accounts import SharedView
 from api.principal import link_principal, use_principal
 from api.share_links import build_view, resolve_token
+from open_notebook.collab.analytics import record_share_link_view
 from open_notebook.exceptions import NotFoundError
 
 router = APIRouter(tags=["shared"])
@@ -54,6 +55,11 @@ async def get_shared(token: str, request: Request, response: Response):
         return JSONResponse(
             status_code=404, content={"detail": NOT_FOUND}, headers=PRIVATE_HEADERS
         )
+    # Counted per day, with nothing about the visitor (usage analytics).
+    # A gallery entry is opened through its link, so it is counted here too.
+    await record_share_link_view(
+        str(row.get("id") or ""), str(row.get("notebook") or "")
+    )
     for name, value in PRIVATE_HEADERS.items():
         response.headers[name] = value
     return view

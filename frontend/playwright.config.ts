@@ -39,7 +39,10 @@ export default defineConfig({
     {
       // Everything that runs without a password.
       name: 'main',
-      testIgnore: /auth(-username|-stored|-passkey|-accounts)?\.spec\.ts/,
+      testIgnore: [
+        /auth(-username|-stored|-passkey|-accounts)?\.spec\.ts/,
+        /collab-(comments|coediting|gallery)\.spec\.ts/,
+      ],
       use: { ...devices['Desktop Chrome'] },
     },
     {
@@ -62,9 +65,10 @@ export default defineConfig({
     },
     {
       // User accounts, sharing and access keys: the database login of
-      // auth-stored is the first admin, so this runs right after it.
+      // auth-stored is the first admin, so this runs right after it. The
+      // collab specs (comments, co-editing, gallery) need two accounts too.
       name: 'auth-accounts',
-      testMatch: /auth-accounts\.spec\.ts/,
+      testMatch: /(auth-accounts|collab-(comments|coediting|gallery))\.spec\.ts/,
       use: { ...devices['Desktop Chrome'] },
     },
     {

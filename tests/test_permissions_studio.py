@@ -384,7 +384,9 @@ async def test_artifact_types_are_read_by_all_and_changed_by_admins(
     assert listed.status_code == 200 and listed.json()
     type_id = listed.json()[0]["id"]
     body = {"title": "Mine", "name": "mine", "prompt": "Write it."}
-    assert (await _post(world, "ed", "/api/artifact-types", body)).status_code == 403
+    # Editors make their own types (ADR-044); viewers only use them, and the
+    # built-in ones, owned by nobody, are changed by admins only.
+    assert (await _post(world, "vi", "/api/artifact-types", body)).status_code == 403
     deleted = await client.delete(
         f"/api/artifact-types/{type_id}", headers=world["as"]["ed"]
     )
@@ -613,16 +615,34 @@ async def test_rotating_and_revoking_feeds(world: Dict) -> None:
 @pytest.mark.asyncio
 async def test_profiles_are_read_by_all_and_changed_by_admins(world: Dict) -> None:
     client = world["client"]
+    # Profiles are owned library items (ADR-044): viewers use them and make
+    # none; nobody changes or copies a profile they cannot see.
+    bodies = {
+        "/api/episode-profiles": {
+            "name": "e",
+            "speaker_config": "speaker_profile:x",
+            "default_briefing": "b",
+        },
+        "/api/speaker-profiles": {
+            "name": "s",
+            "speakers": [
+                {"name": "H", "voice_id": "v", "backstory": "b", "personality": "p"}
+            ],
+        },
+    }
     for path in ("/api/episode-profiles", "/api/speaker-profiles"):
         assert (await _get(world, "vi", path)).status_code == 200
-        assert (await _post(world, "ed", path, {})).status_code == 403
+        assert (await _post(world, "vi", path, bodies[path])).status_code == 403
         assert (
-            await client.put(f"{path}/x", headers=world["as"]["ed"], json={})
-        ).status_code == 403
+            await client.put(f"{path}/x", headers=world["as"]["ed"], json=bodies[path])
+        ).status_code in (403, 404)
         assert (
             await client.delete(f"{path}/x", headers=world["as"]["co"])
-        ).status_code == 403
-        assert (await _post(world, "ed", f"{path}/x/duplicate")).status_code == 403
+        ).status_code in (403, 404)
+        assert (await _post(world, "ed", f"{path}/x/duplicate")).status_code in (
+            403,
+            404,
+        )
         # An admin gets past the check (and on to the missing profile).
         assert (
             await client.delete(f"{path}/x", headers=world["as"]["admin"])

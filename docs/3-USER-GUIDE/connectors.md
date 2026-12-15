@@ -20,6 +20,7 @@ Good to know:
 - **Links inside imported content are never followed.** A link in a Notion page, a README or a Confluence page is kept as text; the server does not fetch it.
 - Each run imports at most **50 new items** by default (up to 500); the rest come in the following runs.
 - Scheduled syncs run in the background worker, like feeds. Without a running worker nothing syncs on its own (**Sync now** still queues the job).
+- **A sync runs as the person who set it up** (with user accounts), on schedule and through **Sync now**: if that person can no longer edit the notebook, or their account was disabled or deleted, the sync is **refused**. **Check for updates** on a notebook runs as whoever clicks it. See [ADR-045](../7-DEVELOPMENT/decisions/ADR-045-jobs-and-bots-act-as-a-user.md).
 
 **The OAuth address.** Google Drive, Dropbox and OneDrive sign in through OAuth. When you create the OAuth app in that service you must enter a *redirect URI*. It is the address you open Open Notebook at, followed by `/settings/connectors/oauth`, for example:
 

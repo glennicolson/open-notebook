@@ -23,10 +23,25 @@ from open_notebook.utils.url_validation import (
 
 
 async def default_transformation_ids() -> List[str]:
+    """
+    The transformations that run on every new source: those shared with the
+    instance, and the acting user's own (ADR-044). Another person's private
+    transformation never runs on someone else's source.
+    """
+    from open_notebook.access import acting_user_id
+
     rows = await repo_query(
-        "SELECT VALUE id FROM transformation WHERE apply_default = true"
+        "SELECT id, created_by, visibility FROM transformation "
+        "WHERE apply_default = true"
     )
-    return [str(row) for row in rows]
+    user = acting_user_id()
+    keep = []
+    for row in rows:
+        owner = str(row["created_by"]) if row.get("created_by") else None
+        visibility = row.get("visibility") or ("private" if owner else "instance")
+        if visibility == "instance" or (owner is not None and owner == user):
+            keep.append(str(row["id"]))
+    return keep
 
 
 async def _content_settings() -> ContentSettings:

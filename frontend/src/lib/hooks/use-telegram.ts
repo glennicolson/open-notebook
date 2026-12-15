@@ -76,3 +76,20 @@ export function useTestTelegram() {
     onError: (error) => showError(error, 'clients.telegram.testFailed'),
   })
 }
+
+export function useLinkTelegramUser() {
+  return useSettingsMutation(
+    ({ telegramId, userId }: { telegramId: number; userId: string }) =>
+      telegramApi.linkUser(telegramId, userId),
+    'collab.jobs.telegramLinks.linked',
+    'collab.jobs.telegramLinks.linkFailed'
+  )
+}
+
+export function useUnlinkTelegramUser() {
+  return useSettingsMutation(
+    (telegramId: number) => telegramApi.unlinkUser(telegramId),
+    'collab.jobs.telegramLinks.unlinked',
+    'collab.jobs.telegramLinks.unlinkFailed'
+  )
+}

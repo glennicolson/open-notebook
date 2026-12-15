@@ -203,6 +203,11 @@ async def update_note(
                 )
 
         command_id = await note.save()
+        if note_update.content is not None:
+            # People editing the note live get the saved text (ADR-043).
+            from open_notebook.coediting.hub import note_saved_elsewhere
+
+            await note_saved_elsewhere(note_id, note.content)
 
         return NoteResponse(
             id=note.id or "",

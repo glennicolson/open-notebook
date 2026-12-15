@@ -1,10 +1,21 @@
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException
 from loguru import logger
 from pydantic import BaseModel, Field
 
-from api.permissions import require_admin
+from api.library_access import (
+    LibrarySharing,
+    creator,
+    mark_created,
+    one_sharing,
+    require_can_create,
+    require_delete,
+    require_edit,
+    require_read,
+    visible_with_sharing,
+)
+from api.permissions import Principal, get_principal
 from open_notebook.ai.models import Model
 from open_notebook.database.repository import ensure_record_id, repo_query
 from open_notebook.exceptions import (
@@ -25,6 +36,7 @@ class SpeakerProfileResponse(BaseModel):
     description: str
     voice_model: Optional[str] = None
     speakers: List[Dict[str, Any]]
+    sharing: Optional[LibrarySharing] = None
 
 
 async def _speaker_profile_named(name: str, exclude_id: Optional[str] = None) -> bool:
@@ -44,22 +56,40 @@ async def _speaker_profile_named(name: str, exclude_id: Optional[str] = None) ->
     return False
 
 
-def _profile_to_response(profile: SpeakerProfile) -> SpeakerProfileResponse:
+def _profile_to_response(
+    profile: SpeakerProfile, sharing: Optional[LibrarySharing] = None
+) -> SpeakerProfileResponse:
     return SpeakerProfileResponse(
         id=str(profile.id),
         name=profile.name,
         description=profile.description or "",
         voice_model=profile.voice_model,
         speakers=profile.speakers,
+        sharing=sharing,
+    )
+
+
+async def _respond(
+    principal: Principal, profile: SpeakerProfile
+) -> SpeakerProfileResponse:
+    return _profile_to_response(
+        profile, await one_sharing(principal, "speaker_profile", str(profile.id))
     )
 
 
 @router.get("/speaker-profiles", response_model=List[SpeakerProfileResponse])
-async def list_speaker_profiles():
-    """List all available speaker profiles"""
+async def list_speaker_profiles(principal: Principal = Depends(get_principal)):
+    """The caller's own speaker profiles and those shared with the instance."""
     try:
         profiles = await SpeakerProfile.get_all(order_by="name asc")
-        return [_profile_to_response(p) for p in profiles]
+        sharing = await visible_with_sharing(
+            principal, "speaker_profile", [str(p.id) for p in profiles]
+        )
+        return [
+            _profile_to_response(p, sharing[str(p.id)])
+            for p in profiles
+            if str(p.id) in sharing
+        ]
     except HTTPException:
         raise
     except OpenNotebookError:
@@ -70,7 +100,9 @@ async def list_speaker_profiles():
 
 
 @router.get("/speaker-profiles/{profile_name}", response_model=SpeakerProfileResponse)
-async def get_speaker_profile(profile_name: str):
+async def get_speaker_profile(
+    profile_name: str, principal: Principal = Depends(get_principal)
+):
     """Get a specific speaker profile by name"""
     try:
         profile = await SpeakerProfile.get_by_name(profile_name)
@@ -80,7 +112,7 @@ async def get_speaker_profile(profile_name: str):
                 status_code=404, detail=f"Speaker profile '{profile_name}' not found"
             )
 
-        return _profile_to_response(profile)
+        return await _respond(principal, profile)
 
     except HTTPException:
         raise
@@ -97,6 +129,9 @@ class SpeakerProfileCreate(BaseModel):
     voice_model: Optional[str] = Field(None, description="Model record ID for TTS")
     speakers: List[Dict[str, Any]] = Field(
         ..., description="Array of speaker configurations"
+    )
+    visibility: Optional[Literal["private", "instance"]] = Field(
+        None, description="New profiles only: private (default) or the instance"
     )
 
 
@@ -124,11 +159,13 @@ async def _validate_voice_models(
 @router.post(
     "/speaker-profiles",
     response_model=SpeakerProfileResponse,
-    dependencies=[Depends(require_admin)],
 )
-async def create_speaker_profile(profile_data: SpeakerProfileCreate):
-    """Create a new speaker profile"""
+async def create_speaker_profile(
+    profile_data: SpeakerProfileCreate, principal: Principal = Depends(creator)
+):
+    """Create a speaker profile, private to its creator unless published."""
     try:
+        require_can_create(principal)
         await _validate_voice_models(profile_data.voice_model, profile_data.speakers)
         if await _speaker_profile_named(profile_data.name):
             raise name_conflict("speaker profile", profile_data.name)
@@ -140,7 +177,8 @@ async def create_speaker_profile(profile_data: SpeakerProfileCreate):
         )
 
         await profile.save()
-        return _profile_to_response(profile)
+        await mark_created(str(profile.id), principal, profile_data.visibility)
+        return await _respond(principal, profile)
 
     except HTTPException:
         raise
@@ -157,11 +195,15 @@ async def create_speaker_profile(profile_data: SpeakerProfileCreate):
 @router.put(
     "/speaker-profiles/{profile_id}",
     response_model=SpeakerProfileResponse,
-    dependencies=[Depends(require_admin)],
 )
-async def update_speaker_profile(profile_id: str, profile_data: SpeakerProfileCreate):
-    """Update an existing speaker profile"""
+async def update_speaker_profile(
+    profile_id: str,
+    profile_data: SpeakerProfileCreate,
+    principal: Principal = Depends(get_principal),
+):
+    """Update a speaker profile (its owner; admins for the instance's own)."""
     try:
+        await require_edit(principal, "speaker_profile", profile_id)
         profile = await SpeakerProfile.get(profile_id)
 
         if not profile:
@@ -170,7 +212,9 @@ async def update_speaker_profile(profile_id: str, profile_data: SpeakerProfileCr
             )
 
         await _validate_voice_models(profile_data.voice_model, profile_data.speakers)
-        update_data = profile_data.model_dump(exclude_unset=True)
+        update_data = profile_data.model_dump(
+            exclude_unset=True, exclude={"visibility"}
+        )
         if "name" in update_data and await _speaker_profile_named(
             update_data["name"], str(profile.id)
         ):
@@ -179,7 +223,7 @@ async def update_speaker_profile(profile_id: str, profile_data: SpeakerProfileCr
             setattr(profile, field, value)
 
         await profile.save()
-        return _profile_to_response(profile)
+        return await _respond(principal, profile)
 
     except HTTPException:
         raise
@@ -193,10 +237,13 @@ async def update_speaker_profile(profile_id: str, profile_data: SpeakerProfileCr
         raise HTTPException(status_code=500, detail="Failed to update speaker profile")
 
 
-@router.delete("/speaker-profiles/{profile_id}", dependencies=[Depends(require_admin)])
-async def delete_speaker_profile(profile_id: str):
-    """Delete a speaker profile"""
+@router.delete("/speaker-profiles/{profile_id}")
+async def delete_speaker_profile(
+    profile_id: str, principal: Principal = Depends(get_principal)
+):
+    """Delete a speaker profile (its owner; admins may remove any)"""
     try:
+        await require_delete(principal, "speaker_profile", profile_id)
         profile = await SpeakerProfile.get(profile_id)
 
         if not profile:
@@ -220,11 +267,14 @@ async def delete_speaker_profile(profile_id: str):
 @router.post(
     "/speaker-profiles/{profile_id}/duplicate",
     response_model=SpeakerProfileResponse,
-    dependencies=[Depends(require_admin)],
 )
-async def duplicate_speaker_profile(profile_id: str):
-    """Duplicate a speaker profile"""
+async def duplicate_speaker_profile(
+    profile_id: str, principal: Principal = Depends(get_principal)
+):
+    """A private copy of a speaker profile the caller can see, owned by them."""
     try:
+        await require_read(principal, "speaker_profile", profile_id)
+        require_can_create(principal)
         original = await SpeakerProfile.get(profile_id)
 
         if not original:
@@ -241,7 +291,10 @@ async def duplicate_speaker_profile(profile_id: str):
         )
 
         await duplicate.save()
-        return _profile_to_response(duplicate)
+        await mark_created(
+            str(duplicate.id), principal, "private", copied_from=str(original.id)
+        )
+        return await _respond(principal, duplicate)
 
     except HTTPException:
         raise

@@ -23,6 +23,8 @@ import {
 } from '@/lib/hooks/use-agents'
 import { useNotebooks } from '@/lib/hooks/use-notebooks'
 import { useTranslation } from '@/lib/hooks/use-translation'
+import { SharingControls } from '@/components/collab/library/SharingControls'
+import { canChangeItem } from '@/lib/types/shared-library'
 import { downloadBlob, OptionalModelSelect, RiskBadge } from './shared'
 
 const EMPTY: CustomAgentInput = {
@@ -220,16 +222,19 @@ export function CustomAgentsManager() {
           <p className="text-sm text-muted-foreground">{t('agents.noAgents')}</p>
         ) : null}
         {agents.map((agent) => (
-          <div key={agent.id} className="flex items-center gap-3 rounded-md border p-3">
+          <div key={agent.id} className="flex flex-wrap items-center gap-3 rounded-md border p-3">
             <div className="min-w-0 flex-1">
               <div className="truncate font-medium">{agent.name}</div>
               <div className="truncate text-xs text-muted-foreground">
                 {agent.description || t('agents.toolCount', { count: agent.allowed_tools.length })}
               </div>
+              <SharingControls kind="agents" item={agent} name={agent.name} className="mt-2" />
             </div>
             <Button variant="ghost" size="icon" aria-label={t('agents.export')} onClick={() => void exportAgent(agent)}>
               <Download className="h-4 w-4" />
             </Button>
+            {canChangeItem(agent) && (
+            <>
             <Button
               variant="ghost"
               size="icon"
@@ -254,6 +259,8 @@ export function CustomAgentsManager() {
             <Button variant="ghost" size="icon" aria-label={t('common.delete')} onClick={() => setDeleting(agent)}>
               <Trash2 className="h-4 w-4 text-destructive" />
             </Button>
+            </>
+            )}
           </div>
         ))}
       </CardContent>

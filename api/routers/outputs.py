@@ -28,8 +28,8 @@ from api.routers.artifacts import (
     ArtifactResponse,
     _artifact_response,
     _check_model,
-    _resolve_type,
     _submit,
+    _usable_type,
     check_prerequisites,
 )
 from open_notebook.artifacts import files as artifact_files
@@ -255,7 +255,7 @@ async def generate_from_upload(
     """
     await require_notebook_role(principal, notebook_id, NB_EDITOR)
     notebook = await Notebook.get(notebook_id)
-    artifact_type = await _resolve_type(type_id)
+    artifact_type = await _usable_type(principal, type_id)
     if artifact_type.renderer not in FILE_RENDERERS:
         raise InvalidInputError("This type works from the notebook's sources")
     await _check_model(model_id)

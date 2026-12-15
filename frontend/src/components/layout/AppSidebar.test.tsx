@@ -15,6 +15,10 @@ vi.mock('@/components/ui/tooltip', () => ({
 
 // The sidebar's local-only indicator reads the privacy status.
 const privacyStatus = vi.hoisted(() => ({ data: undefined as { local_only: boolean } | undefined }))
+// The folder tree has its own tests (SidebarFolders.test.tsx).
+vi.mock('@/components/folders/SidebarFolders', () => ({ SidebarFolders: () => null }))
+vi.mock('@/components/comments/NotificationBell', () => ({ NotificationBell: () => null }))
+
 vi.mock('@/lib/hooks/use-privacy', () => ({
   usePrivacyStatus: () => privacyStatus,
 }))

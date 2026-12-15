@@ -7,6 +7,10 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 from fastapi.testclient import TestClient
 
+from tests.library_fakes import open_library_items  # noqa: F401
+
+pytestmark = pytest.mark.usefixtures("open_library_items")
+
 
 @pytest.fixture
 def client():

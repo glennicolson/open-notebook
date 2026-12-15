@@ -263,10 +263,14 @@ async def emit_event(
     queued: List[str] = []
     try:
         hooks = await repo_query(
-            "SELECT id FROM webhook WHERE enabled = true AND events CONTAINS $event",
+            "SELECT id, created_by FROM webhook WHERE enabled = true "
+            "AND events CONTAINS $event",
             {"event": event},
         )
         for hook in hooks:
+            if not await _may_receive(hook.get("created_by"), data):
+                # Its creator cannot read what this event is about (ADR-045).
+                continue
             rows = await repo_query(
                 "CREATE webhook_delivery SET webhook = $webhook, event = $event, "
                 "delivery_id = $delivery_id, payload = $payload, status = 'pending'",
@@ -287,6 +291,15 @@ async def emit_event(
     except Exception as e:
         logger.warning(f"Webhook event {event} not emitted: {e}")
     return queued
+
+
+async def _may_receive(created_by: Optional[str], data: Dict[str, Any]) -> bool:
+    """Whether the webhook's creator may hear about the event (ADR-045)."""
+    try:
+        from api.run_as import webhook_may_receive
+    except ImportError:  # pragma: no cover - the API package is always present
+        return True
+    return await webhook_may_receive(created_by, data)
 
 
 def emit_event_soon(event: str, data: Dict[str, Any]) -> None:

@@ -119,7 +119,7 @@ beforeEach(() => {
   vi.mocked(tagsApi.list).mockResolvedValue([tag('physics')])
   vi.mocked(tagsApi.assignments).mockResolvedValue({ 'notebook:1': ['physics'], 'notebook:2': ['physics'] })
   vi.mocked(collectionsApi.list).mockResolvedValue([
-    { id: 'collection:1', name: 'Thesis', description: 'PhD work', notebook_ids: ['notebook:2', 'notebook:3'] },
+    { id: 'collection:1', name: 'Thesis', description: 'PhD work', notebook_ids: ['notebook:2', 'notebook:3'], parent_id: null, position: 0 },
   ])
   vi.mocked(notebooksApi.list).mockResolvedValue(
     notebooks as Awaited<ReturnType<typeof notebooksApi.list>>
@@ -179,6 +179,8 @@ describe('ManageCollectionsDialog', () => {
       name: 'Courses',
       description: '',
       notebook_ids: ['notebook:2'],
+      parent_id: null,
+      position: 0,
     })
     renderDialog()
 
@@ -208,6 +210,8 @@ describe('ManageCollectionsDialog', () => {
       name: 'Dissertation',
       description: 'PhD work',
       notebook_ids: ['notebook:2', 'notebook:3'],
+      parent_id: null,
+      position: 0,
     })
     renderDialog()
 

@@ -221,6 +221,51 @@ For slow models, raise `ESPERANTO_LLM_TIMEOUT` (keep it below 600). See [Environ
 
 ---
 
+## Live co-editing and streaming
+
+[Co-editing notes](../3-USER-GUIDE/co-editing.md) keeps one server-sent event (SSE) stream open per note being edited, and chat answers stream the same way. No WebSockets are used, so anything that passes ordinary HTTPS works, with three conditions:
+
+- **No response buffering** on the event streams. The API already sends `Cache-Control: no-cache, no-transform` and `X-Accel-Buffering: no`, which nginx honours. Other proxies need buffering (and compression) off for `text/event-stream`, or the editor connects but changes arrive in bursts or only when the stream ends.
+- **A read timeout above 30 seconds.** The API sends a keepalive comment every 15 seconds and ends each stream after an hour (the browser reconnects without losing anything). The 600-second timeout from [Timeouts](#timeouts) covers it.
+- **One API process, or sticky routing by note.** A note's live session lives in the memory of the API process that serves it. With several API replicas behind a load balancer, route all requests for `/api/notes/<id>/collab/...` to the same replica (for example by hashing the path), or run a single API process. Presence ("who's viewing") has the same requirement.
+
+nginx (inside the `location` that proxies to the frontend, or a separate one):
+
+```nginx
+location ~ ^/api/(notes/[^/]+/collab/stream|chat/.*stream) {
+    proxy_pass http://open_notebook:8502;
+    proxy_http_version 1.1;
+    proxy_set_header Connection "";
+    proxy_buffering off;
+    proxy_cache off;
+    gzip off;
+    proxy_read_timeout 600s;
+}
+```
+
+Caddy streams responses without buffering by default; keep compression away from event streams:
+
+```caddy
+notebook.example.com {
+    encode {
+        match {
+            not header Content-Type text/event-stream*
+        }
+        gzip
+    }
+    reverse_proxy open_notebook:8502 {
+        flush_interval -1
+        transport http {
+            read_timeout 600s
+        }
+    }
+}
+```
+
+Traefik streams by default; do not add a `buffering` middleware to the event-stream paths (the upload-size middleware below is fine for the rest).
+
+---
+
 ## Upload size (413 errors)
 
 Three limits apply to uploads from the UI, and the smallest wins:

@@ -14,6 +14,10 @@ from open_notebook.database.repository import apply_database_defaults
 
 apply_database_defaults()
 
+# Scheduled jobs act as the person who made them (ADR-045): register the
+# resolver that limits library searches to what the job's caller may read.
+import api.run_as  # noqa: E402,F401
+
 # Let the API tell whether a worker is draining the queue. Only inside the
 # worker process: the API and the tests import this package too.
 from open_notebook.utils.worker_heartbeat import (

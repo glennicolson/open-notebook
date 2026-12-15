@@ -6,6 +6,7 @@ from typing import Any, Awaitable, Callable, Dict, List, Optional, Set
 import httpx
 from loguru import logger
 
+from open_notebook.access import acting_user_id
 from open_notebook.database.repository import ensure_record_id, repo_query
 from open_notebook.exceptions import (
     InvalidInputError,
@@ -105,9 +106,12 @@ async def create_watcher(
         "CREATE watcher SET notebook = $notebook, kind = $kind, name = $name, "
         "config = $config, secret = $secret, interval_minutes = $interval, "
         "max_items = $max_items, paused = false, state = {}, "
-        "last_status = 'never', created = $now, updated = $now",
+        "last_status = 'never', created_by = $created_by, created = $now, "
+        "updated = $now",
         {
             "notebook": ensure_record_id(notebook_id),
+            # Scheduled runs act as the person who made the feed (ADR-045).
+            "created_by": acting_user_id(),
             "kind": kind,
             "name": name.strip()[:120] or kind,
             "config": clean,

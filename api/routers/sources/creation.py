@@ -11,6 +11,7 @@ from surreal_commands import execute_command_sync
 
 from api.command_service import CommandService
 from api.credentials_service import validate_url
+from api.library_access import require_read
 from api.models import SourceCreate, SourceResponse
 from api.permissions import (
     NB_EDITOR,
@@ -381,6 +382,8 @@ async def create_source(
         # Validate transformations exist
         transformation_ids = source_data.transformations or []
         for trans_id in transformation_ids:
+            # Someone else's private transformation is not there for the caller.
+            await require_read(principal, "transformation", trans_id)
             transformation = await Transformation.get(trans_id)
             if not transformation:
                 raise HTTPException(

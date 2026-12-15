@@ -82,6 +82,7 @@ dependencies = [
     # same mcp package declared above by the agents batch)
     "pyjwt[crypto]>=2.10",
     "segno>=1.6",
+    "pycrdt>=0.14.13",
 ]
 
 [project.optional-dependencies]

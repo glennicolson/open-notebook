@@ -3,6 +3,7 @@
 import time
 from typing import List, Optional
 
+from loguru import logger
 from surreal_commands import CommandInput, CommandOutput, command
 
 from open_notebook.exceptions import NotFoundError, OpenNotebookError
@@ -80,13 +81,19 @@ class RunConnectorSyncOutput(CommandOutput):
 async def run_connector_sync_command(
     input_data: RunConnectorSyncInput,
 ) -> RunConnectorSyncOutput:
+    from api.run_as import JobRefusedError, record_refusal, run_job
     from open_notebook.connectors.service import run_sync
 
     start = time.time()
     try:
-        result = await run_sync(input_data.sync_id)
+        # Runs as the person who set up the sync (ADR-045).
+        async with run_job(input_data.sync_id):
+            result = await run_sync(input_data.sync_id)
     except NotFoundError:
         return RunConnectorSyncOutput(success=False, status="deleted")
+    except JobRefusedError as e:
+        await record_refusal(input_data.sync_id, str(e))
+        return RunConnectorSyncOutput(success=False, status="refused", errors=[str(e)])
     return RunConnectorSyncOutput(
         success=result["status"] in ("ok", "partial"),
         status=result["status"],
@@ -133,17 +140,26 @@ async def resync_source_command(input_data: ResyncSourceInput) -> ResyncOutput:
 class ResyncNotebookInput(CommandInput):
     notebook_id: str
     trigger: str = "manual"
+    # Who asked, for a re-sync started by hand; a scheduled one runs as
+    # whoever set the notebook's re-sync policy (ADR-045).
+    run_as: Optional[str] = None
 
 
 @command("resync_notebook", app="open_notebook", retry=_ONCE)
 async def resync_notebook_command(input_data: ResyncNotebookInput) -> ResyncOutput:
+    from api.run_as import JobRefusedError, job_creator, run_as
     from open_notebook.resync import resync_notebook
 
     start = time.time()
     try:
-        counts = await resync_notebook(input_data.notebook_id)
+        who = input_data.run_as or await job_creator(input_data.notebook_id)
+        async with run_as(who, notebook_id=input_data.notebook_id):
+            counts = await resync_notebook(input_data.notebook_id)
     except NotFoundError:
         return ResyncOutput(success=False, status="deleted")
+    except JobRefusedError as e:
+        logger.warning(f"Re-sync of {input_data.notebook_id} refused: {e}")
+        return ResyncOutput(success=False, status="refused", message=str(e))
     return ResyncOutput(
         success=True,
         checked=counts["checked"],

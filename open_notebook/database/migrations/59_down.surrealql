@@ -12,6 +12,8 @@ REMOVE FIELD IF EXISTS visibility ON transformation;
 REMOVE FIELD IF EXISTS created_by ON transformation;
 REMOVE FIELD IF EXISTS copied_from ON agent;
 REMOVE FIELD IF EXISTS visibility ON agent;
+REMOVE INDEX IF EXISTS idx_collection_parent_name ON TABLE collection;
+DEFINE INDEX IF NOT EXISTS idx_collection_name ON TABLE collection FIELDS name UNIQUE;
 REMOVE INDEX IF EXISTS idx_collection_parent ON collection;
 REMOVE FIELD IF EXISTS created_by ON collection;
 REMOVE FIELD IF EXISTS position ON collection;

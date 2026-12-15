@@ -3,6 +3,8 @@ from typing import Any, Dict, List, Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from api.library_access import LibrarySharing
+
 
 # Notebook models
 class NotebookCreate(BaseModel):
@@ -162,6 +164,11 @@ class TransformationCreate(BaseModel):
     model_id: Optional[str] = Field(
         None, description="Model ID to use by default for this transformation"
     )
+    visibility: Optional[Literal["private", "instance"]] = Field(
+        None,
+        description="Who may use it: only its creator (default) or everyone "
+        "on the instance",
+    )
 
 
 class TransformationUpdate(BaseModel):
@@ -191,6 +198,7 @@ class TransformationResponse(BaseModel):
     model_id: Optional[str] = None
     created: str
     updated: str
+    sharing: Optional[LibrarySharing] = None
 
 
 class TransformationExecuteRequest(BaseModel):

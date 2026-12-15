@@ -12,6 +12,11 @@ vi.mock('@/lib/hooks/use-notes', () => ({
   useUpdateNote: () => ({ isPending: false, mutateAsync: vi.fn() }),
 }))
 
+// No live co-editing session here (covered in NoteEditorDialog.live.test.tsx).
+vi.mock('@/lib/hooks/use-note-coediting', () => ({
+  useNoteCoediting: () => null,
+}))
+
 vi.mock('@/components/ui/markdown-editor', () => ({
   MarkdownEditor: ({
     value,

@@ -4,7 +4,18 @@ from fastapi import APIRouter, Depends, HTTPException
 from loguru import logger
 from pydantic import BaseModel, Field, ValidationError
 
-from api.permissions import require_admin
+from api.library_access import (
+    LibrarySharing,
+    creator,
+    mark_created,
+    one_sharing,
+    require_can_create,
+    require_delete,
+    require_edit,
+    require_read,
+    visible_with_sharing,
+)
+from api.permissions import Principal, get_principal
 from open_notebook.database.repository import repo_query
 from open_notebook.exceptions import (
     InvalidInputError,
@@ -34,6 +45,7 @@ class EpisodeProfileResponse(BaseModel):
     num_segments: int
     max_tokens: Optional[int] = None
     format: Optional[str] = None
+    sharing: Optional[LibrarySharing] = None
 
 
 async def _speaker_names_by_id() -> Dict[str, str]:
@@ -54,7 +66,9 @@ async def _speaker_name_for(speaker_config: Optional[str]) -> Optional[str]:
 
 
 def _profile_to_response(
-    profile: EpisodeProfile, speaker_name: Optional[str]
+    profile: EpisodeProfile,
+    speaker_name: Optional[str],
+    sharing: Optional[LibrarySharing] = None,
 ) -> EpisodeProfileResponse:
     return EpisodeProfileResponse(
         id=str(profile.id),
@@ -69,6 +83,17 @@ def _profile_to_response(
         num_segments=profile.num_segments,
         max_tokens=profile.max_tokens,
         format=profile.format,
+        sharing=sharing,
+    )
+
+
+async def _respond(
+    principal: Principal, profile: EpisodeProfile, speaker_name: Optional[str]
+) -> EpisodeProfileResponse:
+    return _profile_to_response(
+        profile,
+        speaker_name,
+        await one_sharing(principal, "episode_profile", str(profile.id)),
     )
 
 
@@ -89,26 +114,39 @@ async def _episode_profile_named(name: str, exclude_id: Optional[str] = None) ->
     return False
 
 
-async def _resolve_speaker_config(value: str) -> SpeakerProfile:
+async def _resolve_speaker_config(
+    value: str, principal: Optional[Principal] = None
+) -> SpeakerProfile:
     """Resolve an incoming speaker_config (record ID, or name for backward
-    compatibility) to the referenced SpeakerProfile."""
+    compatibility) to the referenced SpeakerProfile the caller may use."""
     speaker = await SpeakerProfile.resolve(value)
     if not speaker:
         raise InvalidInputError(f"Speaker profile '{value}' not found")
+    if principal is not None:
+        try:
+            await require_read(principal, "speaker_profile", str(speaker.id))
+        except OpenNotebookError:
+            raise InvalidInputError(f"Speaker profile '{value}' not found")
     return speaker
 
 
 @router.get("/episode-profiles", response_model=List[EpisodeProfileResponse])
-async def list_episode_profiles():
-    """List all available episode profiles"""
+async def list_episode_profiles(principal: Principal = Depends(get_principal)):
+    """The caller's own episode profiles and those shared with the instance."""
     try:
         profiles = await EpisodeProfile.get_all(order_by="name asc")
         speaker_names = await _speaker_names_by_id()
+        sharing = await visible_with_sharing(
+            principal, "episode_profile", [str(p.id) for p in profiles]
+        )
         return [
             _profile_to_response(
-                p, speaker_names.get(p.speaker_config) if p.speaker_config else None
+                p,
+                speaker_names.get(p.speaker_config) if p.speaker_config else None,
+                sharing[str(p.id)],
             )
             for p in profiles
+            if str(p.id) in sharing
         ]
     except HTTPException:
         raise
@@ -120,7 +158,9 @@ async def list_episode_profiles():
 
 
 @router.get("/episode-profiles/{profile_name}", response_model=EpisodeProfileResponse)
-async def get_episode_profile(profile_name: str):
+async def get_episode_profile(
+    profile_name: str, principal: Principal = Depends(get_principal)
+):
     """Get a specific episode profile by name"""
     try:
         profile = await EpisodeProfile.get_by_name(profile_name)
@@ -130,8 +170,8 @@ async def get_episode_profile(profile_name: str):
                 status_code=404, detail=f"Episode profile '{profile_name}' not found"
             )
 
-        return _profile_to_response(
-            profile, await _speaker_name_for(profile.speaker_config)
+        return await _respond(
+            principal, profile, await _speaker_name_for(profile.speaker_config)
         )
 
     except HTTPException:
@@ -173,19 +213,24 @@ class EpisodeProfileCreate(BaseModel):
             "Omit for a free-form conversation."
         ),
     )
+    visibility: Optional[Literal["private", "instance"]] = Field(
+        None, description="New profiles only: private (default) or the instance"
+    )
 
 
 @router.post(
     "/episode-profiles",
     response_model=EpisodeProfileResponse,
-    dependencies=[Depends(require_admin)],
 )
-async def create_episode_profile(profile_data: EpisodeProfileCreate):
-    """Create a new episode profile"""
+async def create_episode_profile(
+    profile_data: EpisodeProfileCreate, principal: Principal = Depends(creator)
+):
+    """Create an episode profile, private to its creator unless published."""
     try:
+        require_can_create(principal)
         if await _episode_profile_named(profile_data.name):
             raise name_conflict("episode profile", profile_data.name)
-        speaker = await _resolve_speaker_config(profile_data.speaker_config)
+        speaker = await _resolve_speaker_config(profile_data.speaker_config, principal)
         profile = EpisodeProfile(
             name=profile_data.name,
             description=profile_data.description,
@@ -200,7 +245,8 @@ async def create_episode_profile(profile_data: EpisodeProfileCreate):
         )
 
         await profile.save()
-        return _profile_to_response(profile, speaker.name)
+        await mark_created(str(profile.id), principal, profile_data.visibility)
+        return await _respond(principal, profile, speaker.name)
 
     except HTTPException:
         raise
@@ -221,11 +267,15 @@ async def create_episode_profile(profile_data: EpisodeProfileCreate):
 @router.put(
     "/episode-profiles/{profile_id}",
     response_model=EpisodeProfileResponse,
-    dependencies=[Depends(require_admin)],
 )
-async def update_episode_profile(profile_id: str, profile_data: EpisodeProfileCreate):
-    """Update an existing episode profile"""
+async def update_episode_profile(
+    profile_id: str,
+    profile_data: EpisodeProfileCreate,
+    principal: Principal = Depends(get_principal),
+):
+    """Update an episode profile (its owner; admins for the instance's own)."""
     try:
+        await require_edit(principal, "episode_profile", profile_id)
         profile = await EpisodeProfile.get(profile_id)
 
         if not profile:
@@ -233,14 +283,18 @@ async def update_episode_profile(profile_id: str, profile_data: EpisodeProfileCr
                 status_code=404, detail=f"Episode profile '{profile_id}' not found"
             )
 
-        update_data = profile_data.model_dump(exclude_unset=True)
+        update_data = profile_data.model_dump(
+            exclude_unset=True, exclude={"visibility"}
+        )
         if "name" in update_data and await _episode_profile_named(
             update_data["name"], str(profile.id)
         ):
             raise name_conflict("episode profile", update_data["name"])
         speaker_name: Optional[str] = None
         if "speaker_config" in update_data:
-            speaker = await _resolve_speaker_config(update_data["speaker_config"])
+            speaker = await _resolve_speaker_config(
+                update_data["speaker_config"], principal
+            )
             update_data["speaker_config"] = str(speaker.id)
             speaker_name = speaker.name
         for field, value in update_data.items():
@@ -249,7 +303,7 @@ async def update_episode_profile(profile_id: str, profile_data: EpisodeProfileCr
         await profile.save()
         if speaker_name is None:
             speaker_name = await _speaker_name_for(profile.speaker_config)
-        return _profile_to_response(profile, speaker_name)
+        return await _respond(principal, profile, speaker_name)
 
     except HTTPException:
         raise
@@ -263,10 +317,13 @@ async def update_episode_profile(profile_id: str, profile_data: EpisodeProfileCr
         raise HTTPException(status_code=500, detail="Failed to update episode profile")
 
 
-@router.delete("/episode-profiles/{profile_id}", dependencies=[Depends(require_admin)])
-async def delete_episode_profile(profile_id: str):
-    """Delete an episode profile"""
+@router.delete("/episode-profiles/{profile_id}")
+async def delete_episode_profile(
+    profile_id: str, principal: Principal = Depends(get_principal)
+):
+    """Delete an episode profile (its owner; admins may remove any)"""
     try:
+        await require_delete(principal, "episode_profile", profile_id)
         profile = await EpisodeProfile.get(profile_id)
 
         if not profile:
@@ -290,11 +347,14 @@ async def delete_episode_profile(profile_id: str):
 @router.post(
     "/episode-profiles/{profile_id}/duplicate",
     response_model=EpisodeProfileResponse,
-    dependencies=[Depends(require_admin)],
 )
-async def duplicate_episode_profile(profile_id: str):
-    """Duplicate an episode profile"""
+async def duplicate_episode_profile(
+    profile_id: str, principal: Principal = Depends(get_principal)
+):
+    """A private copy of an episode profile the caller can see, owned by them."""
     try:
+        await require_read(principal, "episode_profile", profile_id)
+        require_can_create(principal)
         original = await EpisodeProfile.get(profile_id)
 
         if not original:
@@ -316,8 +376,11 @@ async def duplicate_episode_profile(profile_id: str):
         )
 
         await duplicate.save()
-        return _profile_to_response(
-            duplicate, await _speaker_name_for(duplicate.speaker_config)
+        await mark_created(
+            str(duplicate.id), principal, "private", copied_from=str(original.id)
+        )
+        return await _respond(
+            principal, duplicate, await _speaker_name_for(duplicate.speaker_config)
         )
 
     except HTTPException:

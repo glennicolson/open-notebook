@@ -11,6 +11,11 @@ import { useCollections } from '@/lib/hooks/use-collections'
 import { useTagAssignments } from '@/lib/hooks/use-tags'
 import { useTranslation } from '@/lib/hooks/use-translation'
 import { itemHasTag } from '@/lib/utils/tag-filter'
+import { useRouter } from 'next/navigation'
+import { FolderBreadcrumb, FolderParamSync } from '@/components/folders/FolderBreadcrumb'
+import { folderHref } from '@/components/folders/SidebarFolders'
+import { buildFolderTree, type FolderNode } from '@/lib/utils/folder-tree'
+import type { Folder } from '@/lib/types/gallery'
 
 // Radix Select has no empty value; this stands for "no filter".
 const ALL = '__all__'
@@ -28,6 +33,23 @@ export function useNotebookOrganization() {
   const [importOpen, setImportOpen] = useState(false)
   const { data: assignments } = useTagAssignments('notebook')
   const { data: collections } = useCollections()
+  const router = useRouter()
+  // Folders nest (ADR-044): the filter follows ?folder= so the sidebar tree and
+  // the breadcrumb can link to a folder, and lists folders as a tree.
+  const selectFolder = useCallback(
+    (id: string | null) => {
+      setCollectionId(id)
+      router.replace(id ? folderHref(id) : '/notebooks', { scroll: false })
+    },
+    [router]
+  )
+  const flatFolders: FolderNode[] = []
+  const flatten = (nodes: FolderNode[]) =>
+    nodes.forEach((node) => {
+      flatFolders.push(node)
+      flatten(node.children)
+    })
+  flatten(buildFolderTree((collections ?? []) as Folder[]))
 
   // A collection deleted while selected no longer filters anything.
   const collection = collections?.find((c) => c.id === collectionId) ?? null
@@ -45,15 +67,16 @@ export function useNotebookOrganization() {
       {collections && collections.length > 0 && (
         <Select
           value={collection?.id ?? ALL}
-          onValueChange={(next) => setCollectionId(next === ALL ? null : next)}
+          onValueChange={(next) => selectFolder(next === ALL ? null : next)}
         >
           <SelectTrigger className="w-full sm:w-52" aria-label={t('organization.filterByCollection')}>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
             <SelectItem value={ALL}>{t('organization.allCollections')}</SelectItem>
-            {collections.map((c) => (
+            {flatFolders.map(({ folder: c, depth }) => (
               <SelectItem key={c.id} value={c.id}>
+                {'\u2003'.repeat(depth)}
                 {c.name}
               </SelectItem>
             ))}
@@ -68,6 +91,12 @@ export function useNotebookOrganization() {
         <Upload className="h-4 w-4 mr-2" aria-hidden />
         {t('portability.importNotebook')}
       </Button>
+      <FolderParamSync onChange={setCollectionId} />
+      {collection && (
+        <div className="w-full">
+          <FolderBreadcrumb folderId={collection.id} />
+        </div>
+      )}
     </div>
   )
 

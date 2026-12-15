@@ -1,9 +1,13 @@
 from datetime import datetime
 from unittest.mock import AsyncMock, patch
 
+import pytest
 from fastapi.testclient import TestClient
 
 from open_notebook.domain.transformation import Transformation
+from tests.library_fakes import open_library_items  # noqa: F401
+
+pytestmark = pytest.mark.usefixtures("open_library_items")
 
 
 def _client() -> TestClient:

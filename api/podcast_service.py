@@ -58,6 +58,19 @@ class PodcastService:
             if not speaker_profile:
                 raise ValueError(f"Speaker profile '{speaker_profile_name}' not found")
 
+            # Someone else's private profile is not there for the caller
+            # (ADR-044); checked as the request's caller.
+            from api.library_access import require_read
+            from api.permissions import caller
+
+            who = caller(None)
+            for table, profile in (
+                ("episode_profile", episode_profile),
+                ("speaker_profile", speaker_profile),
+            ):
+                if getattr(profile, "id", None):  # an unsaved profile is nobody's
+                    await require_read(who, table, str(profile.id))
+
             # Reject incomplete profiles here: the worker would fail before
             # creating the episode, so nothing would show in the list (#1400).
             for profile, label, value in (

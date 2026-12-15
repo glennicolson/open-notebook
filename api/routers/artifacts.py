@@ -9,6 +9,17 @@ from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
 from api.command_service import CommandService
+from api.library_access import (
+    LibrarySharing,
+    creator,
+    mark_created,
+    one_sharing,
+    require_can_create,
+    require_delete,
+    require_edit,
+    require_read,
+    visible_with_sharing,
+)
 from api.permissions import (
     NB_EDITOR,
     NB_VIEWER,
@@ -71,6 +82,7 @@ class ArtifactTypeBody(BaseModel):
     renderer: str = Field(..., min_length=1, max_length=40)
     json_schema: Optional[Dict[str, Any]] = None
     model_id: Optional[str] = None
+    visibility: Optional[Literal["private", "instance"]] = None
 
 
 class ArtifactTypeUpdate(BaseModel):
@@ -96,6 +108,7 @@ class ArtifactTypeResponse(BaseModel):
     model_id: Optional[str] = None
     created: str
     updated: str
+    sharing: Optional[LibrarySharing] = None
 
 
 class ArtifactFormatsResponse(BaseModel):
@@ -169,7 +182,9 @@ class ArtifactResponse(BaseModel):
     updated: str
 
 
-def _type_response(artifact_type: ArtifactType) -> ArtifactTypeResponse:
+def _type_response(
+    artifact_type: ArtifactType, sharing: Optional[LibrarySharing] = None
+) -> ArtifactTypeResponse:
     return ArtifactTypeResponse(
         id=artifact_type.id or "",
         name=artifact_type.name,
@@ -183,7 +198,19 @@ def _type_response(artifact_type: ArtifactType) -> ArtifactTypeResponse:
         model_id=artifact_type.model_id,
         created=str(artifact_type.created),
         updated=str(artifact_type.updated),
+        sharing=sharing,
     )
+
+
+async def _types_for(principal: Principal) -> List[ArtifactTypeResponse]:
+    """The caller's own artifact types and those shared with the instance."""
+    types = await ArtifactType.get_all(order_by="title asc")
+    sharing = await visible_with_sharing(
+        principal, "artifact_type", [str(t.id) for t in types]
+    )
+    return [
+        _type_response(t, sharing[str(t.id)]) for t in types if str(t.id) in sharing
+    ]
 
 
 def _artifact_response(
@@ -313,55 +340,81 @@ async def get_artifact_formats():
 
 
 @router.get("/artifact-types", response_model=List[ArtifactTypeResponse])
-async def list_artifact_types():
+async def list_artifact_types(principal: Principal = Depends(get_principal)):
     await ensure_builtin_types()
-    return [_type_response(t) for t in await ArtifactType.get_all(order_by="title asc")]
+    return await _types_for(principal)
 
 
-# Artifact types are instance-wide: everyone reads them, admins change them.
+# Built-in and older types belong to the instance: everyone uses them, admins
+# change them. Editors make their own, private until published (ADR-044).
 @router.post(
     "/artifact-types/restore-defaults",
     response_model=List[ArtifactTypeResponse],
     dependencies=[Depends(require_admin)],
 )
-async def restore_default_artifact_types():
+async def restore_default_artifact_types(
+    principal: Principal = Depends(get_principal),
+):
     """Bring back built-in types that were deleted. Existing types are untouched."""
     await ensure_builtin_types(force=True)
-    return [_type_response(t) for t in await ArtifactType.get_all(order_by="title asc")]
+    return await _types_for(principal)
 
 
 @router.post(
     "/artifact-types",
     response_model=ArtifactTypeResponse,
     status_code=201,
-    dependencies=[Depends(require_admin)],
 )
-async def create_artifact_type(body: ArtifactTypeBody):
+async def create_artifact_type(
+    body: ArtifactTypeBody, principal: Principal = Depends(creator)
+):
+    require_can_create(principal)
     await ensure_builtin_types()
     check_type_definition(body.output_format, body.renderer, body.json_schema)
     await _check_model(body.model_id)
     if await ArtifactType.get_by_name(body.name):
         raise InvalidInputError(f"An artifact type named '{body.name}' already exists")
     artifact_type = ArtifactType(
-        **body.model_dump(exclude={"json_schema"}),
+        **body.model_dump(exclude={"json_schema", "visibility"}),
         json_schema=json.dumps(body.json_schema) if body.json_schema else None,
     )
     await artifact_type.save()
-    return _type_response(artifact_type)
+    await mark_created(str(artifact_type.id), principal, body.visibility)
+    return _type_response(
+        artifact_type,
+        await one_sharing(principal, "artifact_type", str(artifact_type.id)),
+    )
+
+
+async def _usable_type(principal: Principal, type_ref: str) -> ArtifactType:
+    """The type, if the caller may use it (someone else's private one: 404)."""
+    artifact_type = await _resolve_type(type_ref)
+    await require_read(principal, "artifact_type", str(artifact_type.id))
+    return artifact_type
 
 
 @router.get("/artifact-types/{type_id}", response_model=ArtifactTypeResponse)
-async def get_artifact_type(type_id: str):
-    return _type_response(await _resolve_type(type_id))
+async def get_artifact_type(
+    type_id: str, principal: Principal = Depends(get_principal)
+):
+    artifact_type = await _usable_type(principal, type_id)
+    return _type_response(
+        artifact_type,
+        await one_sharing(principal, "artifact_type", str(artifact_type.id)),
+    )
 
 
 @router.put(
     "/artifact-types/{type_id}",
     response_model=ArtifactTypeResponse,
-    dependencies=[Depends(require_admin)],
 )
-async def update_artifact_type(type_id: str, body: ArtifactTypeUpdate):
+async def update_artifact_type(
+    type_id: str,
+    body: ArtifactTypeUpdate,
+    principal: Principal = Depends(get_principal),
+):
     artifact_type = await _resolve_type(type_id)
+    await require_edit(principal, "artifact_type", str(artifact_type.id))
     changes = body.model_dump(exclude_unset=True)
     output_format = changes.get("output_format", artifact_type.output_format)
     renderer = changes.get("renderer", artifact_type.renderer)
@@ -380,13 +433,19 @@ async def update_artifact_type(type_id: str, body: ArtifactTypeUpdate):
             setattr(artifact_type, key, value)
     artifact_type.json_schema = json.dumps(schema) if schema else None
     await artifact_type.save()
-    return _type_response(artifact_type)
+    return _type_response(
+        artifact_type,
+        await one_sharing(principal, "artifact_type", str(artifact_type.id)),
+    )
 
 
-@router.delete("/artifact-types/{type_id}", dependencies=[Depends(require_admin)])
-async def delete_artifact_type(type_id: str):
+@router.delete("/artifact-types/{type_id}")
+async def delete_artifact_type(
+    type_id: str, principal: Principal = Depends(get_principal)
+):
     """Delete a type. Artifacts already generated from it are kept."""
     artifact_type = await _resolve_type(type_id)
+    await require_delete(principal, "artifact_type", str(artifact_type.id))
     await artifact_type.delete()
     return {"message": "Artifact type deleted"}
 
@@ -413,7 +472,7 @@ async def generate_artifact(
     """Queue an artifact for generation in the background (editors of the notebook)."""
     await require_notebook_role(principal, body.notebook_id, NB_EDITOR)
     notebook = await Notebook.get(body.notebook_id)
-    artifact_type = await _resolve_type(body.type_id)
+    artifact_type = await _usable_type(principal, body.type_id)
     await _check_model(body.model_id)
     options = body.options.model_dump(exclude_none=True) if body.options else {}
     await check_prerequisites(artifact_type.renderer, options)

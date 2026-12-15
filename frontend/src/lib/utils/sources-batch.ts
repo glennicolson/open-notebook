@@ -21,6 +21,7 @@ const STATUS_KEYS: Record<string, string> = {
   error: 'sourcesBatch.statusError',
   never: 'sourcesBatch.statusNever',
   partial: 'sourcesBatch.statusPartial',
+  refused: 'collab.jobs.statusRefused',
   unchanged: 'sourcesBatch.statusUnchanged',
   updated: 'sourcesBatch.statusUpdated',
   url: 'sourcesBatch.originUrl',

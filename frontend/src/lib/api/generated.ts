@@ -63,6 +63,78 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Instance Activity
+         * @description Activity across the instance, by day, and the busiest notebooks.
+         */
+        get: operations["instance_activity_api_admin_activity_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/gallery": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Admin Gallery */
+        get: operations["admin_gallery_api_admin_gallery_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/gallery/entries/{entry_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove Entry */
+        delete: operations["remove_entry_api_admin_gallery_entries__entry_id__delete"];
+        options?: never;
+        head?: never;
+        /** Curate Entry */
+        patch: operations["curate_entry_api_admin_gallery_entries__entry_id__patch"];
+        trace?: never;
+    };
+    "/api/admin/gallery/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update Gallery Settings */
+        put: operations["update_gallery_settings_api_admin_gallery_settings_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/agents": {
         parameters: {
             query?: never;
@@ -70,7 +142,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List Agents */
+        /**
+         * List Agents
+         * @description The caller's own agents and those shared with the instance.
+         */
         get: operations["list_agents_api_agents_get"];
         put?: never;
         /** Create Agent */
@@ -1239,7 +1314,8 @@ export interface paths {
         };
         /**
          * Bundle Catalog
-         * @description Everything that can go into a bundle, per kind.
+         * @description Everything the caller can put into a bundle, per kind (no one else's
+         *     private items).
          */
         get: operations["bundle_catalog_api_bundles_catalog_get"];
         put?: never;
@@ -1848,9 +1924,89 @@ export interface paths {
         post?: never;
         /**
          * Delete Collection
-         * @description Delete a collection. Its notebooks are untouched.
+         * @description Delete a collection. Its notebooks are untouched; subfolders move up.
          */
         delete: operations["delete_collection_api_collections__collection_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/collections/{collection_id}/move": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move Collection
+         * @description Put a folder inside another (or at the top level). Never into itself.
+         */
+        post: operations["move_collection_api_collections__collection_id__move_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/collections/{collection_id}/notebooks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move Notebook To Collection
+         * @description Put a notebook in this folder (dragged onto it), out of its old one.
+         */
+        post: operations["move_notebook_to_collection_api_collections__collection_id__notebooks_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/collections/{collection_id}/notebooks/{notebook_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove Notebook From Collection
+         * @description Take a notebook out of a folder. The notebook itself is untouched.
+         */
+        delete: operations["remove_notebook_from_collection_api_collections__collection_id__notebooks__notebook_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/collections/{collection_id}/path": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Collection Path
+         * @description The breadcrumb of a folder, from the top level down.
+         */
+        get: operations["get_collection_path_api_collections__collection_id__path_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1918,6 +2074,91 @@ export interface paths {
         get: operations["debug_registry_api_commands_registry_debug_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/comments/{comment_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete Comment
+         * @description Delete your own comment; the notebook's owner may delete any. Deleting
+         *     the first comment of a thread deletes the thread.
+         */
+        delete: operations["delete_comment_api_comments__comment_id__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Edit Comment
+         * @description Change the text of your own comment.
+         */
+        patch: operations["edit_comment_api_comments__comment_id__patch"];
+        trace?: never;
+    };
+    "/api/comments/{comment_id}/reopen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reopen
+         * @description Open a resolved thread again.
+         */
+        post: operations["reopen_api_comments__comment_id__reopen_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/comments/{comment_id}/replies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reply
+         * @description Reply to a thread (replying to a reply joins its thread).
+         */
+        post: operations["reply_api_comments__comment_id__replies_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/comments/{comment_id}/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Resolve
+         * @description Mark a thread resolved (anyone who can comment).
+         */
+        post: operations["resolve_api_comments__comment_id__resolve_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2526,13 +2767,13 @@ export interface paths {
         };
         /**
          * List Episode Profiles
-         * @description List all available episode profiles
+         * @description The caller's own episode profiles and those shared with the instance.
          */
         get: operations["list_episode_profiles_api_episode_profiles_get"];
         put?: never;
         /**
          * Create Episode Profile
-         * @description Create a new episode profile
+         * @description Create an episode profile, private to its creator unless published.
          */
         post: operations["create_episode_profile_api_episode_profiles_post"];
         delete?: never;
@@ -2551,13 +2792,13 @@ export interface paths {
         get?: never;
         /**
          * Update Episode Profile
-         * @description Update an existing episode profile
+         * @description Update an episode profile (its owner; admins for the instance's own).
          */
         put: operations["update_episode_profile_api_episode_profiles__profile_id__put"];
         post?: never;
         /**
          * Delete Episode Profile
-         * @description Delete an episode profile
+         * @description Delete an episode profile (its owner; admins may remove any)
          */
         delete: operations["delete_episode_profile_api_episode_profiles__profile_id__delete"];
         options?: never;
@@ -2576,7 +2817,7 @@ export interface paths {
         put?: never;
         /**
          * Duplicate Episode Profile
-         * @description Duplicate an episode profile
+         * @description A private copy of an episode profile the caller can see, owned by them.
          */
         post: operations["duplicate_episode_profile_api_episode_profiles__profile_id__duplicate_post"];
         delete?: never;
@@ -2597,6 +2838,46 @@ export interface paths {
          * @description Get a specific episode profile by name
          */
         get: operations["get_episode_profile_api_episode_profiles__profile_name__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/gallery": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Gallery
+         * @description Featured notebooks (read-only to all) and published gallery entries.
+         */
+        get: operations["get_gallery_api_gallery_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/gallery/public": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Public Gallery
+         * @description The public gallery: off (404) until an admin turns it on.
+         */
+        get: operations["public_gallery_api_gallery_public_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3433,6 +3714,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/notebooks/{notebook_id}/comments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Comments
+         * @description Threads of a notebook, or of one item in it, newest first.
+         */
+        get: operations["list_comments_api_notebooks__notebook_id__comments_get"];
+        put?: never;
+        /**
+         * Create Comment
+         * @description Start a thread on a note, a source passage, an artifact or a chat answer.
+         */
+        post: operations["create_comment_api_notebooks__notebook_id__comments_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/notebooks/{notebook_id}/comments/counts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Comment Counts
+         * @description How many threads each item has (chat answers: only the caller's chats).
+         */
+        get: operations["comment_counts_api_notebooks__notebook_id__comments_counts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/notebooks/{notebook_id}/connector-syncs": {
         parameters: {
             query?: never;
@@ -3516,6 +3841,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/notebooks/{notebook_id}/duplicate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Duplicate
+         * @description Copy the notebook into your own space: sources (their files copied),
+         *     notes, Studio artifacts, settings and, unless turned off, the chats you
+         *     can see. You own the copy. Works for any notebook you can read, featured
+         *     notebooks included.
+         */
+        post: operations["duplicate_api_notebooks__notebook_id__duplicate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/notebooks/{notebook_id}/export": {
         parameters: {
             query?: never;
@@ -3533,6 +3881,52 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/notebooks/{notebook_id}/featured": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Feature Notebook
+         * @description Show the notebook to everyone on this instance (read-only), or stop.
+         */
+        put: operations["feature_notebook_api_notebooks__notebook_id__featured_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/notebooks/{notebook_id}/gallery": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Notebook Gallery */
+        get: operations["get_notebook_gallery_api_notebooks__notebook_id__gallery_get"];
+        put?: never;
+        /**
+         * Publish To Gallery
+         * @description List the notebook on the public gallery page, opened through a read-only
+         *     share link of its own. Publishing again changes the title and summary.
+         */
+        post: operations["publish_to_gallery_api_notebooks__notebook_id__gallery_post"];
+        /**
+         * Unpublish From Gallery
+         * @description Take the notebook off the gallery and revoke its gallery link.
+         */
+        delete: operations["unpublish_from_gallery_api_notebooks__notebook_id__gallery_delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -3588,6 +3982,26 @@ export interface paths {
         };
         /** Get Knowledge Graph Status */
         get: operations["get_knowledge_graph_status_api_notebooks__notebook_id__knowledge_graph_status_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/notebooks/{notebook_id}/mentionable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Mentionable
+         * @description People who can see the notebook, for @mention suggestions.
+         */
+        get: operations["mentionable_api_notebooks__notebook_id__mentionable_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3654,6 +4068,50 @@ export interface paths {
          * @description Add pasted HTML or Markdown as a text source, keeping headings and links.
          */
         post: operations["paste_rich_content_api_notebooks__notebook_id__paste_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/notebooks/{notebook_id}/presence": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Presence List
+         * @description Who has the notebook open right now.
+         */
+        get: operations["presence_list_api_notebooks__notebook_id__presence_get"];
+        put?: never;
+        /**
+         * Presence Heartbeat
+         * @description This tab has the notebook open. Answers who else has.
+         */
+        post: operations["presence_heartbeat_api_notebooks__notebook_id__presence_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/notebooks/{notebook_id}/presence/leave": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Presence Leave
+         * @description This tab closed the notebook.
+         */
+        post: operations["presence_leave_api_notebooks__notebook_id__presence_leave_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3790,6 +4248,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/notebooks/{notebook_id}/usage-analytics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Notebook Usage Analytics
+         * @description Views of the notebook's links, widgets and gallery entry, who opened
+         *     it and its comment activity. The notebook's owner only.
+         */
+        get: operations["notebook_usage_analytics_api_notebooks__notebook_id__usage_analytics_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/notebooks/{notebook_id}/watchers": {
         parameters: {
             query?: never;
@@ -3855,6 +4334,155 @@ export interface paths {
          * @description Delete a note.
          */
         delete: operations["delete_note_api_notes__note_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/notes/{note_id}/collab/editors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Collab Editors
+         * @description Who is editing the note right now.
+         */
+        get: operations["collab_editors_api_notes__note_id__collab_editors_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/notes/{note_id}/collab/leave": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Collab Leave
+         * @description Leave the session (closing the stream does the same).
+         */
+        post: operations["collab_leave_api_notes__note_id__collab_leave_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/notes/{note_id}/collab/push": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Collab Push
+         * @description Send this tab's document changes and cursor to the session.
+         */
+        post: operations["collab_push_api_notes__note_id__collab_push_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/notes/{note_id}/collab/stream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Collab Stream
+         * @description Join the live session of a note: the merged document, then every
+         *     change and cursor move of the other editors, as server-sent events.
+         */
+        get: operations["collab_stream_api_notes__note_id__collab_stream_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Notifications */
+        get: operations["list_notifications_api_notifications_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/notifications/read-all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark All Read */
+        post: operations["mark_all_read_api_notifications_read_all_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/notifications/unread-count": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Unread Count */
+        get: operations["unread_count_api_notifications_unread_count_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/notifications/{notification_id}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark Read */
+        post: operations["mark_read_api_notifications__notification_id__read_post"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -4490,6 +5118,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/shared-items/{kind}/{item_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Sharing
+         * @description How an item is shared, and what the caller may do with it.
+         */
+        get: operations["get_sharing_api_shared_items__kind___item_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/shared-items/{kind}/{item_id}/copy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Copy Item
+         * @description A private copy of an item the caller can see, owned by the caller.
+         */
+        post: operations["copy_item_api_shared_items__kind___item_id__copy_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/shared-items/{kind}/{item_id}/visibility": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Update Visibility
+         * @description Publish an item to everyone on the instance, or make it private again.
+         */
+        put: operations["update_visibility_api_shared_items__kind___item_id__visibility_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/shared/{token}": {
         parameters: {
             query?: never;
@@ -4863,13 +5551,13 @@ export interface paths {
         };
         /**
          * List Speaker Profiles
-         * @description List all available speaker profiles
+         * @description The caller's own speaker profiles and those shared with the instance.
          */
         get: operations["list_speaker_profiles_api_speaker_profiles_get"];
         put?: never;
         /**
          * Create Speaker Profile
-         * @description Create a new speaker profile
+         * @description Create a speaker profile, private to its creator unless published.
          */
         post: operations["create_speaker_profile_api_speaker_profiles_post"];
         delete?: never;
@@ -4888,13 +5576,13 @@ export interface paths {
         get?: never;
         /**
          * Update Speaker Profile
-         * @description Update an existing speaker profile
+         * @description Update a speaker profile (its owner; admins for the instance's own).
          */
         put: operations["update_speaker_profile_api_speaker_profiles__profile_id__put"];
         post?: never;
         /**
          * Delete Speaker Profile
-         * @description Delete a speaker profile
+         * @description Delete a speaker profile (its owner; admins may remove any)
          */
         delete: operations["delete_speaker_profile_api_speaker_profiles__profile_id__delete"];
         options?: never;
@@ -4913,7 +5601,7 @@ export interface paths {
         put?: never;
         /**
          * Duplicate Speaker Profile
-         * @description Duplicate a speaker profile
+         * @description A private copy of a speaker profile the caller can see, owned by them.
          */
         post: operations["duplicate_speaker_profile_api_speaker_profiles__profile_id__duplicate_post"];
         delete?: never;
@@ -5192,6 +5880,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/telegram/links/{telegram_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Link Telegram User
+         * @description Let an allow-listed Telegram user act as an account (ADR-045).
+         */
+        put: operations["link_telegram_user_api_telegram_links__telegram_id__put"];
+        post?: never;
+        /**
+         * Unlink Telegram User
+         * @description The Telegram user can no longer use the bot until linked again.
+         */
+        delete: operations["unlink_telegram_user_api_telegram_links__telegram_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/telegram/settings": {
         parameters: {
             query?: never;
@@ -5263,13 +5975,13 @@ export interface paths {
         };
         /**
          * Get Transformations
-         * @description Get all transformations.
+         * @description The caller's own transformations and those shared with the instance.
          */
         get: operations["get_transformations_api_transformations_get"];
         put?: never;
         /**
          * Create Transformation
-         * @description Create a new transformation.
+         * @description Create a transformation, private to its creator unless published.
          */
         post: operations["create_transformation_api_transformations_post"];
         delete?: never;
@@ -5336,13 +6048,13 @@ export interface paths {
         get: operations["get_transformation_api_transformations__transformation_id__get"];
         /**
          * Update Transformation
-         * @description Update a transformation.
+         * @description Update a transformation (its owner; admins for the instance's own).
          */
         put: operations["update_transformation_api_transformations__transformation_id__put"];
         post?: never;
         /**
          * Delete Transformation
-         * @description Delete a transformation.
+         * @description Delete a transformation (its owner; admins may remove any).
          */
         delete: operations["delete_transformation_api_transformations__transformation_id__delete"];
         options?: never;
@@ -6197,6 +6909,25 @@ export interface components {
             /** Now */
             now: string;
         };
+        /** ActivityTotals */
+        ActivityTotals: {
+            /** Active Users */
+            active_users: number;
+            /** Comments */
+            comments: number;
+            /** Gallery Views */
+            gallery_views: number;
+            /** New Notebooks */
+            new_notebooks: number;
+            /** Share Link Views */
+            share_link_views: number;
+            /** Views */
+            views: number;
+            /** Visitors */
+            visitors: number;
+            /** Widget Views */
+            widget_views: number;
+        };
         /** AddCandidatesRequest */
         AddCandidatesRequest: {
             /** Urls */
@@ -6237,6 +6968,14 @@ export interface components {
                 [key: string]: string;
             }[];
         };
+        /** AdminGalleryResponse */
+        AdminGalleryResponse: {
+            /** Entries */
+            entries?: components["schemas"]["GalleryEntry"][];
+            /** Featured */
+            featured?: components["schemas"]["FeaturedNotebook"][];
+            settings: components["schemas"]["GallerySettings"];
+        };
         /** AgentBody */
         AgentBody: {
             /** Allowed Tools */
@@ -6253,6 +6992,11 @@ export interface components {
             name?: string | null;
             /** Notebook Ids */
             notebook_ids?: string[] | null;
+            /**
+             * Visibility
+             * @description New agents only: private (default) or the instance
+             */
+            visibility?: ("private" | "instance") | null;
         };
         /** AgentResponse */
         AgentResponse: {
@@ -6286,6 +7030,7 @@ export interface components {
              * @default []
              */
             notebook_ids?: string[];
+            sharing?: components["schemas"]["LibrarySharing"] | null;
             /** Updated */
             updated?: string | null;
         };
@@ -6538,6 +7283,8 @@ export interface components {
             renderer: string;
             /** Title */
             title: string;
+            /** Visibility */
+            visibility?: ("private" | "instance") | null;
         };
         /** ArtifactTypeResponse */
         ArtifactTypeResponse: {
@@ -6563,6 +7310,7 @@ export interface components {
             prompt: string;
             /** Renderer */
             renderer: string;
+            sharing?: components["schemas"]["LibrarySharing"] | null;
             /** Title */
             title: string;
             /** Updated */
@@ -7600,6 +8348,41 @@ export interface components {
             /** Context Items */
             context_items: number;
         };
+        /** CollabLeave */
+        CollabLeave: {
+            /** Connection Id */
+            connection_id: string;
+        };
+        /** CollabOk */
+        CollabOk: {
+            /**
+             * Ok
+             * @default true
+             */
+            ok?: boolean;
+        };
+        /** CollabPush */
+        CollabPush: {
+            /**
+             * Awareness
+             * @description A y-protocols awareness update, base64
+             */
+            awareness?: string | null;
+            /** Connection Id */
+            connection_id: string;
+            /**
+             * Update
+             * @description A Yjs update (v1), base64
+             */
+            update?: string | null;
+        };
+        /** CollectionPathEntry */
+        CollectionPathEntry: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+        };
         /** CollectionResponse */
         CollectionResponse: {
             /** Description */
@@ -7610,6 +8393,16 @@ export interface components {
             name: string;
             /** Notebook Ids */
             notebook_ids?: string[];
+            /**
+             * Parent Id
+             * @description The folder this one is in (None: top level)
+             */
+            parent_id?: string | null;
+            /**
+             * Position
+             * @default 0
+             */
+            position?: number;
         };
         /** CommandJobStatusResponse */
         CommandJobStatusResponse: {
@@ -7636,6 +8429,215 @@ export interface components {
         CommandResponse: {
             /** Command Id */
             command_id?: string | null;
+        };
+        /**
+         * CommentAnchor
+         * @description The passage of a source a comment is about.
+         */
+        CommentAnchor: {
+            /** End */
+            end?: number | null;
+            /**
+             * Prefix
+             * @default
+             */
+            prefix?: string;
+            /** Quote */
+            quote: string;
+            /** Start */
+            start?: number | null;
+            /**
+             * Suffix
+             * @default
+             */
+            suffix?: string;
+        };
+        /** CommentCount */
+        CommentCount: {
+            /** Open */
+            open: number;
+            /** Target Id */
+            target_id: string;
+            /** Target Kind */
+            target_kind: string;
+            /** Total */
+            total: number;
+        };
+        /** CommentCountsResponse */
+        CommentCountsResponse: {
+            /** Counts */
+            counts: components["schemas"]["CommentCount"][];
+        };
+        /** CommentCreateRequest */
+        CommentCreateRequest: {
+            anchor?: components["schemas"]["CommentAnchor"] | null;
+            /** Body */
+            body: string;
+            /** Mentions */
+            mentions?: string[];
+            /** Target Id */
+            target_id: string;
+            /**
+             * Target Kind
+             * @enum {string}
+             */
+            target_kind: "note" | "source" | "artifact" | "chat_message";
+        };
+        /** CommentDeletedResponse */
+        CommentDeletedResponse: {
+            /**
+             * Deleted
+             * @default true
+             */
+            deleted?: boolean;
+        };
+        /** CommentPerson */
+        CommentPerson: {
+            /** Display Name */
+            display_name: string;
+            /** Id */
+            id: string;
+            /** Username */
+            username: string;
+        };
+        /** CommentReplyRequest */
+        CommentReplyRequest: {
+            /** Body */
+            body: string;
+            /** Mentions */
+            mentions?: string[];
+        };
+        /** CommentResponse */
+        CommentResponse: {
+            /** Anchor */
+            anchor?: {
+                [key: string]: unknown;
+            } | null;
+            /** Author Id */
+            author_id?: string | null;
+            /**
+             * Author Name
+             * @default
+             */
+            author_name?: string;
+            /** Body */
+            body: string;
+            /**
+             * Can Delete
+             * @default false
+             */
+            can_delete?: boolean;
+            /**
+             * Can Edit
+             * @default false
+             */
+            can_edit?: boolean;
+            /** Created */
+            created?: string | null;
+            /** Edited At */
+            edited_at?: string | null;
+            /** Id */
+            id: string;
+            /**
+             * Is Mine
+             * @default false
+             */
+            is_mine?: boolean;
+            /** Mentions */
+            mentions?: components["schemas"]["CommentPerson"][];
+            /** Notebook Id */
+            notebook_id: string;
+            /** Parent Id */
+            parent_id?: string | null;
+            /**
+             * Resolved
+             * @default false
+             */
+            resolved?: boolean;
+            /** Resolved At */
+            resolved_at?: string | null;
+            /** Resolved By */
+            resolved_by?: string | null;
+            /** Target Id */
+            target_id: string;
+            /** Target Kind */
+            target_kind: string;
+            /** Updated */
+            updated?: string | null;
+        };
+        /** CommentThreadListResponse */
+        CommentThreadListResponse: {
+            /** Can Comment */
+            can_comment: boolean;
+            /** Threads */
+            threads: components["schemas"]["CommentThreadResponse"][];
+        };
+        /** CommentThreadResponse */
+        CommentThreadResponse: {
+            /** Anchor */
+            anchor?: {
+                [key: string]: unknown;
+            } | null;
+            /** Author Id */
+            author_id?: string | null;
+            /**
+             * Author Name
+             * @default
+             */
+            author_name?: string;
+            /** Body */
+            body: string;
+            /**
+             * Can Delete
+             * @default false
+             */
+            can_delete?: boolean;
+            /**
+             * Can Edit
+             * @default false
+             */
+            can_edit?: boolean;
+            /** Created */
+            created?: string | null;
+            /** Edited At */
+            edited_at?: string | null;
+            /** Id */
+            id: string;
+            /**
+             * Is Mine
+             * @default false
+             */
+            is_mine?: boolean;
+            /** Mentions */
+            mentions?: components["schemas"]["CommentPerson"][];
+            /** Notebook Id */
+            notebook_id: string;
+            /** Parent Id */
+            parent_id?: string | null;
+            /** Replies */
+            replies?: components["schemas"]["CommentResponse"][];
+            /**
+             * Resolved
+             * @default false
+             */
+            resolved?: boolean;
+            /** Resolved At */
+            resolved_at?: string | null;
+            /** Resolved By */
+            resolved_by?: string | null;
+            /** Target Id */
+            target_id: string;
+            /** Target Kind */
+            target_kind: string;
+            /** Updated */
+            updated?: string | null;
+        };
+        /** CommentUpdateRequest */
+        CommentUpdateRequest: {
+            /** Body */
+            body: string;
+            /** Mentions */
+            mentions?: string[] | null;
         };
         /** ConnectorCreate */
         ConnectorCreate: {
@@ -7740,6 +8742,16 @@ export interface components {
              */
             sources?: string[];
         };
+        /** CopyResponse */
+        CopyResponse: {
+            /** Id */
+            id: string;
+            /** Kind */
+            kind: string;
+            /** Name */
+            name: string;
+            sharing: components["schemas"]["LibrarySharing"];
+        };
         /** CrawlRequest */
         CrawlRequest: {
             /**
@@ -7787,6 +8799,11 @@ export interface components {
             name: string;
             /** Notebook Ids */
             notebook_ids?: string[];
+            /**
+             * Parent Id
+             * @description Create inside this folder
+             */
+            parent_id?: string | null;
         };
         /**
          * CreateCredentialRequest
@@ -8002,6 +9019,15 @@ export interface components {
             /** Updated */
             updated: string;
         };
+        /** CurateRequest */
+        CurateRequest: {
+            /** Hidden */
+            hidden?: boolean | null;
+            /** Pinned */
+            pinned?: boolean | null;
+            /** Position */
+            position?: number | null;
+        };
         /** CurrentPasswordRequest */
         CurrentPasswordRequest: {
             /** Current Password */
@@ -8029,6 +9055,13 @@ export interface components {
              * @enum {string}
              */
             status: "online" | "offline";
+        };
+        /** DayCount */
+        DayCount: {
+            /** Count */
+            count: number;
+            /** Day */
+            day: string;
         };
         /** DefaultModelsResponse */
         DefaultModelsResponse: {
@@ -8296,6 +9329,49 @@ export interface components {
             /** Duplicates */
             duplicates?: components["schemas"]["DuplicateSourceInfo"][];
         };
+        /** DuplicateRequest */
+        DuplicateRequest: {
+            /**
+             * Include Chats
+             * @description Copy the chats you can see, with their messages
+             * @default true
+             */
+            include_chats?: boolean;
+            /** Name */
+            name?: string | null;
+        };
+        /** DuplicateResponse */
+        DuplicateResponse: {
+            /**
+             * Artifacts
+             * @default 0
+             */
+            artifacts?: number;
+            /**
+             * Chat Sessions
+             * @default 0
+             */
+            chat_sessions?: number;
+            /**
+             * Files
+             * @default 0
+             */
+            files?: number;
+            /** Name */
+            name: string;
+            /** Notebook Id */
+            notebook_id: string;
+            /**
+             * Notes
+             * @default 0
+             */
+            notes?: number;
+            /**
+             * Sources
+             * @default 0
+             */
+            sources?: number;
+        };
         /** DuplicateSourceInfo */
         DuplicateSourceInfo: {
             /** Created */
@@ -8480,6 +9556,11 @@ export interface components {
              * @description Model record ID for transcript
              */
             transcript_llm?: string | null;
+            /**
+             * Visibility
+             * @description New profiles only: private (default) or the instance
+             */
+            visibility?: ("private" | "instance") | null;
         };
         /** EpisodeProfileResponse */
         EpisodeProfileResponse: {
@@ -8501,6 +9582,7 @@ export interface components {
             num_segments: number;
             /** Outline Llm */
             outline_llm?: string | null;
+            sharing?: components["schemas"]["LibrarySharing"] | null;
             /**
              * Speaker Config
              * @description speaker_profile record ID (null when orphaned)
@@ -8579,6 +9661,40 @@ export interface components {
             selection?: {
                 [key: string]: string[];
             } | null;
+        };
+        /** FeatureRequest */
+        FeatureRequest: {
+            /** Featured */
+            featured: boolean;
+        };
+        /** FeaturedNotebook */
+        FeaturedNotebook: {
+            /**
+             * Description
+             * @default
+             */
+            description?: string;
+            /** Featured At */
+            featured_at?: string | null;
+            /** Name */
+            name: string;
+            /**
+             * Note Count
+             * @default 0
+             */
+            note_count?: number;
+            /** Notebook Id */
+            notebook_id: string;
+            /**
+             * Owner Name
+             * @default
+             */
+            owner_name?: string;
+            /**
+             * Source Count
+             * @default 0
+             */
+            source_count?: number;
         };
         /** FieldSpecResponse */
         FieldSpecResponse: {
@@ -8702,6 +9818,104 @@ export interface components {
              */
             type: "prompt" | "tool";
         };
+        /** GalleryEntry */
+        GalleryEntry: {
+            /**
+             * Hidden
+             * @default false
+             */
+            hidden?: boolean;
+            /** Id */
+            id: string;
+            /**
+             * Link Alive
+             * @default true
+             */
+            link_alive?: boolean;
+            /** Notebook Id */
+            notebook_id: string;
+            /**
+             * Notebook Name
+             * @default
+             */
+            notebook_name?: string;
+            /**
+             * Pinned
+             * @default false
+             */
+            pinned?: boolean;
+            /**
+             * Position
+             * @default 0
+             */
+            position?: number;
+            /** Published At */
+            published_at?: string | null;
+            /**
+             * Published By
+             * @default
+             */
+            published_by?: string;
+            /**
+             * Summary
+             * @default
+             */
+            summary?: string;
+            /** Title */
+            title: string;
+            /**
+             * Url Path
+             * @description The share link page of the entry (/shared/<token>)
+             */
+            url_path?: string | null;
+        };
+        /** GalleryResponse */
+        GalleryResponse: {
+            /**
+             * Can Copy
+             * @default false
+             */
+            can_copy?: boolean;
+            /** Entries */
+            entries?: components["schemas"]["GalleryEntry"][];
+            /** Featured */
+            featured?: components["schemas"]["FeaturedNotebook"][];
+            /**
+             * Is Admin
+             * @default false
+             */
+            is_admin?: boolean;
+            /**
+             * Public Enabled
+             * @default false
+             */
+            public_enabled?: boolean;
+            /**
+             * Public Title
+             * @default
+             */
+            public_title?: string;
+        };
+        /** GallerySettings */
+        GallerySettings: {
+            /**
+             * Public Enabled
+             * @default false
+             */
+            public_enabled?: boolean;
+            /**
+             * Title
+             * @default
+             */
+            title?: string;
+        };
+        /** GallerySettingsUpdate */
+        GallerySettingsUpdate: {
+            /** Public Enabled */
+            public_enabled?: boolean | null;
+            /** Title */
+            title?: string | null;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -8811,6 +10025,22 @@ export interface components {
             status?: "pending";
             /** Transformation Id */
             transformation_id: string;
+        };
+        /** InstanceActivityResponse */
+        InstanceActivityResponse: {
+            /** Active Users By Day */
+            active_users_by_day: components["schemas"]["DayCount"][];
+            /** Comments By Day */
+            comments_by_day: components["schemas"]["DayCount"][];
+            /** Days */
+            days: number;
+            /** New Notebooks By Day */
+            new_notebooks_by_day: components["schemas"]["DayCount"][];
+            /** Top Notebooks */
+            top_notebooks: components["schemas"]["TopNotebook"][];
+            totals: components["schemas"]["ActivityTotals"];
+            /** Views By Day */
+            views_by_day: components["schemas"]["DayCount"][];
         };
         /** IntegrationSettingsResponse */
         IntegrationSettingsResponse: {
@@ -9106,6 +10336,39 @@ export interface components {
             title: string;
             /** Updated */
             updated: string;
+        };
+        /**
+         * LibrarySharing
+         * @description How an item is shared, as the caller sees it.
+         */
+        LibrarySharing: {
+            /**
+             * Can Edit
+             * @default false
+             */
+            can_edit?: boolean;
+            /**
+             * Can Publish
+             * @default false
+             */
+            can_publish?: boolean;
+            /** Copied From */
+            copied_from?: string | null;
+            /**
+             * Is Mine
+             * @default false
+             */
+            is_mine?: boolean;
+            /** Owner Id */
+            owner_id?: string | null;
+            /** Owner Name */
+            owner_name?: string | null;
+            /**
+             * Visibility
+             * @default instance
+             * @enum {string}
+             */
+            visibility?: "private" | "instance";
         };
         /** LoginAccountResponse */
         LoginAccountResponse: {
@@ -9455,6 +10718,11 @@ export interface components {
             /** Enabled */
             enabled?: boolean | null;
         };
+        /** MentionableResponse */
+        MentionableResponse: {
+            /** People */
+            people: components["schemas"]["CommentPerson"][];
+        };
         /** MergeNotebookRequest */
         MergeNotebookRequest: {
             /**
@@ -9538,6 +10806,26 @@ export interface components {
             /** Success */
             success: boolean;
         };
+        /** MoveCollectionRequest */
+        MoveCollectionRequest: {
+            /**
+             * Parent Id
+             * @description The new parent folder; None moves it to the top level
+             */
+            parent_id?: string | null;
+            /** Position */
+            position?: number | null;
+        };
+        /** MoveNotebookRequest */
+        MoveNotebookRequest: {
+            /**
+             * From Collection Id
+             * @description Take the notebook out of this folder (a move, not a copy)
+             */
+            from_collection_id?: string | null;
+            /** Notebook Id */
+            notebook_id: string;
+        };
         /** NoteCreate */
         NoteCreate: {
             /**
@@ -9561,6 +10849,13 @@ export interface components {
              * @description Note title
              */
             title?: string | null;
+        };
+        /** NoteEditorInfo */
+        NoteEditorInfo: {
+            /** Name */
+            name: string;
+            /** User Id */
+            user_id?: string | null;
         };
         /** NoteResponse */
         NoteResponse: {
@@ -9711,6 +11006,32 @@ export interface components {
             /** Total */
             total: number;
         };
+        /** NotebookGalleryStatus */
+        NotebookGalleryStatus: {
+            /**
+             * Can Copy
+             * @default false
+             */
+            can_copy?: boolean;
+            /**
+             * Can Manage
+             * @default false
+             */
+            can_manage?: boolean;
+            entry?: components["schemas"]["GalleryEntry"] | null;
+            /**
+             * Featured
+             * @default false
+             */
+            featured?: boolean;
+            /** Notebook Id */
+            notebook_id: string;
+            /**
+             * Public Enabled
+             * @default false
+             */
+            public_enabled?: boolean;
+        };
         /** NotebookImportResponse */
         NotebookImportResponse: {
             /**
@@ -9858,6 +11179,94 @@ export interface components {
              * @description Name of the notebook
              */
             name?: string | null;
+        };
+        /** NotebookUsageResponse */
+        NotebookUsageResponse: {
+            /** Commenters */
+            commenters: number;
+            /** Comments By Day */
+            comments_by_day: components["schemas"]["DayCount"][];
+            /** Days */
+            days: number;
+            /** Items */
+            items: components["schemas"]["SharedItemUsage"][];
+            /** Threads */
+            threads: number;
+            /** Total Comments */
+            total_comments: number;
+            /** Total Views */
+            total_views: number;
+            /** Views By Day */
+            views_by_day: components["schemas"]["DayCount"][];
+            /** Visitors */
+            visitors: components["schemas"]["NotebookVisitor"][];
+        };
+        /** NotebookVisitor */
+        NotebookVisitor: {
+            /** First At */
+            first_at?: string | null;
+            /** Last At */
+            last_at?: string | null;
+            /** User Id */
+            user_id: string;
+            /** User Name */
+            user_name: string;
+            /** Visits */
+            visits: number;
+        };
+        /** NotificationListResponse */
+        NotificationListResponse: {
+            /** Notifications */
+            notifications: components["schemas"]["NotificationResponse"][];
+            /** Unread */
+            unread: number;
+        };
+        /** NotificationResponse */
+        NotificationResponse: {
+            /**
+             * Actor Name
+             * @default
+             */
+            actor_name?: string;
+            /** Comment Id */
+            comment_id?: string | null;
+            /** Created */
+            created?: string | null;
+            /**
+             * Excerpt
+             * @default
+             */
+            excerpt?: string;
+            /** Id */
+            id: string;
+            /** Kind */
+            kind: string;
+            /** Notebook Id */
+            notebook_id?: string | null;
+            /**
+             * Notebook Name
+             * @default
+             */
+            notebook_name?: string;
+            /**
+             * Read
+             * @default false
+             */
+            read?: boolean;
+            /** Target Id */
+            target_id?: string | null;
+            /** Target Kind */
+            target_kind?: string | null;
+            /** Thread Id */
+            thread_id?: string | null;
+        };
+        /** NotificationsMarkedResponse */
+        NotificationsMarkedResponse: {
+            /**
+             * Ok
+             * @default true
+             */
+            ok?: boolean;
         };
         /** OAuthCompleteRequest */
         OAuthCompleteRequest: {
@@ -10306,6 +11715,21 @@ export interface components {
             /** Status */
             status: string;
         };
+        /** PresenceBeat */
+        PresenceBeat: {
+            /** Client Id */
+            client_id: string;
+            /**
+             * Viewing
+             * @description The note or source open in this tab
+             */
+            viewing?: string | null;
+        };
+        /** PresenceLeave */
+        PresenceLeave: {
+            /** Client Id */
+            client_id: string;
+        };
         /** PresetInput */
         PresetInput: {
             /** Instructions */
@@ -10569,6 +11993,45 @@ export interface components {
             title: string;
             /** Welcome Message */
             welcome_message: string;
+        };
+        /** PublicGalleryEntry */
+        PublicGalleryEntry: {
+            /**
+             * Notebook Name
+             * @default
+             */
+            notebook_name?: string;
+            /**
+             * Pinned
+             * @default false
+             */
+            pinned?: boolean;
+            /**
+             * Summary
+             * @default
+             */
+            summary?: string;
+            /** Title */
+            title: string;
+            /** Url Path */
+            url_path: string;
+        };
+        /** PublicGalleryResponse */
+        PublicGalleryResponse: {
+            /** Entries */
+            entries?: components["schemas"]["PublicGalleryEntry"][];
+            /**
+             * Title
+             * @default
+             */
+            title?: string;
+        };
+        /** PublishRequest */
+        PublishRequest: {
+            /** Summary */
+            summary?: string | null;
+            /** Title */
+            title?: string | null;
         };
         /** QuizAnswer */
         QuizAnswer: {
@@ -11704,6 +13167,27 @@ export interface components {
              */
             role: "human" | "ai";
         };
+        /** SharedItemUsage */
+        SharedItemUsage: {
+            /** By Day */
+            by_day: components["schemas"]["DayCount"][];
+            /**
+             * Detail
+             * @default
+             */
+            detail?: string;
+            /** Kind */
+            kind: string;
+            /**
+             * Label
+             * @default
+             */
+            label?: string;
+            /** Target */
+            target: string;
+            /** Total */
+            total: number;
+        };
         /** SharedNote */
         SharedNote: {
             /** Content */
@@ -12143,6 +13627,11 @@ export interface components {
                 [key: string]: unknown;
             }[];
             /**
+             * Visibility
+             * @description New profiles only: private (default) or the instance
+             */
+            visibility?: ("private" | "instance") | null;
+            /**
              * Voice Model
              * @description Model record ID for TTS
              */
@@ -12156,6 +13645,7 @@ export interface components {
             id: string;
             /** Name */
             name: string;
+            sharing?: components["schemas"]["LibrarySharing"] | null;
             /** Speakers */
             speakers: {
                 [key: string]: unknown;
@@ -12386,6 +13876,11 @@ export interface components {
             /** Sources */
             sources: number;
         };
+        /** TelegramLinkRequest */
+        TelegramLinkRequest: {
+            /** User Id */
+            user_id: string;
+        };
         /** TelegramSettingsResponse */
         TelegramSettingsResponse: {
             /** Allowed User Ids */
@@ -12409,6 +13904,11 @@ export interface components {
             last_poll?: string | null;
             /** Token Hint */
             token_hint?: string | null;
+            /**
+             * User Links
+             * @default []
+             */
+            user_links?: components["schemas"]["TelegramUserLink"][];
         };
         /** TelegramSettingsUpdate */
         TelegramSettingsUpdate: {
@@ -12435,6 +13935,22 @@ export interface components {
         TelegramTokenRequest: {
             /** Token */
             token: string;
+        };
+        /** TelegramUserLink */
+        TelegramUserLink: {
+            /**
+             * Disabled
+             * @default false
+             */
+            disabled?: boolean;
+            /** Display Name */
+            display_name?: string | null;
+            /** Telegram Id */
+            telegram_id: number;
+            /** User Id */
+            user_id: string;
+            /** Username */
+            username?: string | null;
         };
         /** TestEmailRequest */
         TestEmailRequest: {
@@ -12487,6 +14003,19 @@ export interface components {
             risk: string;
             /** Unavailable Reason */
             unavailable_reason?: string | null;
+        };
+        /** TopNotebook */
+        TopNotebook: {
+            /** Comments */
+            comments: number;
+            /** Name */
+            name: string;
+            /** Notebook Id */
+            notebook_id: string;
+            /** Views */
+            views: number;
+            /** Visitors */
+            visitors: number;
         };
         /** TotpEnableRequest */
         TotpEnableRequest: {
@@ -12588,6 +14117,11 @@ export interface components {
              * @description Display title for the transformation
              */
             title: string;
+            /**
+             * Visibility
+             * @description Who may use it: only its creator (default) or everyone on the instance
+             */
+            visibility?: ("private" | "instance") | null;
         };
         /** TransformationExecuteRequest */
         TransformationExecuteRequest: {
@@ -12641,6 +14175,7 @@ export interface components {
             name: string;
             /** Prompt */
             prompt: string;
+            sharing?: components["schemas"]["LibrarySharing"] | null;
             /** Title */
             title: string;
             /** Updated */
@@ -12736,6 +14271,11 @@ export interface components {
             error?: string | null;
             /** Status */
             status: string;
+        };
+        /** UnreadCountResponse */
+        UnreadCountResponse: {
+            /** Unread */
+            unread: number;
         };
         /** UpdateCollectionRequest */
         UpdateCollectionRequest: {
@@ -13237,6 +14777,36 @@ export interface components {
              * @default 0
              */
             unsupported?: number;
+        };
+        /** Viewer */
+        Viewer: {
+            /**
+             * Is You
+             * @default false
+             */
+            is_you?: boolean;
+            /** Name */
+            name: string;
+            /**
+             * Tabs
+             * @default 1
+             */
+            tabs?: number;
+            /** User Id */
+            user_id?: string | null;
+            /**
+             * Viewing
+             * @default []
+             */
+            viewing?: string[];
+        };
+        /** VisibilityUpdate */
+        VisibilityUpdate: {
+            /**
+             * Visibility
+             * @enum {string}
+             */
+            visibility: "private" | "instance";
         };
         /** VisionOverridesBody */
         VisionOverridesBody: {
@@ -13832,6 +15402,156 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AccessKeyInfo"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    instance_activity_api_admin_activity_get: {
+        parameters: {
+            query?: {
+                days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstanceActivityResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    admin_gallery_api_admin_gallery_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminGalleryResponse"];
+                };
+            };
+        };
+    };
+    remove_entry_api_admin_gallery_entries__entry_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entry_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminGalleryResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    curate_entry_api_admin_gallery_entries__entry_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entry_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CurateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GalleryEntry"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_gallery_settings_api_admin_gallery_settings_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GallerySettingsUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GallerySettings"];
                 };
             };
             /** @description Validation Error */
@@ -17425,6 +19145,139 @@ export interface operations {
             };
         };
     };
+    move_collection_api_collections__collection_id__move_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                collection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MoveCollectionRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollectionResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    move_notebook_to_collection_api_collections__collection_id__notebooks_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                collection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MoveNotebookRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollectionResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_notebook_from_collection_api_collections__collection_id__notebooks__notebook_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                collection_id: string;
+                notebook_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeletedResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_collection_path_api_collections__collection_id__path_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                collection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollectionPathEntry"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_command_jobs_api_commands_jobs_get: {
         parameters: {
             query?: {
@@ -17541,6 +19394,169 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+        };
+    };
+    delete_comment_api_comments__comment_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                comment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommentDeletedResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    edit_comment_api_comments__comment_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                comment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CommentUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommentResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reopen_api_comments__comment_id__reopen_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                comment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommentThreadResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reply_api_comments__comment_id__replies_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                comment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CommentReplyRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommentResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    resolve_api_comments__comment_id__resolve_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                comment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommentThreadResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -18802,6 +20818,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_gallery_api_gallery_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GalleryResponse"];
+                };
+            };
+        };
+    };
+    public_gallery_api_gallery_public_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicGalleryResponse"];
                 };
             };
         };
@@ -20540,6 +22596,106 @@ export interface operations {
             };
         };
     };
+    list_comments_api_notebooks__notebook_id__comments_get: {
+        parameters: {
+            query?: {
+                target_kind?: ("note" | "source" | "artifact" | "chat_message") | null;
+                target_id?: string | null;
+            };
+            header?: never;
+            path: {
+                notebook_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommentThreadListResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_comment_api_notebooks__notebook_id__comments_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                notebook_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CommentCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommentThreadResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    comment_counts_api_notebooks__notebook_id__comments_counts_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                notebook_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommentCountsResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_notebook_syncs_api_notebooks__notebook_id__connector_syncs_get: {
         parameters: {
             query?: never;
@@ -20738,6 +22894,41 @@ export interface operations {
             };
         };
     };
+    duplicate_api_notebooks__notebook_id__duplicate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                notebook_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DuplicateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DuplicateResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     export_notebook_bundle_api_notebooks__notebook_id__export_get: {
         parameters: {
             query?: never;
@@ -20756,6 +22947,138 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    feature_notebook_api_notebooks__notebook_id__featured_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                notebook_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FeatureRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotebookGalleryStatus"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_notebook_gallery_api_notebooks__notebook_id__gallery_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                notebook_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotebookGalleryStatus"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    publish_to_gallery_api_notebooks__notebook_id__gallery_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                notebook_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PublishRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotebookGalleryStatus"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    unpublish_from_gallery_api_notebooks__notebook_id__gallery_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                notebook_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotebookGalleryStatus"];
                 };
             };
             /** @description Validation Error */
@@ -20900,6 +23223,39 @@ export interface operations {
             };
         };
     };
+    mentionable_api_notebooks__notebook_id__mentionable_get: {
+        parameters: {
+            query?: {
+                q?: string | null;
+            };
+            header?: never;
+            path: {
+                notebook_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MentionableResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     merge_notebook_api_notebooks__notebook_id__merge_post: {
         parameters: {
             query?: never;
@@ -20992,6 +23348,107 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PasteResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    presence_list_api_notebooks__notebook_id__presence_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                notebook_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Viewer"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    presence_heartbeat_api_notebooks__notebook_id__presence_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                notebook_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PresenceBeat"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Viewer"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    presence_leave_api_notebooks__notebook_id__presence_leave_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                notebook_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PresenceLeave"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollabOk"];
                 };
             };
             /** @description Validation Error */
@@ -21365,6 +23822,39 @@ export interface operations {
             };
         };
     };
+    notebook_usage_analytics_api_notebooks__notebook_id__usage_analytics_get: {
+        parameters: {
+            query?: {
+                days?: number;
+            };
+            header?: never;
+            path: {
+                notebook_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotebookUsageResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_notebook_watchers_api_notebooks__notebook_id__watchers_get: {
         parameters: {
             query?: never;
@@ -21580,6 +24070,241 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    collab_editors_api_notes__note_id__collab_editors_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                note_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NoteEditorInfo"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    collab_leave_api_notes__note_id__collab_leave_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                note_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CollabLeave"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollabOk"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    collab_push_api_notes__note_id__collab_push_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                note_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CollabPush"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollabOk"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    collab_stream_api_notes__note_id__collab_stream_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                note_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_notifications_api_notifications_get: {
+        parameters: {
+            query?: {
+                unread_only?: boolean;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationListResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    mark_all_read_api_notifications_read_all_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationsMarkedResponse"];
+                };
+            };
+        };
+    };
+    unread_count_api_notifications_unread_count_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnreadCountResponse"];
+                };
+            };
+        };
+    };
+    mark_read_api_notifications__notification_id__read_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                notification_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationsMarkedResponse"];
                 };
             };
             /** @description Validation Error */
@@ -22725,6 +25450,106 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ShareLinkInfo"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_sharing_api_shared_items__kind___item_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "agents" | "transformations" | "artifact-types" | "episode-profiles" | "speaker-profiles";
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibrarySharing"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    copy_item_api_shared_items__kind___item_id__copy_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "agents" | "transformations" | "artifact-types" | "episode-profiles" | "speaker-profiles";
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CopyResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_visibility_api_shared_items__kind___item_id__visibility_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "agents" | "transformations" | "artifact-types" | "episode-profiles" | "speaker-profiles";
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VisibilityUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibrarySharing"];
                 };
             };
             /** @description Validation Error */
@@ -24284,6 +27109,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DeletedResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    link_telegram_user_api_telegram_links__telegram_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                telegram_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TelegramLinkRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TelegramSettingsResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    unlink_telegram_user_api_telegram_links__telegram_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                telegram_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TelegramSettingsResponse"];
                 };
             };
             /** @description Validation Error */

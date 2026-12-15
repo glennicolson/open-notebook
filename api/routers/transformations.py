@@ -1,8 +1,19 @@
-from typing import List
+from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException
 from loguru import logger
 
+from api.library_access import (
+    LibrarySharing,
+    creator,
+    mark_created,
+    one_sharing,
+    require_can_create,
+    require_delete,
+    require_edit,
+    require_read,
+    visible_with_sharing,
+)
 from api.models import (
     DefaultPromptResponse,
     DefaultPromptUpdate,
@@ -12,7 +23,7 @@ from api.models import (
     TransformationResponse,
     TransformationUpdate,
 )
-from api.principal import require_admin, require_writer
+from api.principal import Principal, get_principal, require_admin, require_writer
 from open_notebook.ai.models import Model
 from open_notebook.domain.transformation import DefaultPrompts, Transformation
 from open_notebook.exceptions import InvalidInputError, OpenNotebookError
@@ -21,7 +32,9 @@ from open_notebook.graphs.transformation import graph as transformation_graph
 router = APIRouter()
 
 
-def _transformation_response(transformation: Transformation) -> TransformationResponse:
+def _transformation_response(
+    transformation: Transformation, sharing: Optional[LibrarySharing] = None
+) -> TransformationResponse:
     return TransformationResponse(
         id=transformation.id or "",
         name=transformation.name,
@@ -32,18 +45,22 @@ def _transformation_response(transformation: Transformation) -> TransformationRe
         model_id=transformation.model_id,
         created=str(transformation.created),
         updated=str(transformation.updated),
+        sharing=sharing,
     )
 
 
 @router.get("/transformations", response_model=List[TransformationResponse])
-async def get_transformations():
-    """Get all transformations."""
+async def get_transformations(principal: Principal = Depends(get_principal)):
+    """The caller's own transformations and those shared with the instance."""
     try:
         transformations = await Transformation.get_all(order_by="name asc")
-
+        sharing = await visible_with_sharing(
+            principal, "transformation", [str(t.id) for t in transformations]
+        )
         return [
-            _transformation_response(transformation)
+            _transformation_response(transformation, sharing[str(transformation.id)])
             for transformation in transformations
+            if str(transformation.id) in sharing
         ]
     except HTTPException:
         raise
@@ -59,11 +76,14 @@ async def get_transformations():
 @router.post(
     "/transformations",
     response_model=TransformationResponse,
-    dependencies=[Depends(require_admin)],
 )
-async def create_transformation(transformation_data: TransformationCreate):
-    """Create a new transformation."""
+async def create_transformation(
+    transformation_data: TransformationCreate,
+    principal: Principal = Depends(creator),
+):
+    """Create a transformation, private to its creator unless published."""
     try:
+        require_can_create(principal)
         # Reject unknown model references up front (same check as execute);
         # otherwise an invalid model_id is stored and only fails at run time.
         if transformation_data.model_id:
@@ -80,8 +100,14 @@ async def create_transformation(transformation_data: TransformationCreate):
             model_id=transformation_data.model_id,
         )
         await new_transformation.save()
+        await mark_created(
+            str(new_transformation.id), principal, transformation_data.visibility
+        )
 
-        return _transformation_response(new_transformation)
+        return _transformation_response(
+            new_transformation,
+            await one_sharing(principal, "transformation", str(new_transformation.id)),
+        )
     except HTTPException:
         raise
     except InvalidInputError as e:
@@ -101,9 +127,16 @@ async def create_transformation(transformation_data: TransformationCreate):
     # Runs a model on text the caller sends: anyone who may change things.
     dependencies=[Depends(require_writer)],
 )
-async def execute_transformation(execute_request: TransformationExecuteRequest):
+async def execute_transformation(
+    execute_request: TransformationExecuteRequest,
+    principal: Principal = Depends(get_principal),
+):
     """Execute a transformation on input text."""
     try:
+        # Someone else's private transformation is not there for the caller.
+        await require_read(
+            principal, "transformation", execute_request.transformation_id
+        )
         # Validate transformation exists
         transformation = await Transformation.get(execute_request.transformation_id)
         if not transformation:
@@ -199,14 +232,18 @@ async def update_default_prompt(prompt_update: DefaultPromptUpdate):
 @router.get(
     "/transformations/{transformation_id}", response_model=TransformationResponse
 )
-async def get_transformation(transformation_id: str):
+async def get_transformation(
+    transformation_id: str, principal: Principal = Depends(get_principal)
+):
     """Get a specific transformation by ID."""
     try:
+        # The id is checked (400 for a malformed one) before who may see it.
         transformation = await Transformation.get(transformation_id)
         if not transformation:
             raise HTTPException(status_code=404, detail="Transformation not found")
+        sharing = await one_sharing(principal, "transformation", str(transformation.id))
 
-        return _transformation_response(transformation)
+        return _transformation_response(transformation, sharing)
     except HTTPException:
         raise
     except OpenNotebookError:
@@ -221,13 +258,15 @@ async def get_transformation(transformation_id: str):
 @router.put(
     "/transformations/{transformation_id}",
     response_model=TransformationResponse,
-    dependencies=[Depends(require_admin)],
 )
 async def update_transformation(
-    transformation_id: str, transformation_update: TransformationUpdate
+    transformation_id: str,
+    transformation_update: TransformationUpdate,
+    principal: Principal = Depends(get_principal),
 ):
-    """Update a transformation."""
+    """Update a transformation (its owner; admins for the instance's own)."""
     try:
+        await require_edit(principal, "transformation", transformation_id)
         transformation = await Transformation.get(transformation_id)
         if not transformation:
             raise HTTPException(status_code=404, detail="Transformation not found")
@@ -255,7 +294,10 @@ async def update_transformation(
 
         await transformation.save()
 
-        return _transformation_response(transformation)
+        return _transformation_response(
+            transformation,
+            await one_sharing(principal, "transformation", str(transformation.id)),
+        )
     except HTTPException:
         raise
     except InvalidInputError as e:
@@ -269,12 +311,13 @@ async def update_transformation(
         )
 
 
-@router.delete(
-    "/transformations/{transformation_id}", dependencies=[Depends(require_admin)]
-)
-async def delete_transformation(transformation_id: str):
-    """Delete a transformation."""
+@router.delete("/transformations/{transformation_id}")
+async def delete_transformation(
+    transformation_id: str, principal: Principal = Depends(get_principal)
+):
+    """Delete a transformation (its owner; admins may remove any)."""
     try:
+        await require_delete(principal, "transformation", transformation_id)
         transformation = await Transformation.get(transformation_id)
         if not transformation:
             raise HTTPException(status_code=404, detail="Transformation not found")
