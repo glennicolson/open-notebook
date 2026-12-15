@@ -9,6 +9,7 @@ Nothing here reads settings. The caller must check that the sandbox is
 enabled before calling :func:`run_python`.
 """
 
+import asyncio
 import base64
 import binascii
 import hashlib
@@ -23,6 +24,7 @@ from loguru import logger
 
 from open_notebook.exceptions import (
     ConfigurationError,
+    ConflictError,
     ExternalServiceError,
     InvalidInputError,
 )
@@ -38,6 +40,15 @@ MAX_OUTPUT_CHARS = 200_000
 STARTUP_GRACE_S = 5.0
 PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
 _IMAGE_ENV = "OPEN_NOTEBOOK_SANDBOX_IMAGE"
+CONTAINER_PREFIX = "on-sandbox-"
+BUSY_MESSAGE = (
+    "Another analysis is already running in the code sandbox. Only one runs "
+    "at a time; try again when it has finished."
+)
+# One sandbox run at a time. The lock covers this process; the check for a
+# running ``on-sandbox-*`` container covers the API and the worker together.
+_RUN_LOCK = asyncio.Lock()
+_BUSY_POLL_S = 1.0
 
 
 def sandbox_image_tag() -> str:
@@ -232,6 +243,39 @@ async def _require_ready(client: DockerClient, image: str) -> None:
         )
 
 
+async def _acquire_slot(client: DockerClient, wait_s: float) -> None:
+    """Take the one sandbox slot, waiting up to ``wait_s`` seconds for it.
+
+    Raises :class:`ConflictError` (HTTP 409) when another run still holds it.
+    On success the caller owns ``_RUN_LOCK`` and must release it.
+    """
+    loop = asyncio.get_running_loop()
+    deadline = loop.time() + max(0.0, wait_s)
+    if wait_s <= 0:
+        if _RUN_LOCK.locked():
+            raise ConflictError(BUSY_MESSAGE)
+        await _RUN_LOCK.acquire()
+    else:
+        try:
+            await asyncio.wait_for(_RUN_LOCK.acquire(), timeout=wait_s)
+        except asyncio.TimeoutError:
+            raise ConflictError(BUSY_MESSAGE) from None
+    try:
+        # A run started by the other process (API or worker).
+        while await client.running_containers(CONTAINER_PREFIX):
+            if loop.time() >= deadline:
+                raise ConflictError(BUSY_MESSAGE)
+            await asyncio.sleep(_BUSY_POLL_S)
+    except BaseException:
+        _RUN_LOCK.release()
+        raise
+
+
+def sandbox_busy() -> bool:
+    """True while this process is running sandbox code."""
+    return _RUN_LOCK.locked()
+
+
 async def run_python(
     code: str,
     files: Dict[str, bytes],
@@ -239,9 +283,14 @@ async def run_python(
     client: Optional[DockerClient] = None,
     limits: Optional[SandboxLimits] = None,
     image: Optional[str] = None,
+    wait_s: float = 0.0,
 ) -> SandboxResult:
     """Run ``code`` in a fresh sandbox container with ``files`` in
-    ``/work/input``. See the module docstring for the isolation applied."""
+    ``/work/input``. See the module docstring for the isolation applied.
+
+    Only one run happens at a time. With ``wait_s`` 0 (interactive callers) a
+    busy sandbox raises :class:`ConflictError` at once; background jobs pass a
+    wait and queue behind the running analysis."""
     limits = limits or SandboxLimits.from_env()
     if not isinstance(code, str) or not code.strip():
         raise InvalidInputError("There is no code to run.")
@@ -260,7 +309,21 @@ async def run_python(
     image = image or sandbox_image_tag()
     await _require_ready(client, image)
 
-    name = f"on-sandbox-{uuid.uuid4().hex}"
+    await _acquire_slot(client, wait_s)
+    try:
+        return await _run_in_container(client, image, limits, code, files)
+    finally:
+        _RUN_LOCK.release()
+
+
+async def _run_in_container(
+    client: DockerClient,
+    image: str,
+    limits: SandboxLimits,
+    code: str,
+    files: Dict[str, bytes],
+) -> SandboxResult:
+    name = f"{CONTAINER_PREFIX}{uuid.uuid4().hex}"
     payload = json.dumps(
         {
             "code": code,

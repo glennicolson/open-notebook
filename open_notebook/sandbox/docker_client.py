@@ -102,6 +102,29 @@ class DockerClient:
             return False
         return code == 0
 
+    async def running_containers(self, name_prefix: str) -> List[str]:
+        """Names of running containers whose name starts with ``name_prefix``.
+
+        Empty when Docker cannot be asked (missing binary, no daemon).
+        """
+        try:
+            code, out, _ = await self._exec(
+                [
+                    "ps",
+                    "--filter",
+                    f"name=^{name_prefix}",
+                    "--format",
+                    "{{.Names}}",
+                ],
+                timeout=10.0,
+            )
+        except (OSError, asyncio.TimeoutError):
+            return []
+        if code != 0:
+            return []
+        names = out.decode("utf-8", "replace").split()
+        return [n for n in names if n.startswith(name_prefix)]
+
     async def build(self, context_dir: str, tag: str, timeout: float = 1200) -> str:
         """Build ``context_dir`` as ``tag``; returns the tail of the build log.
 

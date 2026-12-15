@@ -542,6 +542,9 @@ def describe_table_file(name: str, path: Path) -> str:
 # --- data analysis ------------------------------------------------------------
 
 MAX_ANALYSIS_INPUT_BYTES = 20 * 1024 * 1024
+# A Studio analysis runs as a background job, so it queues behind another
+# sandbox run (one at a time) for up to this long instead of failing.
+ANALYSIS_QUEUE_WAIT_S = 600.0
 
 
 async def produce_analysis(ctx: ProduceContext) -> Produced:
@@ -572,7 +575,9 @@ async def produce_analysis(ctx: ProduceContext) -> Produced:
 
     await ctx.progress("code", 0, 2)
     code_json = json.loads(await ctx.generate(context=context, require_sources=False))
-    result = await run_python(str(code_json.get("code") or ""), payload)
+    result = await run_python(
+        str(code_json.get("code") or ""), payload, wait_s=ANALYSIS_QUEUE_WAIT_S
+    )
     attempts = 1
     if not result.ok and not result.timed_out:
         # One repair: the model sees its code and what went wrong.
@@ -589,7 +594,9 @@ async def produce_analysis(ctx: ProduceContext) -> Produced:
             require_sources=False,
         )
         code_json = json.loads(repaired)
-        result = await run_python(str(code_json.get("code") or ""), payload)
+        result = await run_python(
+            str(code_json.get("code") or ""), payload, wait_s=ANALYSIS_QUEUE_WAIT_S
+        )
         attempts = 2
     await ctx.progress("explain", 2, 2)
     explanation = await _explain(ctx, question, result)

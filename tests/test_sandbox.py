@@ -19,6 +19,7 @@ import pytest
 
 from open_notebook.exceptions import (
     ConfigurationError,
+    ConflictError,
     ExternalServiceError,
     InvalidInputError,
 )
@@ -419,6 +420,63 @@ def test_runner_caps_output_and_ignores_fake_result_lines(tmp_path):
     assert len(res["stdout"]) < 11_000
 
 
+# --- one run at a time ---------------------------------------------------------
+
+
+class BusyDocker(FakeDocker):
+    """A fake whose ``docker ps`` shows another process's sandbox for a while."""
+
+    def __init__(self, busy_checks: int, **kwargs: Any) -> None:
+        super().__init__(**kwargs)
+        self.busy_checks = busy_checks
+
+    async def running_containers(self, name_prefix: str) -> List[str]:
+        assert name_prefix == service.CONTAINER_PREFIX
+        if self.busy_checks > 0:
+            self.busy_checks -= 1
+            return ["on-sandbox-other"]
+        return []
+
+
+@pytest.mark.asyncio
+async def test_a_busy_sandbox_is_a_conflict_for_interactive_callers():
+    fake = BusyDocker(busy_checks=10, result=RunResult(0, result_line(), b"", False))
+    with pytest.raises(ConflictError, match="one runs at a time"):
+        await run_python("print(1)", {}, client=fake)
+    assert fake.run_calls == []
+    assert not service.sandbox_busy()
+
+
+@pytest.mark.asyncio
+async def test_background_callers_queue_for_the_sandbox(monkeypatch):
+    monkeypatch.setattr(service, "_BUSY_POLL_S", 0.01)
+    fake = BusyDocker(busy_checks=2, result=RunResult(0, result_line(), b"", False))
+    res = await run_python("print(1)", {}, client=fake, wait_s=5)
+    assert res.ok and len(fake.run_calls) == 1
+    assert not service.sandbox_busy()
+
+
+@pytest.mark.asyncio
+async def test_a_second_run_in_the_same_process_is_refused():
+    import asyncio
+
+    release = asyncio.Event()
+
+    class SlowDocker(FakeDocker):
+        async def run(self, args, stdin, timeout, **kwargs) -> RunResult:  # type: ignore[override]
+            await release.wait()
+            return RunResult(0, result_line(), b"", False)
+
+    first = asyncio.create_task(run_python("print(1)", {}, client=SlowDocker()))
+    await asyncio.sleep(0.01)
+    assert service.sandbox_busy()
+    with pytest.raises(ConflictError):
+        await run_python("print(2)", {}, client=SlowDocker())
+    release.set()
+    assert (await first).ok
+    assert not service.sandbox_busy()
+
+
 # --- real container ---------------------------------------------------------------
 
 
@@ -498,3 +556,49 @@ async def test_real_container_timeout_kills_and_removes_container():
         timeout=10,
     )
     assert left.stdout.strip() == ""
+
+
+def _sandbox_image_ready() -> bool:
+    docker = os.environ.get("DOCKER_BIN") or "docker"
+    try:
+        proc = subprocess.run(
+            [docker, "image", "inspect", sandbox_image_tag()],
+            capture_output=True,
+            timeout=10,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    return proc.returncode == 0
+
+
+@pytest.mark.skipif(
+    not _sandbox_image_ready(),
+    reason="The sandbox image is not built (Settings → Studio outputs builds it)",
+)
+@pytest.mark.asyncio
+async def test_real_sandbox_image_runs_pandas_and_draws_a_chart():
+    code = (
+        "import pandas as pd\n"
+        "import matplotlib\n"
+        "matplotlib.use('Agg')\n"
+        "import matplotlib.pyplot as plt\n"
+        "df = pd.read_csv('input/data.csv')\n"
+        "totals = df.groupby('region')['amount'].sum()\n"
+        "print(totals.to_dict())\n"
+        "totals.plot(kind='bar')\n"
+        "plt.savefig('chart.png')\n"
+        "result_table = [['region', 'amount'], *map(list, totals.items())]\n"
+    )
+    res = await run_python(
+        code,
+        {"data.csv": b"region,amount\nnorth,3\nsouth,5\nnorth,4\n"},
+        limits=SandboxLimits(timeout_s=60),
+    )
+    assert res.ok, (res.error, res.stderr)
+    assert res.stdout.strip() == "{'north': 7, 'south': 5}"
+    assert list(res.images) == ["chart.png"]
+    assert res.images["chart.png"].startswith(b"\x89PNG")
+    assert res.table == {
+        "columns": ["region", "amount"],
+        "rows": [["north", "7"], ["south", "5"]],
+    }

@@ -2,17 +2,20 @@
 
 from open_notebook.sandbox.docker_client import DockerClient, DockerError, RunResult
 from open_notebook.sandbox.service import (
+    BUSY_MESSAGE,
     SANDBOX_IMAGE_DIR,
     SandboxLimits,
     SandboxResult,
     build_run_args,
     build_sandbox_image,
     run_python,
+    sandbox_busy,
     sandbox_image_tag,
     sandbox_status,
 )
 
 __all__ = [
+    "BUSY_MESSAGE",
     "DockerClient",
     "DockerError",
     "RunResult",
@@ -22,6 +25,7 @@ __all__ = [
     "build_run_args",
     "build_sandbox_image",
     "run_python",
+    "sandbox_busy",
     "sandbox_image_tag",
     "sandbox_status",
 ]

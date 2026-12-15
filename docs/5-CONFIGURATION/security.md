@@ -558,7 +558,7 @@ The threat model: the code may try to read your other data, reach your network o
 | Processes | 64 (`--pids-limit`), so a fork bomb stops there |
 | Time | 60 seconds (`OPEN_NOTEBOOK_SANDBOX_TIMEOUT`, 5–600), plus a few seconds to start the container; then the container is killed and removed |
 | Input size | 20 MB of selected files per run; the code itself at most 100 KB |
-| Output | Printed text and errors are cut at 200,000 characters each; at most 4 PNG charts of 5 MB each (anything that is not a real PNG is dropped); a result table of at most 200 rows |
+| Output | Printed text and errors are cut at 200,000 characters each; at most 4 PNG charts of 5 MB each (anything that is not a real PNG is dropped; in the agent chat, charts over 3 MB are not shown); a result table of at most 200 rows |
 
 Out-of-range values in the variables above are clamped to the range, and invalid ones are ignored.
 
@@ -583,7 +583,7 @@ Prefer one of these:
 
 If you can do neither, leave the feature off.
 
-The analysis itself runs from the background worker, so the worker (not only the API) needs Docker access. Runs are not queued against each other: several analyses at once start several containers.
+Studio analyses run from the background worker and the agents' **Run data analysis** tool runs from the API, so both processes need Docker access. **One run at a time**: while a sandbox container is running (started by either process), a Studio analysis waits for up to 10 minutes and then fails with a message, and an agent's analysis is refused at once with "Another analysis is already running in the code sandbox" (HTTP 409 for API callers). The Docker image ships only the `docker` client (`docker-cli`), never a daemon; point `DOCKER_HOST` at one of the hosts above.
 
 ## Interactive pages from the Studio
 
