@@ -149,7 +149,7 @@ export default function NotebookPage() {
   if (!notebook) {
     return (
       <AppShell>
-        <div className="p-6">
+        <div className="p-4 sm:p-6">
           <h1 className="text-2xl font-bold mb-4">{t('notebooks.notFound')}</h1>
           <p className="text-muted-foreground">{t('notebooks.notFoundDesc')}</p>
           <Button asChild variant="outline" className="mt-4">

@@ -4328,6 +4328,269 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/voice/podcasts/{episode_id}/ask": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask The Hosts
+         * @description The hosts answer a listener's question, grounded in the episode's
+         *     material. The browser then speaks each line with /speak below.
+         */
+        post: operations["ask_the_hosts_api_voice_podcasts__episode_id__ask_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/voice/podcasts/{episode_id}/speak": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Speak As Host
+         * @description Speak one line in a host's voice.
+         */
+        post: operations["speak_as_host_api_voice_podcasts__episode_id__speak_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/voice/recordings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Recordings */
+        get: operations["get_recordings_api_voice_recordings_get"];
+        put?: never;
+        /**
+         * Start Recording
+         * @description Start a browser recording; its audio follows in parts.
+         */
+        post: operations["start_recording_api_voice_recordings_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/voice/recordings/upload": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload Recording
+         * @description Transcribe a recording made elsewhere (a meeting, a lecture).
+         */
+        post: operations["upload_recording_api_voice_recordings_upload_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/voice/recordings/{recording_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Recording */
+        get: operations["get_recording_api_voice_recordings__recording_id__get"];
+        put?: never;
+        post?: never;
+        /**
+         * Remove Recording
+         * @description Discard a recording and its audio. A source or note it already made
+         *     stays in the notebook.
+         */
+        delete: operations["remove_recording_api_voice_recordings__recording_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/voice/recordings/{recording_id}/finish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Finish Recording
+         * @description The recording has ended: transcribe it in the background.
+         */
+        post: operations["finish_recording_api_voice_recordings__recording_id__finish_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/voice/recordings/{recording_id}/parts/{index}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Upload Part
+         * @description Store one part of a running recording. Resending an index replaces it.
+         */
+        put: operations["upload_part_api_voice_recordings__recording_id__parts__index__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/voice/recordings/{recording_id}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Retry Recording */
+        post: operations["retry_recording_api_voice_recordings__recording_id__retry_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/voice/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Settings */
+        get: operations["get_settings_api_voice_settings_get"];
+        /** Update Settings */
+        put: operations["update_settings_api_voice_settings_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/voice/speak": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Speak
+         * @description Speak a piece of text with the default text-to-speech model. The
+         *     browser sends a long reply sentence by sentence, so playback starts
+         *     after the first one.
+         */
+        post: operations["speak_api_voice_speak_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/voice/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Voice Status
+         * @description Which speech models are set, whether local-only mode is on, and the
+         *     limits the browser should keep to.
+         */
+        get: operations["voice_status_api_voice_status_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/voice/transcribe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Transcribe
+         * @description Turn a short recording (a dictated message or question) into text.
+         */
+        post: operations["transcribe_api_voice_transcribe_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/voice/voices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Voices
+         * @description Voices the default text-to-speech model offers (empty when it cannot
+         *     list them; any voice name can still be typed in).
+         */
+        get: operations["get_voices_api_voice_voices_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/watchers/options": {
         parameters: {
             query?: never;
@@ -4971,6 +5234,18 @@ export interface components {
             /** Title */
             title: string;
         };
+        /** AskHostsRequest */
+        AskHostsRequest: {
+            /** Language */
+            language?: string | null;
+            /** Question */
+            question: string;
+        };
+        /** AskHostsResponse */
+        AskHostsResponse: {
+            /** Lines */
+            lines: components["schemas"]["HostLineResponse"][];
+        };
         /** AskRequest */
         AskRequest: {
             /**
@@ -5175,6 +5450,42 @@ export interface components {
              * @default false
              */
             force?: boolean;
+        };
+        /** Body_transcribe_api_voice_transcribe_post */
+        Body_transcribe_api_voice_transcribe_post: {
+            /** Audio */
+            audio: string;
+            /** Language */
+            language?: string | null;
+        };
+        /** Body_upload_part_api_voice_recordings__recording_id__parts__index__put */
+        Body_upload_part_api_voice_recordings__recording_id__parts__index__put: {
+            /** Audio */
+            audio: string;
+            /** Duration Seconds */
+            duration_seconds?: number | null;
+            /** Start Seconds */
+            start_seconds: number;
+        };
+        /** Body_upload_recording_api_voice_recordings_upload_post */
+        Body_upload_recording_api_voice_recordings_upload_post: {
+            /** File */
+            file: string;
+            /**
+             * Kind
+             * @default meeting
+             * @enum {string}
+             */
+            kind?: "meeting" | "note";
+            /** Language */
+            language?: string | null;
+            /** Notebook Id */
+            notebook_id: string;
+            /**
+             * Title
+             * @default
+             */
+            title?: string;
         };
         /** BriefingResponse */
         BriefingResponse: {
@@ -6706,6 +7017,20 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
+        /** HostLineResponse */
+        HostLineResponse: {
+            /** Speaker */
+            speaker: string;
+            /** Text */
+            text: string;
+        };
+        /** HostSpeakRequest */
+        HostSpeakRequest: {
+            /** Speaker */
+            speaker: string;
+            /** Text */
+            text: string;
+        };
         /** ImageSettingsResponse */
         ImageSettingsResponse: {
             /** Image Description Model */
@@ -8214,6 +8539,70 @@ export interface components {
              */
             type: "notebook" | "source";
         };
+        /** RecordingCreate */
+        RecordingCreate: {
+            /**
+             * Kind
+             * @default meeting
+             * @enum {string}
+             */
+            kind?: "meeting" | "note";
+            /** Language */
+            language?: string | null;
+            /** Mime Type */
+            mime_type?: string | null;
+            /** Notebook Id */
+            notebook_id: string;
+            /**
+             * Title
+             * @default
+             */
+            title?: string;
+        };
+        /** RecordingFinish */
+        RecordingFinish: {
+            /** Duration Seconds */
+            duration_seconds?: number | null;
+        };
+        /** RecordingResponse */
+        RecordingResponse: {
+            /** Bytes */
+            bytes: number;
+            /** Command Id */
+            command_id?: string | null;
+            /** Created */
+            created?: string | null;
+            /** Duration Seconds */
+            duration_seconds?: number | null;
+            /** Error Message */
+            error_message?: string | null;
+            /** Id */
+            id: string;
+            /** Kind */
+            kind: string;
+            /** Language */
+            language?: string | null;
+            /** Note Id */
+            note_id?: string | null;
+            /** Notebook Id */
+            notebook_id?: string | null;
+            /** Part Count */
+            part_count: number;
+            /** Progress */
+            progress?: {
+                [key: string]: unknown;
+            } | null;
+            /** Received Parts */
+            received_parts: number[];
+            /** Source Id */
+            source_id?: string | null;
+            /** Status */
+            status: string;
+            /** Title */
+            title: string;
+            /** Updated */
+            updated?: string | null;
+        };
         /** RecoveryCodeSignInRequest */
         RecoveryCodeSignInRequest: {
             /**
@@ -9144,6 +9533,13 @@ export interface components {
             /** Text */
             text: string;
         };
+        /** SpeakRequest */
+        SpeakRequest: {
+            /** Text */
+            text: string;
+            /** Voice */
+            voice?: string | null;
+        };
         /** SpeakerProfileCreate */
         SpeakerProfileCreate: {
             /**
@@ -9440,6 +9836,28 @@ export interface components {
             risk: string;
             /** Unavailable Reason */
             unavailable_reason?: string | null;
+        };
+        /** TranscribeResponse */
+        TranscribeResponse: {
+            /** Duration */
+            duration?: number | null;
+            /** Language */
+            language?: string | null;
+            /** Segments */
+            segments?: components["schemas"]["TranscriptSegmentResponse"][];
+            /** Text */
+            text: string;
+        };
+        /** TranscriptSegmentResponse */
+        TranscriptSegmentResponse: {
+            /** End */
+            end: number;
+            /** Speaker */
+            speaker?: string | null;
+            /** Start */
+            start: number;
+            /** Text */
+            text: string;
         };
         /** TransformationCreate */
         TransformationCreate: {
@@ -9978,6 +10396,78 @@ export interface components {
              * @default 0
              */
             unsupported?: number;
+        };
+        /** VoiceLimitsResponse */
+        VoiceLimitsResponse: {
+            /** Clip Max Bytes */
+            clip_max_bytes: number;
+            /** Clip Max Seconds */
+            clip_max_seconds: number;
+            /** Part Max Bytes */
+            part_max_bytes: number;
+            /** Part Seconds */
+            part_seconds: number;
+            /** Recording Max Minutes */
+            recording_max_minutes: number;
+            /** Speak Max Chars */
+            speak_max_chars: number;
+            /** Stt Chunk Seconds */
+            stt_chunk_seconds: number;
+            /** Upload Max Bytes */
+            upload_max_bytes: number;
+        };
+        /** VoiceModelInfo */
+        VoiceModelInfo: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Provider */
+            provider: string;
+        };
+        /** VoiceOption */
+        VoiceOption: {
+            /**
+             * Gender
+             * @default
+             */
+            gender?: string;
+            /** Id */
+            id: string;
+            /**
+             * Language
+             * @default
+             */
+            language?: string;
+            /** Name */
+            name: string;
+        };
+        /** VoiceSettingsBody */
+        VoiceSettingsBody: {
+            /** Stt Language */
+            stt_language?: string | null;
+            /** Tts Voice */
+            tts_voice?: string | null;
+        };
+        /** VoiceSettingsResponse */
+        VoiceSettingsResponse: {
+            /** Effective Voice */
+            effective_voice: string;
+            /** Stt Language */
+            stt_language?: string | null;
+            /** Tts Voice */
+            tts_voice?: string | null;
+        };
+        /** VoiceStatusResponse */
+        VoiceStatusResponse: {
+            limits: components["schemas"]["VoiceLimitsResponse"];
+            /**
+             * Local Only
+             * @default false
+             */
+            local_only?: boolean;
+            stt?: components["schemas"]["VoiceModelInfo"] | null;
+            tts?: components["schemas"]["VoiceModelInfo"] | null;
         };
         /** WatcherCreate */
         WatcherCreate: {
@@ -19098,6 +19588,496 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ask_the_hosts_api_voice_podcasts__episode_id__ask_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                episode_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AskHostsRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AskHostsResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    speak_as_host_api_voice_podcasts__episode_id__speak_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                episode_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HostSpeakRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "audio/mpeg": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_recordings_api_voice_recordings_get: {
+        parameters: {
+            query?: {
+                notebook_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordingResponse"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_recording_api_voice_recordings_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordingCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordingResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upload_recording_api_voice_recordings_upload_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_upload_recording_api_voice_recordings_upload_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordingResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_recording_api_voice_recordings__recording_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                recording_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordingResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_recording_api_voice_recordings__recording_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                recording_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    finish_recording_api_voice_recordings__recording_id__finish_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                recording_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordingFinish"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordingResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upload_part_api_voice_recordings__recording_id__parts__index__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                recording_id: string;
+                index: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_upload_part_api_voice_recordings__recording_id__parts__index__put"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordingResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    retry_recording_api_voice_recordings__recording_id__retry_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                recording_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordingResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_settings_api_voice_settings_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoiceSettingsResponse"];
+                };
+            };
+        };
+    };
+    update_settings_api_voice_settings_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VoiceSettingsBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoiceSettingsResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    speak_api_voice_speak_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SpeakRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "audio/mpeg": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    voice_status_api_voice_status_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoiceStatusResponse"];
+                };
+            };
+        };
+    };
+    transcribe_api_voice_transcribe_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_transcribe_api_voice_transcribe_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TranscribeResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_voices_api_voice_voices_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoiceOption"][];
                 };
             };
         };

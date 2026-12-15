@@ -1,0 +1,34 @@
+-- Migration 55: voice recordings and timestamped transcripts (ADR-040)
+--
+-- source.transcript_segments: for a source made from a recording, the
+-- transcript as a list of {start, end, text, speaker} objects (seconds from
+-- the start of the recording; speaker is NONE when the speech-to-text
+-- provider does not label speakers). The sources batch uses the same field.
+--
+-- voice_recording: a recording made in the browser (uploaded in parts while
+-- it runs) or an uploaded recording file, from the first part until it has
+-- become a source (and, for a meeting, a summary note). The audio parts live
+-- on disk under the recordings folder; `parts` lists them in order.
+
+DEFINE FIELD IF NOT EXISTS transcript_segments ON TABLE source FLEXIBLE TYPE option<array<object>>;
+
+DEFINE TABLE IF NOT EXISTS voice_recording SCHEMAFULL;
+DEFINE FIELD IF NOT EXISTS title ON TABLE voice_recording TYPE string;
+DEFINE FIELD IF NOT EXISTS kind ON TABLE voice_recording TYPE string DEFAULT "meeting";
+DEFINE FIELD IF NOT EXISTS status ON TABLE voice_recording TYPE string DEFAULT "recording";
+DEFINE FIELD IF NOT EXISTS notebook ON TABLE voice_recording TYPE option<record<notebook>>;
+DEFINE FIELD IF NOT EXISTS language ON TABLE voice_recording TYPE option<string>;
+DEFINE FIELD IF NOT EXISTS mime_type ON TABLE voice_recording TYPE option<string>;
+DEFINE FIELD IF NOT EXISTS parts ON TABLE voice_recording FLEXIBLE TYPE array<object> DEFAULT [];
+DEFINE FIELD IF NOT EXISTS bytes ON TABLE voice_recording TYPE int DEFAULT 0;
+DEFINE FIELD IF NOT EXISTS duration_seconds ON TABLE voice_recording TYPE option<float>;
+DEFINE FIELD IF NOT EXISTS source ON TABLE voice_recording TYPE option<record<source>>;
+DEFINE FIELD IF NOT EXISTS note ON TABLE voice_recording TYPE option<record<note>>;
+DEFINE FIELD IF NOT EXISTS command ON TABLE voice_recording TYPE option<string>;
+DEFINE FIELD IF NOT EXISTS progress ON TABLE voice_recording FLEXIBLE TYPE option<object>;
+DEFINE FIELD IF NOT EXISTS error_message ON TABLE voice_recording TYPE option<string>;
+DEFINE FIELD IF NOT EXISTS created_by ON TABLE voice_recording TYPE option<string>;
+DEFINE FIELD IF NOT EXISTS created ON TABLE voice_recording DEFAULT time::now() VALUE $before OR time::now();
+DEFINE FIELD IF NOT EXISTS updated ON TABLE voice_recording DEFAULT time::now() VALUE time::now();
+DEFINE INDEX IF NOT EXISTS idx_voice_recording_notebook ON TABLE voice_recording COLUMNS notebook;
+DEFINE INDEX IF NOT EXISTS idx_voice_recording_status ON TABLE voice_recording COLUMNS status;

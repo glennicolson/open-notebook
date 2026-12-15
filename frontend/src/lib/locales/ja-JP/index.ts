@@ -1,4 +1,5 @@
 import type { TranslationShape } from '../en-US';
+import { voice } from './voice';
 
 export const jaJP = {
   common: {
@@ -2333,4 +2334,5 @@ export const jaJP = {
       },
     },
   },
+  voice,
 } satisfies TranslationShape;

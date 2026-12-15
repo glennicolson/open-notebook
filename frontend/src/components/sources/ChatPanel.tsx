@@ -25,6 +25,11 @@ import { useTranslation } from '@/lib/hooks/use-translation'
 import { useModelDefaults } from '@/lib/hooks/use-models'
 import { VerifiedMarkdown } from '@/components/citations/VerifiedMarkdown'
 import type { PassageHighlight, VerificationResult } from '@/lib/types/citations'
+import { MicButton } from '@/components/voice/MicButton'
+import { AutoReadToggle } from '@/components/voice/AutoReadToggle'
+import { VoiceMode, VoiceModeButton } from '@/components/voice/VoiceMode'
+import { useAutoRead, type ReplyRef } from '@/components/voice/use-auto-read'
+import { useVoiceStore } from '@/lib/stores/voice-store'
 
 interface NotebookContextStats {
   sourcesInsights: number
@@ -123,6 +128,10 @@ export function ChatPanel({
   // once the first token lands the bubble itself is the progress indicator.
   const awaitingFirstToken =
     isStreaming && messages[messages.length - 1]?.type !== 'ai'
+
+  // The newest answer, for reading aloud and for voice mode.
+  const lastAi = [...messages].reverse().find((m) => m.type === 'ai')
+  const lastReply: ReplyRef | null = lastAi ? { id: lastAi.id, content: lastAi.content } : null
 
   return (
     <>
@@ -245,6 +254,7 @@ export function ChatPanel({
           onSendMessage={onSendMessage}
           onStop={onStop}
           isStreaming={isStreaming}
+          lastReply={lastReply}
           modelOverride={modelOverride}
           onModelChange={onModelChange}
         />
@@ -262,6 +272,7 @@ interface ChatComposerProps {
   /** Stops the in-flight answer; renders a Stop control when provided. */
   onStop?: () => void
   isStreaming: boolean
+  lastReply?: ReplyRef | null
   modelOverride?: string
   onModelChange?: (model?: string) => void
 }
@@ -270,12 +281,16 @@ function ChatComposer({
   onSendMessage,
   onStop,
   isStreaming,
+  lastReply = null,
   modelOverride,
   onModelChange
 }: ChatComposerProps) {
   const { t } = useTranslation()
   const chatInputId = useId()
   const [input, setInput] = useState('')
+  const [voiceMode, setVoiceMode] = useState(false)
+  const autoSend = useVoiceStore((s) => s.autoSend && s.hasHydrated)
+  useAutoRead(lastReply, isStreaming, voiceMode)
 
   // Without a default chat model or a per-session override the request can
   // only fail, so don't offer it (Ask does the same). Unknown while loading.
@@ -295,6 +310,17 @@ function ChatComposer({
         setInput(currentInput => currentInput || message)
       }
     }
+  }
+
+  // Dictated text goes into the box, or is sent at once when auto-send is on.
+  const handleDictation = (text: string) => {
+    if (autoSend && !isStreaming && !noChatModel) {
+      void onSendMessage(text, modelOverride).then((sent) => {
+        if (!sent) setInput((current) => current || text)
+      })
+      return
+    }
+    setInput((current) => (current.trim() ? `${current.trimEnd()} ${text}` : text))
   }
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
@@ -330,6 +356,19 @@ function ChatComposer({
         <p className="text-xs text-muted-foreground" role="status">{t('chat.noChatModel')}</p>
       )}
 
+      {voiceMode ? (
+        <VoiceMode
+          onAsk={(question) => onSendMessage(question, modelOverride)}
+          lastReply={lastReply}
+          isStreaming={isStreaming}
+          onEnd={() => setVoiceMode(false)}
+        />
+      ) : (
+        <div className="flex justify-end -mb-1">
+          <AutoReadToggle />
+        </div>
+      )}
+
       <div className="flex gap-2 items-end min-w-0">
         <Textarea
           id={chatInputId}
@@ -344,6 +383,12 @@ function ChatComposer({
           className="flex-1 min-h-[40px] max-h-[100px] resize-none py-2 px-3 min-w-0"
           rows={1}
         />
+        {!voiceMode && (
+          <>
+            <MicButton onText={handleDictation} disabled={noChatModel} />
+            <VoiceModeButton onClick={() => setVoiceMode(true)} disabled={noChatModel} />
+          </>
+        )}
         {isStreaming && onStop ? (
           <Button
             onClick={onStop}
@@ -425,6 +470,7 @@ const ChatMessage = memo(function ChatMessage({
           <MessageActions
             content={message.content}
             notebookId={notebookId}
+            speakOwner={`reply:${message.id}`}
           />
         )}
       </div>

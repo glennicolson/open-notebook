@@ -49,6 +49,7 @@ from .living_commands import (
 from .output_commands import build_sandbox_image_command
 from .podcast_commands import generate_podcast_command
 from .source_commands import process_source_command
+from .voice_commands import process_voice_recording_command
 
 if heartbeat_enabled():
     start_worker_heartbeat()
@@ -64,6 +65,7 @@ __all__ = [
     "create_backup_command",
     "generate_podcast_command",
     "process_source_command",
+    "process_voice_recording_command",
     # Watchers, briefings and source discovery
     "run_watcher_command",
     "run_briefing_command",

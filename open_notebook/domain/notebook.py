@@ -488,8 +488,9 @@ class Source(ObjectModel):
     origin: Optional[Dict[str, Any]] = None
     # SHA-256 of full_text after the last extraction.
     content_hash: Optional[str] = None
-    # Timestamped transcript segments ({start, end, text}, seconds) when the
-    # speech-to-text provider returned them.
+    # Timestamped transcript segments, in seconds from the start:
+    # [{start, end, text, speaker?}, ...]. Written when the speech-to-text
+    # provider returns timed segments and for sources made from a recording.
     transcript_segments: Optional[List[Dict[str, Any]]] = None
     # Record id of the user who added the source, when accounts are on.
     created_by: Optional[str] = None

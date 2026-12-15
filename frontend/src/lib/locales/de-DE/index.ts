@@ -1,4 +1,5 @@
 import type { TranslationShape } from '../en-US';
+import { voice } from './voice';
 
 // German locale.
 // Translate values only; do not change keys, placeholders or structure.
@@ -2336,4 +2337,5 @@ export const deDE = {
       },
     },
   },
+  voice,
 } satisfies TranslationShape;

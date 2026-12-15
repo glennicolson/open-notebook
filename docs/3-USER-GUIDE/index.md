@@ -46,6 +46,7 @@ What each feature needs:
 | [Working with Notes](working-with-notes.md) | Writing notes and saving AI answers |
 | [Search and Ask](search.md) | Text and vector search, and Ask across your knowledge base |
 | [Creating Podcasts](creating-podcasts.md) | Generating episodes, episode and speaker profiles |
+| [Voice, Mobile and Quick Capture](voice-and-mobile.md) | Dictation, spoken answers, voice mode, Ask the hosts, meeting recorder, installing the app, sharing to it |
 | [Subscribe in a Podcast App](podcast-feed.md) | The private podcast feed, replacing and turning off its link |
 | [Working Across Notebooks](working-across-notebooks.md) | Tags, collections, Library chat over several notebooks, merging notebooks |
 | [Moving Notebooks In and Out](portable-notebooks.md) | Exporting a notebook as a zip, importing bundles and files from other tools |

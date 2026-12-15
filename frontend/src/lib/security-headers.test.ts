@@ -26,7 +26,9 @@ describe('SECURITY_HEADERS', () => {
       expect(policy).not.toContain(`${feature}=`)
     }
     expect(policy).toContain('camera=()')
-    expect(policy).toContain('microphone=()')
+    // Only this site's own pages may use the microphone (voice input).
+    expect(policy).toContain('microphone=(self)')
+    expect(policy).toContain('geolocation=()')
   })
 
   it('has no script policy that would block the inline scripts the app streams', () => {

@@ -78,6 +78,7 @@ from api.routers import organization as organization_router
 from api.routers import outputs as outputs_router
 from api.routers import portability as portability_router
 from api.routers import research as research_router
+from api.routers import voice as voice_router
 from open_notebook.database.async_migrate import AsyncMigrationManager
 from open_notebook.exceptions import (
     AuthenticationError,
@@ -609,6 +610,7 @@ app.include_router(research_router.router, prefix="/api", tags=["research"])
 app.include_router(agents_router.router, prefix="/api", tags=["agents"])
 app.include_router(mcp_servers_router.router, prefix="/api", tags=["mcp-servers"])
 app.include_router(integrations_router.router, prefix="/api", tags=["integrations"])
+app.include_router(voice_router.router, prefix="/api", tags=["voice"])
 
 
 @app.get("/")

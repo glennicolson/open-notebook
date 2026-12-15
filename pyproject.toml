@@ -75,6 +75,7 @@ dependencies = [
     # dependencies of other packages.
     "mcp>=1.30.0,<2",
     "beautifulsoup4>=4.12",
+    # (voice also uses imageio-ffmpeg, declared above by the outputs batch)
 ]
 
 [project.optional-dependencies]

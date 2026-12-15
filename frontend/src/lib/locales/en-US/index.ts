@@ -1,3 +1,5 @@
+import { voice } from './voice';
+
 export const enUS = {
   common: {
     search: "Search...",
@@ -2341,6 +2343,7 @@ export const enUS = {
       },
     },
   },
+  voice,
 }
 
 // Compile-time shape of the en-US translations. Every other locale must
