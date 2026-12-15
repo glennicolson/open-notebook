@@ -1235,6 +1235,8 @@ export const ptBR = {
     countNotFound: "Citação não encontrada: {{count}}",
     countQuotesNotFound: "Citações literais não encontradas: {{count}}",
     countUncited: "Sem citação: {{count}}",
+    countStale: "Pode estar desatualizado: {{count}}",
+    staleHint: "Pode estar desatualizado: a fonte foi atualizada depois desta resposta",
     underlineFlagged: "Sublinhar afirmações sem sustentação ou sem citação",
     statusSupported: "Verified: the cited passage supports this statement",
     statusPartial: "Partly supported by the cited passage",

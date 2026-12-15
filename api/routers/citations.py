@@ -213,7 +213,9 @@ async def lookup_verifications(request: CitationLookupRequest):
     found = await CitationVerification.find(_session_key(request.session_id), hashes)
     return CitationLookupResponse(
         results=[
-            VerificationResult(**found[digest].result) if digest in found else None
+            VerificationResult(**found[digest].verification())
+            if digest in found
+            else None
             for digest in hashes
         ]
     )
@@ -230,7 +232,7 @@ async def list_verifications(
             session_id=record.session_id,
             answer_hash=record.answer_hash,
             message_id=record.message_id,
-            result=VerificationResult(**record.result),
+            result=VerificationResult(**record.verification()),
         )
         for record in records
     ]

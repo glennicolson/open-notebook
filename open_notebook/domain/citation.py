@@ -43,6 +43,12 @@ class CitationVerification(ObjectModel):
     answer_hash: str
     message_id: Optional[str] = None
     result: Dict[str, Any]
+    # Set by re-sync (open_notebook/resync.py) when cited text changed.
+    stale_passages: Optional[List[str]] = None
+
+    def verification(self) -> Dict[str, Any]:
+        """The stored result with the passages re-sync flagged since."""
+        return {**self.result, "stale_passages": list(self.stale_passages or [])}
 
     @classmethod
     async def find(

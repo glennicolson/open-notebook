@@ -175,6 +175,48 @@ async def test_results_are_stored_per_session_and_found_by_answer_text(
 
 
 @pytest.mark.asyncio
+async def test_stale_passages_from_a_resync_reach_the_stored_results(
+    client: httpx.AsyncClient,
+):
+    from open_notebook import resync
+    from open_notebook.database.repository import repo_query
+
+    body = {"answer": ANSWER, "source_id": "source:light", "session_id": "s1"}
+    verified = (await client.post("/api/citations/verify", json=body)).json()
+    passage = next(
+        c["match"]["passage_id"]
+        for s in verified["sentences"]
+        for c in s["citations"]
+        if c.get("match")
+    )
+    assert verified["stale_passages"] == []
+    stored = await repo_query("SELECT result FROM citation_verification")
+    assert "stale_passages" not in stored[0]["result"]
+
+    # A re-sync changed the text the citation points into.
+    start, end = (int(n) for n in passage.split("#")[1].split("-"))
+    assert await resync.mark_stale_citations("source:light", [[start, end]]) == 1
+
+    lookup = await client.post(
+        "/api/citations/verifications/lookup",
+        json={"session_id": "s1", "answers": [ANSWER]},
+    )
+    assert lookup.json()["results"][0]["stale_passages"] == [passage]
+    listed = (
+        await client.get("/api/citations/verifications", params={"session_id": "s1"})
+    ).json()
+    assert listed[0]["result"]["stale_passages"] == [passage]
+
+    # Verifying again checks the current text: nothing is stale any more.
+    await client.post("/api/citations/verify", json=body)
+    lookup = await client.post(
+        "/api/citations/verifications/lookup",
+        json={"session_id": "s1", "answers": [ANSWER]},
+    )
+    assert lookup.json()["results"][0]["stale_passages"] == []
+
+
+@pytest.mark.asyncio
 async def test_deleting_the_chat_session_removes_its_verifications(
     client: httpx.AsyncClient,
 ):

@@ -1235,6 +1235,8 @@ export const frFR = {
     countNotFound: "Citation introuvable : {{count}}",
     countQuotesNotFound: "Citations textuelles introuvables : {{count}}",
     countUncited: "Sans citation : {{count}}",
+    countStale: "Peut-être obsolète : {{count}}",
+    staleHint: "Peut-être obsolète : la source a été mise à jour après cette réponse",
     underlineFlagged: "Souligner les affirmations non étayées ou sans citation",
     statusSupported: "Verified: the cited passage supports this statement",
     statusPartial: "Partly supported by the cited passage",

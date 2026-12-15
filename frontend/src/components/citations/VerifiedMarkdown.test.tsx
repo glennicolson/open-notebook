@@ -66,6 +66,21 @@ describe('VerifiedMarkdown', () => {
     expect(screen.getAllByRole('button').length).toBe(4)
   })
 
+  it('marks a citation whose passage changed after the answer as possibly out of date', () => {
+    const stale = { ...RESULT, stale_passages: ['source:light#0-52'] }
+    render(<VerifiedMarkdown markdown={markdown} result={stale} onReferenceClick={vi.fn()} />)
+    const mark = screen.getByRole('img', { name: 'citations.staleHint' })
+    expect(mark.closest('button')).toHaveTextContent('1')
+    expect(screen.getAllByTestId('citation-stale')).toHaveLength(1)
+    expect(screen.getByTestId('citation-summary')).toHaveTextContent('citations.countStale')
+  })
+
+  it('shows nothing stale without flagged passages', () => {
+    render(<VerifiedMarkdown markdown={markdown} result={RESULT} onReferenceClick={vi.fn()} />)
+    expect(screen.queryByTestId('citation-stale')).toBeNull()
+    expect(screen.getByTestId('citation-summary')).not.toHaveTextContent('citations.countStale')
+  })
+
   it('hands back the supporting passage on click, when there is one', () => {
     const onReferenceClick = vi.fn()
     render(<VerifiedMarkdown markdown={markdown} result={RESULT} onReferenceClick={onReferenceClick} />)

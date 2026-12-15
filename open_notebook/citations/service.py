@@ -150,7 +150,10 @@ async def store_verification(
     record = existing or CitationVerification(
         session_id=session_id, answer_hash=digest, result={}
     )
-    record.result = result.model_dump(mode="json")
+    # Stale flags belong to the record (set by re-sync), not to the result;
+    # a fresh verification was made against the current text, so it has none.
+    record.result = result.model_dump(mode="json", exclude={"stale_passages"})
+    record.stale_passages = []
     record.message_id = message_id
     await record.save()
     return record

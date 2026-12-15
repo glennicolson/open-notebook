@@ -1238,6 +1238,8 @@ export const deDE = {
     countNotFound: "Zitat nicht gefunden: {{count}}",
     countQuotesNotFound: "Wörtliche Zitate nicht gefunden: {{count}}",
     countUncited: "Ohne Quellenangabe: {{count}}",
+    countStale: "Möglicherweise veraltet: {{count}}",
+    staleHint: "Möglicherweise veraltet: Die Quelle wurde nach dieser Antwort aktualisiert",
     underlineFlagged: "Nicht gestützte und unbelegte Aussagen unterstreichen",
     statusSupported: "Verified: the cited passage supports this statement",
     statusPartial: "Partly supported by the cited passage",

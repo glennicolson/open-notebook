@@ -6810,6 +6810,11 @@ export interface components {
             /** Sentences */
             sentences?: components["schemas"]["SentenceVerdict"][];
             /**
+             * Stale Passages
+             * @description Passage ids (source:x#start-end) whose text changed in a re-sync after this answer: citations to them may be out of date (ADR-035)
+             */
+            stale_passages?: string[];
+            /**
              * Stored
              * @default false
              */
@@ -11835,6 +11840,11 @@ export interface components {
             passage_count?: number;
             /** Sentences */
             sentences?: components["schemas"]["SentenceVerdict"][];
+            /**
+             * Stale Passages
+             * @description Passage ids (source:x#start-end) whose text changed in a re-sync after this answer: citations to them may be out of date (ADR-035)
+             */
+            stale_passages?: string[];
             summary?: components["schemas"]["VerificationSummary"];
             /**
              * Tiers

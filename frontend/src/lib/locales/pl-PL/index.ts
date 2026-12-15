@@ -1235,6 +1235,8 @@ export const plPL = {
     countNotFound: "Nie znaleziono cytatu: {{count}}",
     countQuotesNotFound: "Nie znaleziono cytowanych fragmentów: {{count}}",
     countUncited: "Bez cytatu: {{count}}",
+    countStale: "Może być nieaktualne: {{count}}",
+    staleHint: "Może być nieaktualne: źródło zaktualizowano po tej odpowiedzi",
     underlineFlagged: "Podkreśl stwierdzenia niepotwierdzone i bez cytatu",
     statusSupported: "Verified: the cited passage supports this statement",
     statusPartial: "Partly supported by the cited passage",

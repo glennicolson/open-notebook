@@ -1236,6 +1236,8 @@ export const esES = {
     countNotFound: "Cita no encontrada: {{count}}",
     countQuotesNotFound: "Citas textuales no encontradas: {{count}}",
     countUncited: "Sin cita: {{count}}",
+    countStale: "Puede estar desactualizado: {{count}}",
+    staleHint: "Puede estar desactualizado: la fuente se actualizó después de esta respuesta",
     underlineFlagged: "Subrayar las afirmaciones sin respaldo o sin cita",
     statusSupported: "Verified: the cited passage supports this statement",
     statusPartial: "Partly supported by the cited passage",

@@ -1,9 +1,11 @@
 'use client'
 
 import { useMemo } from 'react'
+import { History } from 'lucide-react'
 
 import { CitationStatusMark } from '@/components/citations/CitationStatusMark'
 import { CitationSummary } from '@/components/citations/CitationSummary'
+import { useTranslation } from '@/lib/hooks/use-translation'
 import { MarkdownRenderer } from '@/components/ui/markdown-renderer'
 import { useCitationPrefsStore } from '@/lib/stores/citation-prefs-store'
 import type { PassageHighlight, VerificationResult } from '@/lib/types/citations'
@@ -22,6 +24,23 @@ type AnchorProps = React.AnchorHTMLAttributes<HTMLAnchorElement> & { children?: 
  * Link renderer for a verified answer: a citation is a chip with a status
  * mark, and clicking it hands back the supporting passage when one was found.
  */
+/** Marks a citation whose passage changed in a re-sync after the answer. */
+function StaleMark() {
+  const { t } = useTranslation()
+  const label = t('citations.staleHint')
+  return (
+    <span
+      role="img"
+      aria-label={label}
+      title={label}
+      data-testid="citation-stale"
+      className="ml-0.5 inline-flex size-3.5 items-center justify-center rounded-full bg-warn-tint align-text-top text-warn"
+    >
+      <History className="size-2.5" strokeWidth={3} aria-hidden="true" />
+    </span>
+  )
+}
+
 export function createVerifiedReferenceLink(onReferenceClick: VerifiedReferenceClick) {
   const VerifiedReferenceLink = ({ href, children, ...props }: AnchorProps) => {
     const reference = parseReferenceHref(href)
@@ -32,7 +51,7 @@ export function createVerifiedReferenceLink(onReferenceClick: VerifiedReferenceC
         </a>
       )
     }
-    const { status, highlight } = readCitationProps(props as Record<string, unknown>)
+    const { status, highlight, stale } = readCitationProps(props as Record<string, unknown>)
     return (
       <button
         type="button"
@@ -46,6 +65,7 @@ export function createVerifiedReferenceLink(onReferenceClick: VerifiedReferenceC
       >
         {children}
         {status && <CitationStatusMark status={status} />}
+        {stale && <StaleMark />}
       </button>
     )
   }

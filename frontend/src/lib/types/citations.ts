@@ -76,6 +76,11 @@ export interface VerificationResult {
   tiers: string[]
   passage_count: number
   notes: string[]
+  /**
+   * Passage ids (`source:x#start-end`) whose text changed in a re-sync after
+   * this answer (ADR-035): citations to them may be out of date.
+   */
+  stale_passages?: string[]
 }
 
 export interface CitationVerifyRequest {

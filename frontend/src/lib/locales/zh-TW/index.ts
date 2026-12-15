@@ -1235,6 +1235,8 @@ export const zhTW = {
     countNotFound: "找不到引用：{{count}}",
     countQuotesNotFound: "找不到引文：{{count}}",
     countUncited: "無引用：{{count}}",
+    countStale: "可能已過時：{{count}}",
+    staleHint: "可能已過時：此回答之後來源已更新",
     underlineFlagged: "為無支持和無引用的陳述加底線",
     statusSupported: "Verified: the cited passage supports this statement",
     statusPartial: "Partly supported by the cited passage",

@@ -64,6 +64,25 @@ export function codePointToUtf16Offset(text: string, codePoints: number): number
 // --- citation status ---------------------------------------------------------
 
 export const CITE_STATUS_ATTRIBUTE = 'data-cite-status'
+export const CITE_STALE_ATTRIBUTE = 'data-cite-stale'
+
+/** Whether a verdict's supporting passage changed after the answer. */
+export function isStaleVerdict(verdict: CitationVerdict, stale: ReadonlySet<string>): boolean {
+  return !!verdict.match?.passage_id && stale.has(verdict.match.passage_id)
+}
+
+/** How many citations of an answer point at text that changed since. */
+export function countStaleCitations(result?: VerificationResult | null): number {
+  const stale = new Set(result?.stale_passages ?? [])
+  if (stale.size === 0) return 0
+  let count = 0
+  for (const sentence of result?.sentences ?? []) {
+    for (const verdict of sentence.citations) {
+      if (isStaleVerdict(verdict, stale)) count += 1
+    }
+  }
+  return count
+}
 
 /**
  * Tag citation links with their verdict. The n-th link to a record gets the
@@ -73,6 +92,7 @@ export const CITE_STATUS_ATTRIBUTE = 'data-cite-status'
 export function remarkCitationStatus(result?: VerificationResult | null) {
   return (tree: MdNode): void => {
     if (!result) return
+    const stale = new Set(result.stale_passages ?? [])
     const queues = new Map<string, CitationVerdict[]>()
     for (const sentence of result.sentences) {
       for (const verdict of sentence.citations) {
@@ -86,6 +106,7 @@ export function remarkCitationStatus(result?: VerificationResult | null) {
         const verdict = queues.get(refIdFromHref(node.url) ?? '')?.shift()
         if (verdict) {
           const properties: Record<string, string> = { [CITE_STATUS_ATTRIBUTE]: verdict.status }
+          if (isStaleVerdict(verdict, stale)) properties[CITE_STALE_ATTRIBUTE] = 'true'
           const match = verdict.match
           if (match && match.located && match.kind === 'source') {
             properties['data-cite-source'] = match.parent_id || match.ref_id
@@ -106,12 +127,14 @@ export function remarkCitationStatus(result?: VerificationResult | null) {
 export function readCitationProps(props: Record<string, unknown>): {
   status: CitationStatus | null
   highlight: PassageHighlight | null
+  stale: boolean
 } {
   const status = props[CITE_STATUS_ATTRIBUTE]
   const sourceId = props['data-cite-source']
   const start = Number(props['data-cite-start'])
   const end = Number(props['data-cite-end'])
   return {
+    stale: props[CITE_STALE_ATTRIBUTE] === 'true',
     status: typeof status === 'string' ? (status as CitationStatus) : null,
     highlight:
       typeof sourceId === 'string' && Number.isFinite(start) && Number.isFinite(end) && end > start

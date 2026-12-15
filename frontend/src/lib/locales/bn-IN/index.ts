@@ -1236,6 +1236,8 @@ export const bnIN = {
     countNotFound: "উদ্ধৃতি পাওয়া যায়নি: {{count}}",
     countQuotesNotFound: "উদ্ধৃত অংশ পাওয়া যায়নি: {{count}}",
     countUncited: "উদ্ধৃতিহীন: {{count}}",
+    countStale: "পুরনো হয়ে থাকতে পারে: {{count}}",
+    staleHint: "পুরনো হয়ে থাকতে পারে: এই উত্তরের পরে উৎসটি হালনাগাদ হয়েছে",
     underlineFlagged: "অসমর্থিত ও উদ্ধৃতিহীন বিবৃতি আন্ডারলাইন করুন",
     statusSupported: "Verified: the cited passage supports this statement",
     statusPartial: "Partly supported by the cited passage",

@@ -7,6 +7,7 @@ import { useTranslation } from '@/lib/hooks/use-translation'
 import { useCitationPrefsStore } from '@/lib/stores/citation-prefs-store'
 import type { VerificationResult } from '@/lib/types/citations'
 import { cn } from '@/lib/utils'
+import { countStaleCitations } from '@/lib/utils/citation-verification'
 
 /**
  * Answer-level summary of a verification result: how many cited statements
@@ -49,6 +50,14 @@ export function CitationSummary({ result, className }: { result: VerificationRes
       key: 'quotes',
       label: t('citations.countQuotesNotFound', { count: summary.quotes_not_found }),
       tone: 'text-destructive',
+    })
+  }
+  const stale = countStaleCitations(result)
+  if (stale > 0) {
+    details.push({
+      key: 'stale',
+      label: t('citations.countStale', { count: stale }),
+      tone: 'text-warn',
     })
   }
   if (summary.uncited > 0) {

@@ -1235,6 +1235,8 @@ export const trTR = {
     countNotFound: "Alıntı bulunamadı: {{count}}",
     countQuotesNotFound: "Doğrudan alıntı bulunamadı: {{count}}",
     countUncited: "Alıntısız: {{count}}",
+    countStale: "Güncel olmayabilir: {{count}}",
+    staleHint: "Güncel olmayabilir: kaynak bu yanıttan sonra güncellendi",
     underlineFlagged: "Desteklenmeyen ve alıntısız ifadelerin altını çiz",
     statusSupported: "Verified: the cited passage supports this statement",
     statusPartial: "Partly supported by the cited passage",

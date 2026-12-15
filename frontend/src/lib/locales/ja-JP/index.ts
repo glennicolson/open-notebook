@@ -1235,6 +1235,8 @@ export const jaJP = {
     countNotFound: "引用元が見つかりません: {{count}}",
     countQuotesNotFound: "引用文が見つかりません: {{count}}",
     countUncited: "引用なし: {{count}}",
+    countStale: "古い可能性あり: {{count}}",
+    staleHint: "古い可能性があります: この回答の後にソースが更新されました",
     underlineFlagged: "裏付けや引用のない記述に下線を引く",
     statusSupported: "Verified: the cited passage supports this statement",
     statusPartial: "Partly supported by the cited passage",

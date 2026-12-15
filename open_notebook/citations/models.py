@@ -144,6 +144,13 @@ class VerificationResult(BaseModel):
     )
     passage_count: int = 0
     notes: List[str] = Field(default_factory=list)
+    stale_passages: List[str] = Field(
+        default_factory=list,
+        description=(
+            "Passage ids (source:x#start-end) whose text changed in a re-sync "
+            "after this answer: citations to them may be out of date (ADR-035)"
+        ),
+    )
 
     def citations(self) -> List[CitationVerdict]:
         return [c for s in self.sentences for c in s.citations]

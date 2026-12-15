@@ -1235,6 +1235,8 @@ export const caES = {
     countNotFound: "Citació no trobada: {{count}}",
     countQuotesNotFound: "Cites textuals no trobades: {{count}}",
     countUncited: "Sense citació: {{count}}",
+    countStale: "Pot estar desactualitzat: {{count}}",
+    staleHint: "Pot estar desactualitzat: la font s'ha actualitzat després d'aquesta resposta",
     underlineFlagged: "Subratlla les afirmacions sense suport o sense citació",
     statusSupported: "Verified: the cited passage supports this statement",
     statusPartial: "Partly supported by the cited passage",

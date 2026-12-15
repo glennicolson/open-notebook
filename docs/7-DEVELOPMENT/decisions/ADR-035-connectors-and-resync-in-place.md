@@ -45,5 +45,5 @@ Each service is a `Connector` subclass (`open_notebook/connectors/`) with `test`
 - No worker means no scheduled sync or re-sync; the panels show last results and "Sync now"/"Check for updates" still queue jobs.
 - Google's "Testing" OAuth apps expire refresh tokens after 7 days; the docs say to publish the app.
 - A re-synced source's insights describe the old text until a transformation is run again.
-- `stale_passages` is recorded but the chat UI does not yet display it.
+- `stale_passages` is stored on the verification record, not in its result: the citation API adds it to stored results, the chat marks those citations "may be out of date", and a new verification of the answer clears it.
 - Each connector has mocked-API tests; real-account behavior (rate limits, unusual content) is only as good as those mocks.

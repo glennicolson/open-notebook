@@ -1235,6 +1235,8 @@ export const ruRU = {
     countNotFound: "Источник ссылки не найден: {{count}}",
     countQuotesNotFound: "Цитаты не найдены: {{count}}",
     countUncited: "Без ссылки: {{count}}",
+    countStale: "Может быть устаревшим: {{count}}",
+    staleHint: "Может быть устаревшим: источник обновлён после этого ответа",
     underlineFlagged: "Подчёркивать неподтверждённые утверждения и утверждения без ссылок",
     statusSupported: "Verified: the cited passage supports this statement",
     statusPartial: "Partly supported by the cited passage",

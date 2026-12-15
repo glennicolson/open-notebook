@@ -82,6 +82,7 @@ describe('remarkCitationStatus', () => {
     expect(readCitationProps(links[0].data!.hProperties!)).toEqual({
       status: 'supported',
       highlight: { sourceId: 'source:a', start: 5, end: 20 },
+      stale: false,
     })
     expect(readCitationProps(links[2].data!.hProperties!).highlight).toBeNull()
   })

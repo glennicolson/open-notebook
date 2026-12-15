@@ -16,8 +16,9 @@ Each citation carries a small mark:
 | Amber warning triangle | **Partly supported.** Some of the sentence is in the cited passage; some is not, or a number differs. |
 | Red cross | **Unsupported.** No passage of the cited item matches the sentence. |
 | Grey slashed circle | **Not found.** The cited item was not in the context the model was given, so the citation cannot be checked. |
+| Amber clock (beside the other mark) | **May be out of date.** The source was [re-synced](more-ways-to-add-sources.md) after the answer and the cited passage changed. Verify the answer again to check it against the new text. |
 
-Under the answer, a summary line reads, for example, **7 of 9 cited statements verified**, followed by counts for anything flagged: partly supported, unsupported, citations not found, quotes not found, and uncited statements.
+Under the answer, a summary line reads, for example, **7 of 9 cited statements verified**, followed by counts for anything flagged: partly supported, unsupported, citations not found, quotes not found, citations that may be out of date, and uncited statements.
 
 **Underline unsupported and uncited statements** switches on a wavy underline for those sentences in the answer.
 

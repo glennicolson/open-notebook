@@ -77,7 +77,7 @@ A source that came from somewhere that can change can be checked again: a web pa
 
 A check costs as little as the origin allows: a web page is asked "changed since?" with the `ETag` / `Last-Modified` it sent last time, a folder file is compared by its hash, Zotero and connectors by the item's version. Only when something changed is the content extracted again, and only when the extracted text differs is the source updated.
 
-**An update is made in place**: the source keeps its id, its notebooks, notes that mention it and chats that cite it, and it is embedded again if it was embedded. Insights are not regenerated; run a transformation again if you want them to follow. The parts of the old text that changed are recorded, and a [verified citation](verified-citations.md) that pointed into a changed passage is recorded as possibly stale (`stale_passages` on its verification), so the passage can be flagged for checking.
+**An update is made in place**: the source keeps its id, its notebooks, notes that mention it and chats that cite it, and it is embedded again if it was embedded. Insights are not regenerated; run a transformation again if you want them to follow. The parts of the old text that changed are recorded, and a [verified citation](verified-citations.md) that pointed into a changed passage is recorded as possibly stale (`stale_passages` on its verification). The chat then marks that citation with a clock icon, **May be out of date**, and the answer's citation summary counts such citations; verifying the answer again checks it against the new text and clears the mark.
 
 Scheduled checks run in the background worker, like feeds.
 

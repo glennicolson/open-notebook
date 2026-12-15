@@ -1236,6 +1236,8 @@ export const enUS = {
     countNotFound: "Citation not found: {{count}}",
     countQuotesNotFound: "Quotes not found: {{count}}",
     countUncited: "Uncited: {{count}}",
+    countStale: "May be out of date: {{count}}",
+    staleHint: "May be out of date: the source was updated after this answer",
     underlineFlagged: "Underline unsupported and uncited statements",
     statusSupported: "Verified: the cited passage supports this statement",
     statusPartial: "Partly supported by the cited passage",

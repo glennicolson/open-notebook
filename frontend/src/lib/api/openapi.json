@@ -3488,6 +3488,14 @@
             "title": "Sentences",
             "type": "array"
           },
+          "stale_passages": {
+            "description": "Passage ids (source:x#start-end) whose text changed in a re-sync after this answer: citations to them may be out of date (ADR-035)",
+            "items": {
+              "type": "string"
+            },
+            "title": "Stale Passages",
+            "type": "array"
+          },
           "stored": {
             "default": false,
             "title": "Stored",
@@ -16298,6 +16306,14 @@
               "$ref": "#/components/schemas/SentenceVerdict"
             },
             "title": "Sentences",
+            "type": "array"
+          },
+          "stale_passages": {
+            "description": "Passage ids (source:x#start-end) whose text changed in a re-sync after this answer: citations to them may be out of date (ADR-035)",
+            "items": {
+              "type": "string"
+            },
+            "title": "Stale Passages",
             "type": "array"
           },
           "summary": {

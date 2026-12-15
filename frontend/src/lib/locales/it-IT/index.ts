@@ -1235,6 +1235,8 @@ export const itIT = {
     countNotFound: "Citazione non trovata: {{count}}",
     countQuotesNotFound: "Citazioni testuali non trovate: {{count}}",
     countUncited: "Senza citazione: {{count}}",
+    countStale: "Potrebbe non essere aggiornato: {{count}}",
+    staleHint: "Potrebbe non essere aggiornato: la fonte è stata aggiornata dopo questa risposta",
     underlineFlagged: "Sottolinea le affermazioni non supportate o senza citazione",
     statusSupported: "Verified: the cited passage supports this statement",
     statusPartial: "Partly supported by the cited passage",

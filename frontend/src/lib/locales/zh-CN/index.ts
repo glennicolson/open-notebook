@@ -1235,6 +1235,8 @@ export const zhCN = {
     countNotFound: "未找到引用：{{count}}",
     countQuotesNotFound: "未找到引文：{{count}}",
     countUncited: "无引用：{{count}}",
+    countStale: "可能已过时：{{count}}",
+    staleHint: "可能已过时：此回答之后来源已更新",
     underlineFlagged: "为无支持和无引用的陈述加下划线",
     statusSupported: "Verified: the cited passage supports this statement",
     statusPartial: "Partly supported by the cited passage",
