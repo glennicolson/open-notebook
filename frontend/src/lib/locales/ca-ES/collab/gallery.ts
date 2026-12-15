@@ -9,7 +9,7 @@ export const gallery = {
   featuredOn: "Quadern destacat per a tothom amb la sessió iniciada",
   featuredOff: "El quadern ja no està destacat",
   noFeatured: "Encara no hi ha res destacat",
-  noFeaturedHint: "Els propietaris poden destacar un quadern des del seu botó Galeria.",
+  noFeaturedHint: "Els propietaris poden destacar un quadern des del seu menú Accions, a Galeria.",
   byOwner: "De {{name}}",
   sourceCount: "Fonts: {{count}}",
   noteCount: "Notes: {{count}}",

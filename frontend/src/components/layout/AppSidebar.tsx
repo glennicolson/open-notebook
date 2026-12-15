@@ -25,92 +25,12 @@ import { ThemeToggle } from '@/components/common/ThemeToggle'
 import { LanguageToggle } from '@/components/common/LanguageToggle'
 import { LocalOnlyIndicator } from './LocalOnlyIndicator'
 import { NotificationBell } from '@/components/comments/NotificationBell'
-import type { TFunction } from 'i18next'
 import { useTranslation } from '@/lib/hooks/use-translation'
 import { Separator } from '@/components/ui/separator'
-import {
-  Sparkles,
-  Telescope,
-  Book,
-  Search,
-  Mic,
-  Bot,
-  Shuffle,
-  Settings,
-  LogOut,
-  ChevronLeft,
-  Menu,
-  FileText,
-  Plus,
-  Wrench,
-  Command,
-  Activity,
-  BarChart3,
-  ShieldCheck,
-  GraduationCap,
-  Shapes,
-  MessagesSquare,
-  Plug,
-  Inbox,
-  CircleDot,
-  Library,
-  Brain,
-  MessageSquareText,
-  UserCircle,
-  Users,
-} from 'lucide-react'
+import { Book, ChevronLeft, Command, FileText, LogOut, Menu, Mic, Plus } from 'lucide-react'
 import { useAccountRole } from '@/lib/hooks/use-accounts'
-import { LayoutGrid } from 'lucide-react'
+import { activeHref, isSettingsPath, useNavigation } from './navigation'
 import { SidebarFolders } from '@/components/folders/SidebarFolders'
-
-export const getNavigation = (t: TFunction) => [
-  {
-    title: t('navigation.collect'),
-    items: [
-      { name: t('navigation.sources'), href: '/sources', icon: FileText, iconClass: 'text-sage' },
-      { name: t('voice.nav.capture'), href: '/capture', icon: Inbox, iconClass: undefined },
-      { name: t('voice.nav.record'), href: '/record', icon: CircleDot, iconClass: undefined },
-    ],
-  },
-  {
-    title: t('navigation.process'),
-    items: [
-      { name: t('navigation.notebooks'), href: '/notebooks', icon: Book, iconClass: 'text-teal' },
-      { name: t('collab.gallery.navLabel'), href: '/gallery', icon: LayoutGrid, iconClass: undefined },
-      { name: t('navigation.askAndSearch'), href: '/search', icon: Search, iconClass: undefined },
-      { name: t('study.navTitle'), href: '/study', icon: GraduationCap, iconClass: undefined },
-      { name: t('libraryChat.navLabel'), href: '/library-chat', icon: MessagesSquare, iconClass: 'text-teal' },
-      { name: t('agents.navLabel'), href: '/agents', icon: Sparkles, iconClass: 'text-teal' },
-      { name: t('agents.researchNavLabel'), href: '/research', icon: Telescope, iconClass: undefined },
-    ],
-  },
-  {
-    title: t('navigation.create'),
-    items: [
-      { name: t('navigation.podcasts'), href: '/podcasts', icon: Mic, iconClass: 'text-mauve' },
-    ],
-  },
-  {
-    title: t('navigation.manage'),
-    items: [
-      { name: t('navigation.models'), href: '/settings/models', icon: Bot, iconClass: undefined },
-      { name: t('navigation.transformations'), href: '/transformations', icon: Shuffle, iconClass: undefined },
-      { name: t('artifacts.typesNav'), href: '/artifact-types', icon: Shapes, iconClass: undefined },
-      { name: t('clients.navLibrary'), href: '/library', icon: Library, iconClass: undefined },
-      { name: t('clients.navIntegrations'), href: '/integrations', icon: Plug, iconClass: undefined },
-      { name: t('navigation.settings'), href: '/settings', icon: Settings, iconClass: undefined },
-      { name: t('sourcesBatch.navLabel'), href: '/settings/connectors', icon: Plug, iconClass: undefined, instanceAdmin: true },
-      { name: t('chatFeatures.memory.navLabel'), href: '/settings/memory', icon: Brain, iconClass: undefined },
-      { name: t('chatFeatures.notebookSettings.navLabel'), href: '/settings/chat', icon: MessageSquareText, iconClass: undefined },
-      { name: t('accounts.navAccount'), href: '/settings/account', icon: UserCircle, iconClass: undefined, accountsOnly: true },
-      { name: t('accounts.navUsers'), href: '/settings/users', icon: Users, iconClass: undefined, adminOnly: true },
-      { name: t('usage.navLabel'), href: '/usage', icon: Activity, iconClass: undefined },
-      { name: t('collab.analytics.navLabel'), href: '/settings/activity', icon: BarChart3, iconClass: undefined, instanceAdmin: true },
-      { name: t('privacy.navLabel'), href: '/privacy', icon: ShieldCheck, iconClass: undefined, instanceAdmin: true },
-      { name: t('navigation.advanced'), href: '/advanced', icon: Wrench, iconClass: undefined },
-    ],
-  },
-] as const
 
 // The tri-hue mark recomposed in the owned palette: fern / gold / teal.
 function LogoPebbles({ className }: { className?: string }) {
@@ -127,33 +47,17 @@ type CreateTarget = 'source' | 'notebook' | 'podcast'
 
 export function AppSidebar() {
   const { t } = useTranslation()
-  const { multiUser, isAdmin, canManageInstance, canWrite } = useAccountRole()
-  // Account pages exist with accounts in the database; Users only for admins.
-  const navigation = getNavigation(t).map((section) => ({
-    ...section,
-    items: section.items.filter(
-      (item) =>
-        !(
-          ('adminOnly' in item && !isAdmin) ||
-          ('accountsOnly' in item && !multiUser) ||
-          // Instance-wide pages (connectors, privacy): admins, or no accounts.
-          ('instanceAdmin' in item && !canManageInstance)
-        )
-    ),
-  }))
+  const { canWrite } = useAccountRole()
+  const { main: navigation } = useNavigation()
   const pathname = usePathname()
   const { logout } = useAuth()
   const { isCollapsed, toggleCollapse } = useSidebarStore()
   const { openSourceDialog, openNotebookDialog, openPodcastDialog } = useCreateDialogs()
 
-  // The active item is the longest href that prefixes the current path.
-  // Longest-wins keeps `/settings` from also highlighting on `/settings/models`
-  // (the Models page is a URL child of the Settings page but a distinct item).
-  const activeHref = navigation
-    .map((section) => section.items)
-    .flat()
-    .filter((item) => pathname === item.href || pathname?.startsWith(`${item.href}/`))
-    .sort((a, b) => b.href.length - a.href.length)[0]?.href
+  // Settings has its own navigation (SettingsNav): one entry stands for all.
+  const current = isSettingsPath(pathname ?? '')
+    ? navigation.flatMap((section) => section.items).find((item) => item.href.startsWith('/settings'))?.href
+    : activeHref(navigation, pathname ?? '')
 
   const [createMenuOpen, setCreateMenuOpen] = useState(false)
   const [isMac, setIsMac] = useState(true) // Default to Mac for SSR
@@ -196,7 +100,8 @@ export function AppSidebar() {
                 variant="ghost"
                 size="sm"
                 onClick={toggleCollapse}
-                className="absolute text-sidebar-foreground hover:bg-sidebar-accent opacity-0 group-hover:opacity-100 transition-opacity"
+                className="absolute text-sidebar-foreground hover:bg-sidebar-accent opacity-0 focus-visible:opacity-100 group-hover:opacity-100 transition-opacity"
+                aria-label={t('common.expandColumn', { name: t('navigation.nav') })}
               >
                 <Menu className="h-4 w-4" />
               </Button>
@@ -215,6 +120,7 @@ export function AppSidebar() {
                 onClick={toggleCollapse}
                 className="text-sidebar-foreground hover:bg-sidebar-accent"
                 data-testid="sidebar-toggle"
+                aria-label={t('common.collapseColumn', { name: t('navigation.nav') })}
               >
                 <ChevronLeft className="h-4 w-4" />
               </Button>
@@ -311,49 +217,45 @@ export function AppSidebar() {
           {navigation.map((section, index) => (
             <div key={section.title}>
               {index > 0 && (
-                <Separator className="my-3" />
+                <Separator className="my-2.5" />
               )}
-              <div className="space-y-1">
+              <div className="space-y-0.5">
                 {!isCollapsed && (
-                  <h3 className="mb-1.5 px-3 text-[10.5px] font-bold uppercase tracking-[0.14em] text-sidebar-foreground/40">
+                  <h3 className="mb-1.5 px-3 text-[10.5px] font-bold uppercase tracking-[0.14em] text-sidebar-foreground/70">
                     {section.title}
                   </h3>
                 )}
 
                 {section.items.map((item) => {
-                  const isActive = item.href === activeHref
-                  const button = (
+                  const isActive = item.href === current
+                  const link = (
                     <Button
+                      asChild
                       variant="ghost"
                       className={cn(
-                        'w-full gap-2.5 text-[13px] font-medium text-sidebar-foreground/80 sidebar-menu-item relative',
+                        'h-8 w-full gap-2.5 text-[13px] font-medium text-sidebar-foreground/80 sidebar-menu-item relative',
                         isActive &&
                           'bg-popover font-semibold text-sidebar-foreground ring-1 ring-inset ring-border before:absolute before:-left-1.5 before:top-[7px] before:bottom-[7px] before:w-[3px] before:rounded-[2px] before:bg-fern',
                         isCollapsed ? 'justify-center px-2' : 'justify-start'
                       )}
                     >
-                      <item.icon className={cn('h-4 w-4 opacity-85', item.iconClass)} />
-                      {!isCollapsed && <span>{item.name}</span>}
+                      <Link
+                        href={item.href}
+                        aria-current={isActive ? 'page' : undefined}
+                        aria-label={isCollapsed ? item.name : undefined}
+                      >
+                        <item.icon className={cn('h-4 w-4 opacity-85', item.iconClass)} />
+                        {!isCollapsed && <span>{item.name}</span>}
+                      </Link>
                     </Button>
                   )
 
-                  if (isCollapsed) {
-                    return (
-                      <Tooltip key={item.name}>
-                        <TooltipTrigger asChild>
-                          <Link href={item.href}>
-                            {button}
-                          </Link>
-                        </TooltipTrigger>
-                        <TooltipContent side="right">{item.name}</TooltipContent>
-                      </Tooltip>
-                    )
-                  }
-
+                  if (!isCollapsed) return <div key={item.href}>{link}</div>
                   return (
-                    <Link key={item.name} href={item.href}>
-                      {button}
-                    </Link>
+                    <Tooltip key={item.href}>
+                      <TooltipTrigger asChild>{link}</TooltipTrigger>
+                      <TooltipContent side="right">{item.name}</TooltipContent>
+                    </Tooltip>
                   )
                 })}
                 {/* Nested folders under the Process section (ADR-044). */}
@@ -376,80 +278,52 @@ export function AppSidebar() {
 
           {/* Command Palette hint */}
           {!isCollapsed && (
-            <div className="px-3 py-1.5 text-xs text-sidebar-foreground/60">
-              <div className="flex items-center justify-between">
-                 <span className="flex items-center gap-1.5">
-                  <Command className="h-3 w-3" />
-                  {t('common.quickActions')}
-                </span>
-                <kbd className="pointer-events-none inline-flex h-5 select-none items-center gap-1 rounded border bg-muted px-1.5 font-mono text-[10px] font-medium text-muted-foreground">
-                  {isMac ? <span className="text-xs">⌘</span> : <span>Ctrl+</span>}K
-                </kbd>
-              </div>
-               <p className="mt-1 text-[10px] text-sidebar-foreground/40">
-                {t('common.quickActionsDesc')}
-              </p>
+            <div
+              className="flex items-center justify-between px-3 text-xs text-sidebar-foreground/70"
+              title={t('common.quickActionsDesc')}
+            >
+              <span className="flex items-center gap-1.5">
+                <Command className="h-3 w-3" />
+                {t('common.quickActions')}
+              </span>
+              <kbd className="pointer-events-none inline-flex h-5 select-none items-center gap-1 rounded border bg-muted px-1.5 font-mono text-[10px] font-medium text-muted-foreground">
+                {isMac ? <span className="text-xs">⌘</span> : <span>Ctrl+</span>}K
+              </kbd>
             </div>
           )}
 
-           <div
-            className={cn(
-              'flex flex-col gap-2',
-              isCollapsed ? 'items-center' : 'items-stretch'
-            )}
-          >
-            {isCollapsed ? (
-              <>
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <div>
-                      <ThemeToggle iconOnly />
-                    </div>
-                  </TooltipTrigger>
-                  <TooltipContent side="right">{t('common.theme')}</TooltipContent>
-                </Tooltip>
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <div>
-                      <LanguageToggle iconOnly />
-                    </div>
-                  </TooltipTrigger>
-                  <TooltipContent side="right">{t('common.language')}</TooltipContent>
-                </Tooltip>
-              </>
-            ) : (
-              <>
-                <ThemeToggle />
-                <LanguageToggle />
-              </>
-            )}
-          </div>
-
-          {isCollapsed ? (
+          <div className={cn('flex gap-1', isCollapsed && 'flex-col')}>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <div className="flex-1">
+                  <ThemeToggle iconOnly />
+                </div>
+              </TooltipTrigger>
+              <TooltipContent side={isCollapsed ? 'right' : 'top'}>{t('common.theme')}</TooltipContent>
+            </Tooltip>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <div className="flex-1">
+                  <LanguageToggle iconOnly />
+                </div>
+              </TooltipTrigger>
+              <TooltipContent side={isCollapsed ? 'right' : 'top'}>{t('common.language')}</TooltipContent>
+            </Tooltip>
             <Tooltip>
               <TooltipTrigger asChild>
                 <Button
-                  variant="outline"
-                  className="w-full justify-center sidebar-menu-item"
+                  variant="ghost"
+                  size="icon"
+                  className="h-9 w-full flex-1 sidebar-menu-item"
                   onClick={logout}
                   aria-label={t('common.signOut')}
                 >
                   <LogOut className="h-4 w-4" />
                 </Button>
               </TooltipTrigger>
-               <TooltipContent side="right">{t('common.signOut')}</TooltipContent>
+              <TooltipContent side={isCollapsed ? 'right' : 'top'}>{t('common.signOut')}</TooltipContent>
             </Tooltip>
-          ) : (
-            <Button
-              variant="outline"
-              className="w-full justify-start gap-2 sidebar-menu-item"
-              onClick={logout}
-              aria-label={t('common.signOut')}
-             >
-              <LogOut className="h-4 w-4" />
-              {t('common.signOut')}
-            </Button>
-          )}
+          </div>
         </div>
       </div>
     </TooltipProvider>

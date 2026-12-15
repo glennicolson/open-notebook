@@ -10,11 +10,11 @@ Background jobs retry transient provider errors (rate limits, provider outages) 
 
 ### "No model configured for default for type=chat"
 
-Full message: `No model configured for default for type=chat. Please go to Manage → Models and configure a default model for 'chat'.` The type can also be `transformation`, `tools` or another role.
+Full message: `No model configured for default for type=chat. Please go to Settings → Models and configure a default model for 'chat'.` The type can also be `transformation`, `tools` or another role.
 
 **Cause:** no model is assigned to that role. A fresh install has none.
 
-**Fix:** **Manage → Models → Default Model Assignments**: choose a model for each role, or click **Auto-assign Defaults**. If the lists are empty, you haven't registered models yet: follow [Connect a provider](../4-AI-PROVIDERS/index.md#connect-a-provider).
+**Fix:** **Settings → Models → Default Model Assignments**: choose a model for each role, or click **Auto-assign Defaults**. If the lists are empty, you haven't registered models yet: follow [Connect a provider](../4-AI-PROVIDERS/index.md#connect-a-provider).
 
 ### "Model is not a LanguageModel: …"
 
@@ -22,7 +22,7 @@ Full message: `Model is not a LanguageModel: <model>. Please check that the mode
 
 **Cause:** an embedding, text-to-speech or speech-to-text model is assigned to a language role (Chat, Transformation, Tools or Large Context Model). This happens when a model was registered under the wrong **Model Type**.
 
-**Fix:** assign a language model to that role. If a model is registered with the wrong type, delete it in Manage → Models and add it again with the right Model Type.
+**Fix:** assign a language model to that role. If a model is registered with the wrong type, delete it in Settings → Models and add it again with the right Model Type.
 
 ### A model that worked now fails with "model not found" or "does not exist"
 
@@ -71,7 +71,7 @@ The **Test** button on the configuration gives a more specific reason ("Cannot c
 
 **Cause:** the provider rejected the key (wrong, revoked, or for another region or project). v1.15.0 shows the same message with the outdated path "Settings -> Credentials".
 
-**Fix:** in Manage → Models, click **Test** on the provider's configuration. If it reports "Invalid API key", create a new key with the provider and edit the configuration (leave the key field blank to keep the old one; type a new one to replace it). For MiniMax and SiliconFlow, check that the key's region matches the **Base URL** ([AI Providers](../5-CONFIGURATION/ai-providers.md#minimax)).
+**Fix:** in Settings → Models, click **Test** on the provider's configuration. If it reports "Invalid API key", create a new key with the provider and edit the configuration (leave the key field blank to keep the old one; type a new one to replace it). For MiniMax and SiliconFlow, check that the key's region matches the **Base URL** ([AI Providers](../5-CONFIGURATION/ai-providers.md#minimax)).
 
 ### "Rate limit exceeded. Please wait a moment and try again."
 
@@ -89,7 +89,7 @@ Full message: `Content too large for the selected model. Try using a smaller sel
 - Use a model with a larger window. Open Notebook switches to the **Large Context Model** automatically when the content exceeds about 105,000 tokens, so assign a model with a large window to that role under Default Model Assignments.
 - Start a new chat session to drop a long history.
 
-**Ollama doesn't report this error.** When a prompt exceeds the credential's **Context Window (num_ctx)** (8192 tokens by default), Ollama silently drops the start of the prompt. Answers then ignore your sources or earlier messages. Raise **Context Window (num_ctx)** on the Ollama configuration in Manage → Models if your hardware allows; see [Ollama → Context window](../5-CONFIGURATION/ollama.md#context-window-num_ctx).
+**Ollama doesn't report this error.** When a prompt exceeds the credential's **Context Window (num_ctx)** (8192 tokens by default), Ollama silently drops the start of the prompt. Answers then ignore your sources or earlier messages. Raise **Context Window (num_ctx)** on the Ollama configuration in Settings → Models if your hardware allows; see [Ollama → Context window](../5-CONFIGURATION/ollama.md#context-window-num_ctx).
 
 ### "The request payload is too large for the AI provider"
 
@@ -113,7 +113,7 @@ The model answered with no text. Common with reasoning models that use their who
 
 ### "Encryption key not configured"
 
-Shown in **Manage → Models** and as a banner: "Set the OPEN_NOTEBOOK_ENCRYPTION_KEY environment variable…". Saving a credential fails with `Encryption key not configured. Set OPEN_NOTEBOOK_ENCRYPTION_KEY to enable storing API keys.`, and the API log shows `OPEN_NOTEBOOK_ENCRYPTION_KEY not set. API key encryption will fail until this is configured.`
+Shown in **Settings → Models** and as a banner: "Set the OPEN_NOTEBOOK_ENCRYPTION_KEY environment variable…". Saving a credential fails with `Encryption key not configured. Set OPEN_NOTEBOOK_ENCRYPTION_KEY to enable storing API keys.`, and the API log shows `OPEN_NOTEBOOK_ENCRYPTION_KEY not set. API key encryption will fail until this is configured.`
 
 **Fix:** set the key in a `.env` file next to `docker-compose.yml` (the shipped compose file reads it) and run `docker compose up -d`. Editing the `OPEN_NOTEBOOK_ENCRYPTION_KEY` line in the compose file is a valid alternative.
 
@@ -127,7 +127,7 @@ Don't keep the `change-me-to-a-secret-string` placeholder: saving a provider con
 
 ### "Decryption Error"
 
-On a credential in Manage → Models: "This credential's API key could not be decrypted. The encryption key may have changed. Delete this credential and re-create it with the correct key." The API log shows `Failed to decrypt credential <id>: Decryption failed: ...`.
+On a credential in Settings → Models: "This credential's API key could not be decrypted. The encryption key may have changed. Delete this credential and re-create it with the correct key." The API log shows `Failed to decrypt credential <id>: Decryption failed: ...`.
 
 **Cause:** `OPEN_NOTEBOOK_ENCRYPTION_KEY` is not the value the credential was saved with. Common reasons: the key was changed, a new container was created without it (for example a different compose file or a typo), or the database was restored onto an instance with another key.
 

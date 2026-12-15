@@ -304,6 +304,14 @@ export const trTR = {
     viewDocs: "Sorun giderme kılavuzu",
     dismiss: "Kapat",
   },
+  settingsNav: {
+    label: "Ayar sayfaları",
+    you: "Siz",
+    ai: "Yapay zekâ ve yanıtlar",
+    content: "İçerik",
+    connections: "Bağlantılar",
+    instance: "Bu kurulum",
+  },
   navigation: {
     collect: "Topla",
     process: "İşle",

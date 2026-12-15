@@ -10,7 +10,7 @@ With routing on, every chat question is sorted into **simple** or **complex** be
 
 ### Set it up
 
-1. Add both models in **Manage → Models** (any language models; for example a small local model as the fast one and a larger or hosted model as the strong one).
+1. Add both models in **Settings → Models** (any language models; for example a small local model as the fast one and a larger or hosted model as the strong one).
 2. In **Settings → Chat**, under model routing, choose the **fast model** and the **strong model**, pick a **classifier**, and turn routing on.
 3. Use **Test the router**: type a question and see which model it would pick and the reason. This works while routing is still off.
 

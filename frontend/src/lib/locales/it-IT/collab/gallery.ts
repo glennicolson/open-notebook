@@ -9,7 +9,7 @@ export const gallery = {
   featuredOn: "Quaderno in evidenza per tutti gli utenti connessi",
   featuredOff: "Quaderno non più in evidenza",
   noFeatured: "Ancora nulla in evidenza",
-  noFeaturedHint: "I proprietari possono mettere in evidenza un quaderno dal suo pulsante Galleria.",
+  noFeaturedHint: "I proprietari possono mettere in evidenza un quaderno dal suo menu Azioni, alla voce Galleria.",
   byOwner: "Di {{name}}",
   sourceCount: "Fonti: {{count}}",
   noteCount: "Note: {{count}}",

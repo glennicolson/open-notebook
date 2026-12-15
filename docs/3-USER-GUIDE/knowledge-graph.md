@@ -13,7 +13,7 @@ A notebook can have a knowledge graph: the people, organizations, places, concep
 What a build needs:
 
 - **Embedded sources.** The graph is built from the same passages (chunks) that vector search uses, so a source must have been embedded. Sources that are still processing are picked up by the next update.
-- **A Transformation Model** (or the Chat Model if none is set), under **Manage → Models**. Without one the build fails with a message saying so.
+- **A Transformation Model** (or the Chat Model if none is set), under **Settings → Models**. Without one the build fails with a message saying so.
 - **The background worker.** If the dialog keeps saying **Waiting for the background worker…**, the worker is not running; see [Troubleshooting](../6-TROUBLESHOOTING/index.md).
 - An **Embedding Model** is optional. When one is set, entities also get an embedding, so a question can match an entity by meaning and not only by its words.
 

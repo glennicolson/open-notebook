@@ -159,7 +159,7 @@ Details and defaults: [Environment Reference → Content extraction](environment
 
 ## Using Several Providers
 
-Each provider gets its own credential in **Manage → Models**, and every registered model is tied to the credential it came from. A common split:
+Each provider gets its own credential in **Settings → Models**, and every registered model is tied to the credential it came from. A common split:
 
 - Chat and transformations from one provider (for example Anthropic, which has no embedding models)
 - Embeddings from another (OpenAI, Google, Voyage AI, Mistral, Ollama…)

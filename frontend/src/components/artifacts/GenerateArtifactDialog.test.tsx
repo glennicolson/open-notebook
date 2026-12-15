@@ -127,7 +127,7 @@ describe('GenerateArtifactDialog', () => {
     expect(screen.getByText('outputs.generate.sandboxOff')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'outputs.generate.openSettings' })).toHaveAttribute(
       'href',
-      '/settings#studio-outputs'
+      '/settings/outputs'
     )
     expect(generateButton()).toBeDisabled()
   })

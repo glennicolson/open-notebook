@@ -78,7 +78,7 @@ function DefaultModelSelect({
         >
           <SelectTrigger
             id={config.id}
-            className={`h-8 text-xs ${config.required && !isValid && available.length > 0 ? 'border-destructive' : ''}`}
+            className={`h-8 w-full min-w-0 flex-1 text-xs ${config.required && !isValid && available.length > 0 ? 'border-destructive' : ''}`}
           >
             <SelectValue placeholder={
               config.required && !isValid && available.length > 0
@@ -223,7 +223,7 @@ export function DefaultModelSelectors({
         )}
 
         {/* Primary models: Chat, Embedding, TTS, STT */}
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {primaryConfigs.map(config => (
             <DefaultModelSelect
               key={config.key}
@@ -239,7 +239,7 @@ export function DefaultModelSelectors({
         {/* Advanced models: Transformation, Tools, Large Context, Image, Reranker */}
         <div className="border-t pt-3">
           <p className="text-xs text-muted-foreground mb-3">{t('navigation.advanced')}</p>
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
               {advancedConfigs.map(config => (
                 <DefaultModelSelect
                   key={config.key}

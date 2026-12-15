@@ -83,7 +83,7 @@ A failed artifact shows the reason. The common ones:
 
 ## Artifact Types
 
-**Manage → Artifact types** lists the types the Generate menu offers. A type is a definition, not code:
+**Create → Artifact types** lists the types the Generate menu offers. A type is a definition, not code:
 
 | Field | Meaning |
 |-------|---------|

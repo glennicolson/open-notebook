@@ -16,7 +16,7 @@ The counters are kept for as long as the notebook exists and are removed with it
 
 ## A notebook's usage
 
-1. Open the notebook. If you own it, the header has a **Usage** button (without accounts, everyone sees it).
+1. Open the notebook. If you own it, its **Actions** (⋯) menu has **Usage** (without accounts, everyone sees it).
 2. Pick a period: the last 7, 30, 90 or 365 days.
 3. You see total views, visitors, comments and people commenting; views by day, and for each share link, widget or gallery entry its own days and total; who opened the notebook; and comments by day.
 
@@ -24,7 +24,7 @@ Only the notebook's owner and admins can see this. Others who ask get "not allow
 
 ## Instance activity (admins)
 
-**Settings → Activity** (in the sidebar, for admins and the single shared login) shows, for the chosen period:
+**Settings → Activity** (for admins and the single shared login) shows, for the chosen period:
 
 - views of share links, widgets and gallery entries, by day and in total;
 - active people by day: people with an account who did something that is recorded (an entry in the audit log, an AI call or a notebook visit that day);

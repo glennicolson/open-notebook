@@ -11,7 +11,7 @@ Featuring and publishing need [accounts](accounts-and-sharing.md); duplicating w
 
 ## Duplicate a notebook
 
-Open the notebook and click **Duplicate** in its header. Give the copy a name (the default is "*name* (copy)") and choose whether to bring the chats along.
+Open the notebook and choose **Duplicate** in its **Actions** (⋯) menu. Give the copy a name (the default is "*name* (copy)") and choose whether to bring the chats along.
 
 The copy has its own:
 
@@ -30,7 +30,7 @@ The copy records which notebook it came from. You need to be able to read the or
 
 ## Feature a notebook (accounts)
 
-The owner clicks **Gallery** in the notebook header and ticks **Feature for everyone signed in**. From then on:
+The owner chooses **Gallery** in the notebook's **Actions** (⋯) menu and ticks **Feature for everyone signed in**. From then on:
 
 - every signed-in account can open the notebook read-only (as a viewer), from the **Gallery** page in the sidebar;
 - it does not appear in their own notebook list or searches: it stays the owner's notebook;

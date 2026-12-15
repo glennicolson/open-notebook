@@ -323,7 +323,7 @@ export function GenerateArtifactDialog({ type, notebookId, sources, onClose, onQ
   const fileInput = isFileRenderer && (
     <div className="space-y-4">
       {sandboxOff && (
-        <Notice href="/settings#studio-outputs" linkText={t('outputs.generate.openSettings')}>
+        <Notice href="/settings/outputs" linkText={t('outputs.generate.openSettings')}>
           {t('outputs.generate.sandboxOff')}
         </Notice>
       )}

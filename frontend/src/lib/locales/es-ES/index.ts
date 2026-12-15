@@ -304,6 +304,14 @@ export const esES = {
     viewDocs: "Guía de solución de problemas",
     dismiss: "Descartar",
   },
+  settingsNav: {
+    label: "Páginas de ajustes",
+    you: "Tú",
+    ai: "IA y respuestas",
+    content: "Contenido",
+    connections: "Conexiones",
+    instance: "Esta instalación",
+  },
   navigation: {
     collect: "Recopilar",
     process: "Procesar",

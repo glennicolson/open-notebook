@@ -307,6 +307,14 @@ export const deDE = {
     viewDocs: "Anleitung zur Fehlerbehebung",
     dismiss: "Ausblenden",
   },
+  settingsNav: {
+    label: "Einstellungsseiten",
+    you: "Du",
+    ai: "KI und Antworten",
+    content: "Inhalte",
+    connections: "Verbindungen",
+    instance: "Diese Installation",
+  },
   navigation: {
     collect: "Sammeln",
     process: "Verarbeiten",

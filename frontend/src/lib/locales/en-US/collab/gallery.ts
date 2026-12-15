@@ -9,7 +9,7 @@ export const gallery = {
   featuredOn: "Notebook featured for everyone signed in",
   featuredOff: "Notebook no longer featured",
   noFeatured: "Nothing featured yet",
-  noFeaturedHint: "Owners can feature a notebook from its Gallery button.",
+  noFeaturedHint: "Owners can feature a notebook from its Actions menu, under Gallery.",
   byOwner: "By {{name}}",
   sourceCount: "Sources: {{count}}",
   noteCount: "Notes: {{count}}",

@@ -80,7 +80,7 @@ test('add a passkey, sign in with it and with a recovery code, remove it', async
   let recoveryCodes: string[] = []
 
   await test.step('adding a passkey needs the current password', async () => {
-    await page.goto('/settings')
+    await page.goto('/settings/account')
     await expect(page.getByText('No passkey yet. The password alone signs in.')).toBeVisible()
     await expect(page.getByText(`The passkey will work at ${origin} only.`, { exact: false })).toBeVisible()
 
@@ -188,7 +188,7 @@ test('add a passkey, sign in with it and with a recovery code, remove it', async
       data: { second_step_token: answer.second_step.token, code: recoveryCodes[0] },
     })
     expect(reused.status()).toBe(401)
-    await page.goto('/settings')
+    await page.goto('/settings/account')
     await expect(page.getByTestId('recovery-codes-left')).toHaveText('Unused recovery codes: 9')
   })
 

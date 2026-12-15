@@ -9,7 +9,7 @@ export const gallery = {
   featuredOn: "Carnet mis en avant pour toutes les personnes connectées",
   featuredOff: "Carnet retiré de la mise en avant",
   noFeatured: "Rien n'est encore mis en avant",
-  noFeaturedHint: "Les propriétaires peuvent mettre un carnet en avant depuis son bouton Galerie.",
+  noFeaturedHint: "Les propriétaires peuvent mettre un carnet en avant depuis son menu Actions, sous Galerie.",
   byOwner: "Par {{name}}",
   sourceCount: "Sources : {{count}}",
   noteCount: "Notes : {{count}}",

@@ -10,7 +10,7 @@ With the shipped compose file, put `OPEN_NOTEBOOK_ENCRYPTION_KEY` and `OPEN_NOTE
 
 ## API Key Encryption
 
-AI provider keys saved in **Manage → Models** are encrypted before they are stored in SurrealDB, using Fernet (AES-128-CBC with HMAC-SHA256). The Fernet key is derived from `OPEN_NOTEBOOK_ENCRYPTION_KEY` with PBKDF2-HMAC-SHA256 (600,000 iterations).
+AI provider keys saved in **Settings → Models** are encrypted before they are stored in SurrealDB, using Fernet (AES-128-CBC with HMAC-SHA256). The Fernet key is derived from `OPEN_NOTEBOOK_ENCRYPTION_KEY` with PBKDF2-HMAC-SHA256 (600,000 iterations).
 
 Generate a unique value for each installation. With Docker Compose, put it in `.env` in place of `<generated-key>`:
 
@@ -30,10 +30,10 @@ Editing the same line in `docker-compose.yml` is a valid alternative.
 
 Don't copy an example value from any guide, including this one.
 
-- **The key has no default.** Without it you can't save credentials: **Manage → Models** shows "Encryption key not configured" and the API logs `OPEN_NOTEBOOK_ENCRYPTION_KEY not set. API key encryption will fail until this is configured.`
+- **The key has no default.** Without it you can't save credentials: **Settings → Models** shows "Encryption key not configured" and the API logs `OPEN_NOTEBOOK_ENCRYPTION_KEY not set. API key encryption will fail until this is configured.`
 - **Use a generated value.** Any string is accepted, but PBKDF2 only slows down guessing; it can't save a short, common or published passphrase.
-- **Replace the placeholder.** The shipped `docker-compose.yml` falls back to `change-me-to-a-secret-string` when no key is set. That value is public, so while it is in use the API **refuses to save provider credentials** (create, edit and the environment-variable migration answer `422` with instructions, shown in the UI), logs a warning at startup, and **Manage → Models** shows a banner. Credentials saved under the placeholder by an older version can still be read and used; after you set a private key they show **Decryption Error** and must be re-created.
-- **Don't change it once credentials are saved.** Keys encrypted with the old value can't be decrypted with the new one. Each affected credential shows **Decryption Error** in Manage → Models; delete and re-create it. There is no key-rotation command.
+- **Replace the placeholder.** The shipped `docker-compose.yml` falls back to `change-me-to-a-secret-string` when no key is set. That value is public, so while it is in use the API **refuses to save provider credentials** (create, edit and the environment-variable migration answer `422` with instructions, shown in the UI), logs a warning at startup, and **Settings → Models** shows a banner. Credentials saved under the placeholder by an older version can still be read and used; after you set a private key they show **Decryption Error** and must be re-created.
+- **Don't change it once credentials are saved.** Keys encrypted with the old value can't be decrypted with the new one. Each affected credential shows **Decryption Error** in Settings → Models; delete and re-create it. There is no key-rotation command.
 - **Keep it apart from your backups.** A database backup plus the key gives access to every stored provider key.
 
 ### Docker secrets
@@ -78,7 +78,7 @@ Open Notebook has user accounts with roles ([below](#accounts-and-roles)). The f
 
 | | Where the password is kept | How you set it |
 |---|---|---|
-| **Stored login** (recommended) | In the database, as a salted scrypt hash. The password itself is stored nowhere and cannot be read back | In the app (Settings → Login) or with a terminal command |
+| **Stored login** (recommended) | In the database, as a salted scrypt hash. The password itself is stored nowhere and cannot be read back | In the app (Settings → Account → Login) or with a terminal command |
 | **Configured password** | In plain text, in `.env`, `docker-compose.yml` or a Docker secret | `OPEN_NOTEBOOK_PASSWORD`, optionally with `OPEN_NOTEBOOK_USERNAME` |
 
 With neither, authentication is off: anyone who can reach ports 8502 or 5055 can use the app and its stored provider keys. Set a login for any deployment reachable from something other than your own machine: a cloud host, a shared LAN, a reverse proxy on the internet. The API logs a warning at startup while there is none.
@@ -87,7 +87,7 @@ If both exist, the configured password is the one in force and the stored login 
 
 ### The stored login
 
-**Create it in the app.** Open Settings → Login, choose a username and a password of at least 10 characters, and enter the **setup code**. The setup code is a one-time code the API writes to `login-setup-code` in its data folder when it starts without a login. The page shows the file's path, never the code:
+**Create it in the app.** Open Settings → Account → Login, choose a username and a password of at least 10 characters, and enter the **setup code**. The setup code is a one-time code the API writes to `login-setup-code` in its data folder when it starts without a login. The page shows the file's path, never the code:
 
 ```bash
 # Docker
@@ -109,7 +109,7 @@ make login          # or: uv run python scripts/login.py set
 
 It asks for the username and the password (typed twice, not shown). The password is never taken from the command line. For automation, pipe it in: `scripts/login.py set --username NAME --password-stdin`.
 
-**Change it** in Settings → Login: enter the current password, then a new username, a new password, or both. Saving signs out every other device.
+**Change it** in Settings → Account → Login: enter the current password, then a new username, a new password, or both. Saving signs out every other device.
 
 **Forgot the password?** Run the same `set` command again. Whoever can run it can already read the database, so it does not ask for the old password. Everyone is signed out.
 
@@ -128,7 +128,7 @@ What to know:
 
 A stored login can ask for a **passkey** after the password: Touch ID or Face ID, Windows Hello, a phone, or a security key. While at least one passkey is registered, the password alone does not sign in, so a password that leaked or was guessed is not enough.
 
-**Adding one.** Open Settings → Passkeys **at the address you use every day**, enter the current password, give the passkey a name and choose *Add a passkey*. The browser asks for your fingerprint, face or key.
+**Adding one.** Open Settings → Account → Passkeys **at the address you use every day**, enter the current password, give the passkey a name and choose *Add a passkey*. The browser asks for your fingerprint, face or key.
 
 - With the first passkey the app shows **ten recovery codes, once**. Save them somewhere other than the device that holds the passkey (a password manager, a printout). Each code signs in one time, after the password, when no passkey is at hand.
 - Adding the first passkey signs every other device out. Add a second passkey on another device if you can: it is the comfortable spare.
@@ -137,7 +137,7 @@ A stored login can ask for a **passkey** after the password: Touch ID or Face ID
 
 **Signing in.** Username and password as before; then the browser asks for the passkey by itself. *Use a recovery code instead* is under the button.
 
-**Removing one.** Settings → Passkeys → *Remove*, with the current password. Every device is signed out, because a lost device is the usual reason. Removing the last passkey switches the second step off and deletes the recovery codes.
+**Removing one.** Settings → Account → Passkeys → *Remove*, with the current password. Every device is signed out, because a lost device is the usual reason. Removing the last passkey switches the second step off and deletes the recovery codes.
 
 **Lost every passkey and the codes?** From a terminal on the server:
 
@@ -273,7 +273,7 @@ Every signed-in session and access key may make `OPEN_NOTEBOOK_API_RATE_LIMIT` r
 | Absolute limit | 30 days after sign-in (`OPEN_NOTEBOOK_SESSION_MAX_DAYS`, default `30`, never shorter than the lifetime above), however often the session is used. A copied token therefore stops working on its own |
 | Storage | The `auth_session` table in SurrealDB. Only a keyed hash of the token is stored, so a database copy does not let anyone sign in, and restarting the API does not sign users out |
 | Sign out | Revokes that one session |
-| Sign out everywhere | Settings → Login → **Sign out everywhere** (`POST /api/auth/sessions/revoke-all`) ends every session, this one included. Use it after losing a device |
+| Sign out everywhere | Settings → Account → Login → **Sign out everywhere** (`POST /api/auth/sessions/revoke-all`) ends every session, this one included. Use it after losing a device |
 | Changing the password | Invalidates every session; everyone signs in again |
 
 A validated session is trusted for up to 30 seconds before the API asks the database again. If you run several API processes, a sign-out can take that long to reach the others.
@@ -554,7 +554,7 @@ These features let things outside the web app reach your library ([Apps and Inte
 | Allowed origins | Up to 20 exact `scheme://host[:port]` origins per widget (no wildcards). A request whose `Origin` header is missing or not listed is refused, and the CORS answer names only the calling origin, never with credentials |
 | Scope | One notebook, answers only: the widget cannot add, change or delete anything, and does not save chats. Citations show titles only, no record ids or links into your install |
 | Limits | Per widget: 1–120 answers a minute (default 10) and 1–100,000 a day (default 500); per visitor address: 6 a minute. Questions are capped at 4,000 characters and 12 earlier turns, request bodies by the upload limit. Over a limit the API answers 429 with `Retry-After` |
-| Usage | Total and today's answers, and the last use, per widget in **Manage → Apps & integrations** |
+| Usage | Total and today's answers, and the last use, per widget in **Settings → Apps & integrations** |
 
 The key sits in the page source of the website that embeds it, so anyone can copy it; the origin check stops other websites' pages from using it, but not a script that fakes the `Origin` header. The rate and daily limits are what bound such use: set them to the number of model calls you are ready to pay for, and revoke a widget you no longer use. The per-minute counters are kept in memory per API process, so they reset when the API restarts and are counted separately by each worker process; the daily count is stored in the database. Exposing `/widget.js` and `/api/widgets/public/` to the internet means exposing the API: forward only those paths (and the web app, if you use it remotely) through your reverse proxy, over HTTPS.
 
@@ -589,11 +589,11 @@ With a stored login, set a new one from a terminal on the server: `make login` (
 
 ### I lost the device with my passkey
 
-Sign in with the password and one of the recovery codes, then remove the passkey in Settings → Passkeys and add a new one. Without a code, run `make login-passkeys-off` on the server ([Passkeys](#passkeys-a-second-step)).
+Sign in with the password and one of the recovery codes, then remove the passkey in Settings → Account → Passkeys and add a new one. Without a code, run `make login-passkeys-off` on the server ([Passkeys](#passkeys-a-second-step)).
 
 ### The passkey prompt does not appear, or says there is no passkey
 
-The page must be open at the address the passkey was added at, over `https` (or at `localhost`). Settings → Passkeys shows that address. A browser profile or device that does not hold the passkey cannot answer: use a recovery code, or add a passkey on that device once you are in.
+The page must be open at the address the passkey was added at, over `https` (or at `localhost`). Settings → Account → Passkeys shows that address. A browser profile or device that does not hold the passkey cannot answer: use a recovery code, or add a passkey on that device once you are in.
 
 ### The login keeps failing
 

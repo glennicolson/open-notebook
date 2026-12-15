@@ -41,23 +41,6 @@ describe('AppSidebar', () => {
     Object.assign(role, { multiUser: false, isAdmin: false, canManageInstance: true, canWrite: true })
   })
 
-  it('hides Account and Users without user accounts', () => {
-    const { container } = render(<AppSidebar />)
-    expect(container.querySelector('a[href="/settings/account"]')).toBeNull()
-    expect(container.querySelector('a[href="/settings/users"]')).toBeNull()
-  })
-
-  it('shows Users only to admins', () => {
-    Object.assign(role, { multiUser: true, isAdmin: false })
-    const { container, rerender } = render(<AppSidebar />)
-    expect(container.querySelector('a[href="/settings/account"]')).not.toBeNull()
-    expect(container.querySelector('a[href="/settings/users"]')).toBeNull()
-
-    Object.assign(role, { isAdmin: true })
-    rerender(<AppSidebar />)
-    expect(container.querySelector('a[href="/settings/users"]')?.textContent).toBe('accounts.navUsers')
-  })
-
   it('hides the create menu from viewers', () => {
     const { rerender } = render(<AppSidebar />)
     expect(screen.queryByText('common.create')).not.toBeNull()
@@ -67,20 +50,21 @@ describe('AppSidebar', () => {
     expect(screen.queryByText('common.create')).toBeNull()
   })
 
-  it('links to the Usage and Privacy pages', () => {
+  it('has one entry for all settings', () => {
+    vi.mocked(usePathname).mockReturnValue('/settings/models')
     const { container } = render(<AppSidebar />)
 
-    expect(container.querySelector('a[href="/usage"]')?.textContent).toBe('usage.navLabel')
-    expect(container.querySelector('a[href="/privacy"]')?.textContent).toBe('privacy.navLabel')
+    expect(container.querySelectorAll('a[href^="/settings"], a[href="/usage"], a[href="/privacy"]')).toHaveLength(1)
+    const current = container.querySelector('[aria-current="page"]')
+    expect(current?.getAttribute('href')).toBe('/settings')
+    expect(current?.className).toContain('font-semibold')
   })
 
-  it('hides instance-wide pages from accounts that are not admins', () => {
+  it('leads accounts that are not admins to their own settings', () => {
     Object.assign(role, { multiUser: true, isAdmin: false, canManageInstance: false, canWrite: true })
     const { container } = render(<AppSidebar />)
-
-    expect(container.querySelector('a[href="/usage"]')).not.toBeNull()
-    expect(container.querySelector('a[href="/privacy"]')).toBeNull()
-    expect(container.querySelector('a[href="/settings/connectors"]')).toBeNull()
+    expect(container.querySelector('a[href="/settings/account"]')).not.toBeNull()
+    expect(container.querySelector('a[href="/settings"]')).toBeNull()
   })
 
   it('shows the local-only indicator only while the mode is on', () => {
@@ -92,19 +76,6 @@ describe('AppSidebar', () => {
     expect(screen.getByTestId('local-only-indicator')).toBeDefined()
   })
 
-  it('highlights only Models (not Settings) on the Models page', () => {
-    vi.mocked(usePathname).mockReturnValue('/settings/models')
-
-    const { container } = render(<AppSidebar />)
-
-    const modelsButton = container.querySelector('a[href="/settings/models"] button')
-    const settingsButton = container.querySelector('a[href="/settings"] button')
-
-    expect(modelsButton?.className).toContain('font-semibold')
-    expect(settingsButton?.className).toContain('font-medium')
-    expect(settingsButton?.className).not.toContain('font-semibold')
-  })
-
   it('renders correctly when expanded', () => {
     render(<AppSidebar />)
 
@@ -114,21 +85,11 @@ describe('AppSidebar', () => {
     expect(screen.getByText('navigation.notebooks')).toBeDefined()
   })
 
-  it('uses consistent spacing for expanded footer actions', () => {
+  it('names the footer buttons, which are icons only', () => {
     render(<AppSidebar />)
-
-    const themeButton = screen.getByText('common.theme').closest('button')
-    const languageButton = screen.getByText('common.language').closest('button')
-    const signOutButton = screen.getByRole('button', { name: 'common.signOut' })
-
-    expect(themeButton?.className.split(/\s+/)).toContain('px-3')
-
-    for (const button of [themeButton, languageButton, signOutButton]) {
-      expect(button?.className.split(/\s+/)).toContain('gap-2')
+    for (const name of ['navigation.theme', 'navigation.language', 'common.signOut']) {
+      expect(screen.getByRole('button', { name })).toBeDefined()
     }
-
-    expect(themeButton?.querySelector(':scope > span.relative.size-4')).not.toBeNull()
-    expect(signOutButton.className.split(/\s+/)).not.toContain('gap-3')
   })
 
   it('toggles collapse state when clicking handle', () => {

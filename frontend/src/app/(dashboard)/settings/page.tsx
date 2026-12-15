@@ -1,30 +1,20 @@
 'use client'
 
-import { AppShell } from '@/components/layout/AppShell'
-import { SettingsForm } from './components/SettingsForm'
-import { DiscoverySettingsCard } from '@/components/settings/DiscoverySettingsCard'
-import { WebSearchSettingsCard } from '@/components/settings/WebSearchSettingsCard'
-import { AgentToolsSettingsCard } from '@/components/settings/AgentToolsSettingsCard'
-import { McpServersCard } from '@/components/settings/McpServersCard'
-import { IntegrationsSettingsCard } from '@/components/settings/IntegrationsSettingsCard'
-import { WebhooksSettingsCard } from '@/components/settings/WebhooksSettingsCard'
-import { BackupRestoreCard } from './components/BackupRestoreCard'
-import { LoginSettingsCard } from './components/LoginSettingsCard'
-import { PasskeysSettingsCard } from './components/PasskeysSettingsCard'
-import { useSettings } from '@/lib/hooks/use-settings'
-import { useAccountRole } from '@/lib/hooks/use-accounts'
-import { Button } from '@/components/ui/button'
 import { RefreshCw } from 'lucide-react'
-import { useTranslation } from '@/lib/hooks/use-translation'
+import { AppShell } from '@/components/layout/AppShell'
 import { CitationSettingsCard } from '@/components/citations/CitationSettingsCard'
-import { OutputSettingsCard } from '@/components/settings/OutputSettingsCard'
-import { VoiceSettingsCard } from '@/components/voice/VoiceSettingsCard'
+import { Button } from '@/components/ui/button'
+import { useSettings } from '@/lib/hooks/use-settings'
+import { useTranslation } from '@/lib/hooks/use-translation'
+import { SettingsForm } from './components/SettingsForm'
 
-export default function SettingsPage() {
+/**
+ * Settings > Content Processing, the first settings page. Every other topic
+ * has its own page: see `getSettingsNavigation`.
+ */
+export default function ContentSettingsPage() {
   const { t } = useTranslation()
   const { refetch } = useSettings()
-  // Instance-wide integrations are admin-only (ADR-029); the API refuses them too.
-  const { canManageInstance } = useAccountRole()
 
   return (
     <AppShell>
@@ -32,25 +22,13 @@ export default function SettingsPage() {
         <div className="p-4 sm:p-6">
           <div className="max-w-4xl">
             <div className="flex items-center gap-4 mb-6">
-              <h1 className="font-display text-2xl font-bold tracking-tight">{t('navigation.settings')}</h1>
-              <Button variant="outline" size="sm" onClick={() => refetch()}>
+              <h1 className="font-display text-2xl font-bold tracking-tight">{t('settings.contentProcessing')}</h1>
+              <Button variant="outline" size="sm" aria-label={t('common.refresh')} title={t('common.refresh')} onClick={() => refetch()}>
                 <RefreshCw className="h-4 w-4" />
               </Button>
             </div>
-
-            <div className="mb-6"><LoginSettingsCard /></div>
-            <div className="mb-6"><PasskeysSettingsCard /></div>
             <SettingsForm />
-            <DiscoverySettingsCard />
-            <WebSearchSettingsCard />
-            <AgentToolsSettingsCard />
-            {canManageInstance && <McpServersCard />}
-            {canManageInstance && <IntegrationsSettingsCard />}
-            {canManageInstance && <WebhooksSettingsCard />}
             <CitationSettingsCard />
-            <OutputSettingsCard />
-            <VoiceSettingsCard />
-            <div className="mt-6"><BackupRestoreCard /></div>
           </div>
         </div>
       </div>

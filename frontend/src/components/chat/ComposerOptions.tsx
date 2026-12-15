@@ -105,7 +105,7 @@ export function ComposerOptions({
           ))}
         </ul>
       )}
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-1.5">
         <Select
           value={options.response_length ?? 'normal'}
           onValueChange={value => onChange({ ...options, response_length: value as ResponseLength })}
@@ -176,7 +176,7 @@ export function ComposerOptions({
             type="button"
             variant="outline"
             size="sm"
-            className="ml-auto h-7 gap-1 px-2 text-xs"
+            className="h-7 gap-1 px-2 text-xs"
             onClick={onAgentMode}
             disabled={disabled}
             title={t('chatFeatures.composer.agentModeHint')}

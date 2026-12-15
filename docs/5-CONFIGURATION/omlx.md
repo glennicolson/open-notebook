@@ -2,7 +2,7 @@
 
 [oMLX](https://omlx.ai/) is a macOS-native inference server for Apple Silicon. It runs [MLX](https://opensource.apple.com/projects/mlx/) models locally and exposes an **OpenAI-compatible API** at `/v1`, so Open Notebook can use it for language and embedding models without sending data to the cloud.
 
-Open Notebook treats **oMLX** as a first-class provider in Manage → Models. Identity comes from Esperanto’s built-in `omlx` [OpenAI-compatible profile](https://github.com/lfnovo/esperanto/issues/228) (`AIFactory.create_language("omlx", ...)` / `create_embedding("omlx", ...)`). There is no remapping to the generic `openai-compatible` provider and no `OPENAI_COMPATIBLE_*` env mirroring.
+Open Notebook treats **oMLX** as a first-class provider in Settings → Models. Identity comes from Esperanto’s built-in `omlx` [OpenAI-compatible profile](https://github.com/lfnovo/esperanto/issues/228) (`AIFactory.create_language("omlx", ...)` / `create_embedding("omlx", ...)`). There is no remapping to the generic `openai-compatible` provider and no `OPENAI_COMPATIBLE_*` env mirroring.
 
 ## Why Choose oMLX?
 
@@ -72,7 +72,7 @@ In **Discover Models**, add your models with **Model Type** `Language`, then aga
 ### Legacy env vars (deprecated fallback)
 
 ```bash
-# Prefer Manage → Models; env is for migration / headless setups
+# Prefer Settings → Models; env is for migration / headless setups
 export OMLX_API_BASE=http://localhost:11435/v1
 # Optional, only if oMLX was started with --api-key
 # export OMLX_API_KEY=your-key

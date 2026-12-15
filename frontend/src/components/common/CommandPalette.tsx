@@ -17,12 +17,8 @@ import {
   Book,
   Search,
   Mic,
-  Bot,
-  Shuffle,
   Settings,
   FileText,
-  Wrench,
-  Plug,
   MessageCircleQuestion,
   Plus,
   Sun,
@@ -30,20 +26,28 @@ import {
   Monitor,
   Loader2,
 } from 'lucide-react'
+import { useNavigation } from '@/components/layout/navigation'
 import { useTranslation } from '@/lib/hooks/use-translation'
 import type { TFunction } from 'i18next'
 
-const getNavigationItems = (t: TFunction) => [
-  { name: t('navigation.sources'), href: '/sources', icon: FileText, keywords: ['files', 'documents', 'upload'] },
-  { name: t('navigation.notebooks'), href: '/notebooks', icon: Book, keywords: ['notes', 'research', 'projects'] },
-  { name: t('navigation.askAndSearch'), href: '/search', icon: Search, keywords: ['find', 'query'] },
-  { name: t('navigation.podcasts'), href: '/podcasts', icon: Mic, keywords: ['audio', 'episodes', 'generate'] },
-  { name: t('navigation.models'), href: '/settings/models', icon: Bot, keywords: ['ai', 'llm', 'providers', 'openai', 'anthropic'] },
-  { name: t('navigation.transformations'), href: '/transformations', icon: Shuffle, keywords: ['prompts', 'templates', 'actions'] },
-  { name: t('navigation.settings'), href: '/settings', icon: Settings, keywords: ['preferences', 'config', 'options'] },
-  { name: t('sourcesBatch.navLabel'), href: '/settings/connectors', icon: Plug, keywords: ['connectors', 'google drive', 'notion', 'takeout', 'ocr'] },
-  { name: t('navigation.advanced'), href: '/advanced', icon: Wrench, keywords: ['debug', 'system', 'tools'] },
-]
+/** Words people may type for a page that are not in its name. */
+const NAVIGATION_KEYWORDS: Record<string, string[]> = {
+  '/sources': ['files', 'documents', 'upload'],
+  '/notebooks': ['notes', 'research', 'projects'],
+  '/search': ['find', 'query'],
+  '/podcasts': ['audio', 'episodes', 'generate'],
+  '/transformations': ['prompts', 'templates', 'actions'],
+  '/settings': ['settings', 'preferences', 'config', 'options'],
+  '/settings/account': ['login', 'password', 'passkey', 'access keys', 'sessions'],
+  '/settings/models': ['ai', 'llm', 'providers', 'openai', 'anthropic'],
+  '/settings/web-search': ['source discovery', 'searxng', 'brave', 'tavily'],
+  '/settings/tools': ['mcp'],
+  '/settings/connectors': ['connectors', 'google drive', 'notion', 'takeout', 'ocr'],
+  '/settings/email': ['smtp', 'caldav'],
+  '/settings/users': ['accounts', 'audit', 'sso'],
+  '/integrations': ['telegram', 'widgets', 'mcp'],
+  '/advanced': ['debug', 'system', 'tools'],
+}
 
 const getCreateItems = (t: TFunction) => [
   { name: t('common.newSource'), action: 'source', icon: FileText },
@@ -60,7 +64,12 @@ const getThemeItems = (t: TFunction) => [
 export function CommandPalette() {
   const { t } = useTranslation()
   const commandInputId = useId()
-  const navigationItems = useMemo(() => getNavigationItems(t), [t])
+  const { main, settings } = useNavigation()
+  const navigationItems = [...main, ...settings]
+    .flatMap((section) => section.items)
+    // The sidebar's Settings entry leads to the first settings page, listed below it.
+    .filter((item, index, all) => all.findLastIndex((other) => other.href === item.href) === index)
+    .map((item) => ({ ...item, keywords: NAVIGATION_KEYWORDS[item.href] ?? [] }))
   const createItems = useMemo(() => getCreateItems(t), [t])
   const themeItems = useMemo(() => getThemeItems(t), [t])
   

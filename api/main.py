@@ -312,7 +312,7 @@ async def _report_login_state() -> None:
     logger.warning(
         "No login is set. Authentication is disabled: anyone who can reach the "
         "API or the UI can use the app and its stored provider keys. Create a "
-        "login in Settings > Login"
+        "login in Settings > Account > Login"
         + (f" with the one-time setup code in {code_path}" if code_path else "")
         + ", or run `uv run python scripts/login.py set`. Until then, keep the "
         "published ports bound to 127.0.0.1."

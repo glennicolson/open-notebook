@@ -91,7 +91,7 @@ export function InlineEdit({
         type="button"
         title={title}
         className={cn(
-          "cursor-pointer hover:bg-muted/50 rounded px-2 py-1 -mx-2 -my-1 transition-colors text-left w-full break-all",
+          "cursor-pointer hover:bg-muted/50 rounded px-2 py-1 -mx-2 -my-1 transition-colors text-left w-full [overflow-wrap:anywhere]",
           className
         )}
         onClick={(e) => {

@@ -117,7 +117,7 @@ See [Security](../5-CONFIGURATION/security.md#password-protection).
 
 ## Provider connections (Test Connection)
 
-"Cannot connect to server. Check the URL is correct." and "Cannot connect to Ollama. Check if Ollama server is running." come from the **Test** button in Manage → Models. They are about the AI provider's address, not about Open Notebook's own API. See [AI & Chat Issues → Test fails](ai-chat-issues.md#test-fails).
+"Cannot connect to server. Check the URL is correct." and "Cannot connect to Ollama. Check if Ollama server is running." come from the **Test** button in Settings → Models. They are about the AI provider's address, not about Open Notebook's own API. See [AI & Chat Issues → Test fails](ai-chat-issues.md#test-fails).
 
 ### SSL errors with a provider
 

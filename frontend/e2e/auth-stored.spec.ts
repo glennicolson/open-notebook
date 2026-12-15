@@ -26,7 +26,7 @@ test('create the login in Settings, then change its password', async ({ page, re
   const signIn = (password: string) =>
     stranger.post(`${API_URL}/api/auth/login`, { data: { username: USERNAME, password } })
 
-  await page.goto('/settings')
+  await page.goto('/settings/account')
   await expect(
     page.getByText('No login is set. Anyone who can reach this app can open it.')
   ).toBeVisible()
@@ -97,7 +97,7 @@ test('create the login in Settings, then change its password', async ({ page, re
   const elsewhere: string = (await (await signIn(FIRST_PASSWORD)).json()).token
 
   await test.step('changing the password needs the current one', async () => {
-    await page.goto('/settings')
+    await page.goto('/settings/account')
     await expect(page.getByLabel('Username', { exact: true })).toHaveValue(USERNAME)
     await page.locator('input[name="current-password"]').fill('not the password')
     await page.getByLabel('New password').fill(SECOND_PASSWORD)

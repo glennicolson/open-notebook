@@ -165,12 +165,14 @@ export default function NotebookPage() {
 
   return (
     <AppShell>
-      <div className="flex flex-col flex-1 min-h-0">
-        <div className="flex-shrink-0 p-6 pb-0">
+      {/* Below lg the page scrolls: the header moves away and the open tab
+          fills the screen. From lg on, each column scrolls by itself. */}
+      <div className="flex flex-col flex-1 min-h-0 overflow-y-auto lg:overflow-visible">
+        <div className="flex-shrink-0 p-4 pb-0 sm:p-6 sm:pb-0">
           <NotebookHeader notebook={notebook} />
         </div>
 
-        <div className="flex-1 p-6 pt-6 overflow-x-auto flex flex-col">
+        <div className="flex h-[calc(100dvh-5rem)] flex-none flex-col p-4 sm:p-6 lg:h-auto lg:min-h-0 lg:flex-1">
           {/* Mobile: Tabbed interface - only render on mobile to avoid double-mounting */}
           {!isDesktop && (
             <>
@@ -243,13 +245,13 @@ export default function NotebookPage() {
 
           {/* Desktop: Collapsible columns layout */}
           <div className={cn(
-            'hidden lg:flex h-full min-h-0 gap-6 transition-all duration-150',
+            'hidden lg:flex h-full min-h-0 gap-4 xl:gap-6 transition-all duration-150',
             'flex-row'
           )}>
             {/* Sources Column */}
             <div className={cn(
-              'transition-all duration-150',
-              sourcesCollapsed ? 'w-12 flex-shrink-0' : 'flex-none basis-1/3'
+              'min-w-0 transition-all duration-150',
+              sourcesCollapsed ? 'w-12 flex-shrink-0' : 'flex-[3]'
             )}>
               <SourcesColumn
                 sources={sources}
@@ -271,7 +273,7 @@ export default function NotebookPage() {
               // min-w-0: a wide artifact in the Studio must not widen this
               // column and push the chat off the right edge
               'flex min-h-0 min-w-0 flex-col transition-all duration-150',
-              notesCollapsed ? 'w-12 flex-shrink-0' : 'flex-none basis-1/3'
+              notesCollapsed ? 'w-12 flex-shrink-0' : 'flex-[3]'
             )}>
               {!notesCollapsed && (
                 <Tabs value={middleTab} onValueChange={(value) => setMiddleTab(value as 'notes' | 'studio')} className="mb-3 flex-shrink-0">
@@ -304,7 +306,7 @@ export default function NotebookPage() {
             </div>
 
             {/* Chat Column - always expanded, takes remaining space */}
-            <div className="transition-all duration-150 flex-1 min-w-0 lg:pr-6 lg:-mr-6">
+            <div className="transition-all duration-150 flex-[4] min-w-0">
               <ChatColumn
                 notebookId={notebookId}
                 contextSelections={contextSelections}

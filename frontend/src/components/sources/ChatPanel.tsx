@@ -174,14 +174,14 @@ export function ChatPanel({
 
   return (
     <>
-    <Card className="flex flex-col h-full flex-1 overflow-hidden">
+    <Card className="@container flex flex-col h-full flex-1 overflow-hidden">
       <CardHeader className="pb-3 flex-shrink-0">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <CardTitle className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.13em] text-muted-foreground">
             <span aria-hidden className="h-3.5 w-[3px] rounded-full bg-teal" />
             {title || (contextType === 'source' ? t('chat.chatWith', { name: t('navigation.sources') }) : t('chat.chatWith', { name: t('common.notebook') }))}
           </CardTitle>
-          <div className="flex items-center gap-1">
+          <div className="ml-auto flex items-center gap-1">
           {headerActions}
           {onSelectSession && onCreateSession && onDeleteSession && (
             <Dialog open={sessionManagerOpen} onOpenChange={setSessionManagerOpen}>
@@ -189,12 +189,13 @@ export function ChatPanel({
                 variant="ghost"
                 size="sm"
                 className="gap-2 text-muted-foreground"
+                title={t('chat.sessions')}
                 onClick={() => setSessionManagerOpen(true)}
                 // Switching mid-reply would show the old session's messages (#1391)
                 disabled={loadingSessions || isStreaming}
               >
                 <Clock className="h-4 w-4" />
-                <span className="text-xs">{t('chat.sessions')}</span>
+                <span className="sr-only text-xs @md:not-sr-only">{t('chat.sessions')}</span>
               </Button>
               <DialogContent className="sm:max-w-[420px] p-0 overflow-hidden">
                 <DialogTitle className="sr-only">{t('chat.sessionsTitle')}</DialogTitle>
@@ -399,34 +400,33 @@ function ChatComposer({
   const keyHint = isMac ? '⌘+Enter' : 'Ctrl+Enter'
 
   return (
-    <div className="flex-shrink-0 p-4 space-y-3 border-t">
-      {/* Model selector */}
-      {onModelChange && (
-        <div className="flex items-center justify-between">
-          <span className="text-xs text-muted-foreground">{t('chat.model')}</span>
-          <ModelSelector
-            currentModel={modelOverride}
-            onModelChange={onModelChange}
-            disabled={isStreaming}
-          />
-        </div>
-      )}
+    <div className="flex-shrink-0 p-3 space-y-2 border-t">
+      {/* Model, and reading answers aloud (voice mode always does) */}
+      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+        {onModelChange && (
+          <div className="flex min-w-0 items-center gap-2">
+            <span className="text-xs text-muted-foreground">{t('chat.model')}</span>
+            <ModelSelector
+              currentModel={modelOverride}
+              onModelChange={onModelChange}
+              disabled={isStreaming}
+            />
+          </div>
+        )}
+        {!voiceMode && <AutoReadToggle />}
+      </div>
 
       {noChatModel && (
         <p className="text-xs text-muted-foreground" role="status">{t('chat.noChatModel')}</p>
       )}
 
-      {voiceMode ? (
+      {voiceMode && (
         <VoiceMode
           onAsk={(question) => onSendMessage(question, modelOverride)}
           lastReply={lastReply}
           isStreaming={isStreaming}
           onEnd={() => setVoiceMode(false)}
         />
-      ) : (
-        <div className="flex justify-end -mb-1">
-          <AutoReadToggle />
-        </div>
       )}
 
       {composerOptions && (
@@ -441,7 +441,8 @@ function ChatComposer({
         />
       )}
 
-      <div className="flex gap-2 items-end min-w-0">
+      {/* In a narrow column the buttons go below, so the box keeps its width. */}
+      <div className="flex flex-wrap gap-2 items-end min-w-0">
         <Textarea
           id={chatInputId}
           name="chat-message"
@@ -460,9 +461,10 @@ function ChatComposer({
           placeholder={`${t('chat.sendPlaceholder')} (${t('chat.pressToSend', { key: keyHint })})`}
           // Left editable while streaming so the next question can be typed
           // ahead; `handleSend` ignores the send until the turn ends.
-          className="flex-1 min-h-[40px] max-h-[100px] resize-none py-2 px-3 min-w-0"
+          className="flex-[1_1_16rem] min-h-[40px] max-h-[100px] resize-none py-2 px-3 min-w-0"
           rows={1}
         />
+        <div className="ml-auto flex gap-2">
         {!voiceMode && (
           <>
             <MicButton onText={handleDictation} disabled={noChatModel} />
@@ -495,6 +497,7 @@ function ChatComposer({
             )}
           </Button>
         )}
+        </div>
       </div>
     </div>
   )
@@ -606,7 +609,7 @@ const ChatMessage = memo(function ChatMessage({
                   ))}
                 </div>
               )}
-              <p className="text-sm break-all">{message.content}</p>
+              <p className="text-sm [overflow-wrap:anywhere]">{message.content}</p>
             </>
           )}
         </div>

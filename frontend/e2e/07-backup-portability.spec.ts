@@ -35,7 +35,7 @@ test('backup download, and a notebook exported and imported again', async ({ pag
 
   await test.step('a backup is created in Settings and downloaded', async () => {
     const label = marker.toLowerCase()
-    await page.goto('/settings')
+    await page.goto('/settings/backup')
     await page.getByRole('textbox', { name: 'Label (optional)' }).fill(label)
     await page.getByRole('button', { name: 'Create backup' }).click()
     const entry = page.getByRole('listitem').filter({ hasText: `-${label}.tar.gz` })

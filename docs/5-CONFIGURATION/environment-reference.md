@@ -1,6 +1,6 @@
 # Environment Variable Reference
 
-The complete list of environment variables Open Notebook and its libraries read. Other pages link here instead of keeping their own lists. AI provider keys are not configured here: add them in **Manage → Models** (see [AI Providers](ai-providers.md)).
+The complete list of environment variables Open Notebook and its libraries read. Other pages link here instead of keeping their own lists. AI provider keys are not configured here: add them in **Settings → Models** (see [AI Providers](ai-providers.md)).
 
 ---
 
@@ -50,9 +50,9 @@ Variables read by the frontend (`API_URL`, `INTERNAL_API_URL`, `NEXT_PUBLIC_*`, 
 
 | Variable | Default | Read by | Description |
 |----------|---------|---------|-------------|
-| `OPEN_NOTEBOOK_ENCRYPTION_KEY` | none | API + Worker | Secret used to encrypt AI provider keys in the database. Use a unique high-entropy value you generate, for example with `openssl rand -hex 32`; the PBKDF2 stretching can't protect a guessable one. **Required** to save credentials in Manage → Models. If you change or lose it, stored keys can no longer be decrypted. The shipped compose file falls back to `change-me-to-a-secret-string` when this is unset; that value is public and saving credentials is refused while it is in use. See [Security](security.md#api-key-encryption) |
+| `OPEN_NOTEBOOK_ENCRYPTION_KEY` | none | API + Worker | Secret used to encrypt AI provider keys in the database. Use a unique high-entropy value you generate, for example with `openssl rand -hex 32`; the PBKDF2 stretching can't protect a guessable one. **Required** to save credentials in Settings → Models. If you change or lose it, stored keys can no longer be decrypted. The shipped compose file falls back to `change-me-to-a-secret-string` when this is unset; that value is public and saving credentials is refused while it is in use. See [Security](security.md#api-key-encryption) |
 | `OPEN_NOTEBOOK_ENCRYPTION_KEY_FILE` | none | API + Worker | Path to a file holding the encryption key (Docker secrets). Checked before `OPEN_NOTEBOOK_ENCRYPTION_KEY` |
-| `OPEN_NOTEBOOK_PASSWORD` | none | API | A login password kept in the configuration, in plain text. Prefer the [stored login](security.md#the-stored-login) (Settings → Login), which keeps only a hash. While this is set it is the login in force and a stored login is ignored. Unset, and with no stored login, authentication is off |
+| `OPEN_NOTEBOOK_PASSWORD` | none | API | A login password kept in the configuration, in plain text. Prefer the [stored login](security.md#the-stored-login) (Settings → Account → Login), which keeps only a hash. While this is set it is the login in force and a stored login is ignored. Unset, and with no stored login, authentication is off |
 | `OPEN_NOTEBOOK_PASSWORD_FILE` | none | API | Path to a file holding the password (Docker secrets). Checked before `OPEN_NOTEBOOK_PASSWORD` |
 | `OPEN_NOTEBOOK_USERNAME` | none | API | Optional username asked for together with the password. No effect without a password. Compared ignoring case and surrounding spaces. Setting it turns off the password-as-bearer path. See [Security](security.md#adding-a-username) |
 | `OPEN_NOTEBOOK_USERNAME_FILE` | none | API | Path to a file holding the username (Docker secrets). Checked before `OPEN_NOTEBOOK_USERNAME` |
@@ -310,9 +310,9 @@ SurrealDB's own log level is the `--log` argument in the `surrealdb` service's `
 
 ## Legacy: AI provider variables (deprecated)
 
-> **Deprecated.** Configure providers in **Manage → Models**. These variables still work as a fallback (the database is read first, then the environment), but there is no guarantee they keep working, and new automation should not be built on them. A declarative provisioning contract for headless deployments is being discussed in [#765](https://github.com/lfnovo/open-notebook/discussions/765).
+> **Deprecated.** Configure providers in **Settings → Models**. These variables still work as a fallback (the database is read first, then the environment), but there is no guarantee they keep working, and new automation should not be built on them. A declarative provisioning contract for headless deployments is being discussed in [#765](https://github.com/lfnovo/open-notebook/discussions/765).
 
-If you have them set, **Manage → Models** shows **Environment Variables Detected** with a **Migrate to Database** button. Migration creates a credential named "Default (Migrated from env)" per provider. It copies only the variables marked "yes" below; the others keep working only as an environment fallback and must be re-entered by hand if you remove them.
+If you have them set, **Settings → Models** shows **Environment Variables Detected** with a **Migrate to Database** button. Migration creates a credential named "Default (Migrated from env)" per provider. It copies only the variables marked "yes" below; the others keep working only as an environment fallback and must be re-entered by hand if you remove them.
 
 | Variable | Provider | Copied by Migrate to Database |
 |----------|----------|-------------------------------|

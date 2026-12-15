@@ -24,7 +24,7 @@ If the API answers locally but not from the browser: port 5055 must be reachable
 
 ## #2: Chat fails with "No model configured for default for type=chat"
 
-No models are assigned yet. Follow [Connect a provider](../4-AI-PROVIDERS/index.md#connect-a-provider) in **Manage → Models** through step 4 (**Auto-assign Defaults** under Default Model Assignments). → [AI & Chat Issues](ai-chat-issues.md#no-model-configured-for-default-for-typechat)
+No models are assigned yet. Follow [Connect a provider](../4-AI-PROVIDERS/index.md#connect-a-provider) in **Settings → Models** through step 4 (**Auto-assign Defaults** under Default Model Assignments). → [AI & Chat Issues](ai-chat-issues.md#no-model-configured-for-default-for-typechat)
 
 ---
 
@@ -65,7 +65,7 @@ On v1.15.0 the same timeout shows as "Could not connect to the AI provider…" a
 
 ## #7: Search returns nothing
 
-- "Vector search requires an embedding model. Only text search is available.": assign an **Embedding Model** in Manage → Models.
+- "Vector search requires an embedding model. Only text search is available.": assign an **Embedding Model** in Settings → Models.
 - Embedding model assigned, still nothing: sources added before it was set (or after you changed it) have no matching embeddings. Rebuild them from the **Advanced** page.
 
 → [Processing Issues → Search](processing-issues.md#search-and-ask)

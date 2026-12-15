@@ -304,6 +304,14 @@ export const frFR = {
     viewDocs: "Guide de dépannage",
     dismiss: "Ignorer",
   },
+  settingsNav: {
+    label: "Pages des paramètres",
+    you: "Vous",
+    ai: "IA et réponses",
+    content: "Contenu",
+    connections: "Connexions",
+    instance: "Cette installation",
+  },
   navigation: {
     collect: "Collecter",
     process: "Traiter",

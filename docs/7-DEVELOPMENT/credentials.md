@@ -7,7 +7,7 @@ How Open Notebook stores, encrypts and provisions AI provider credentials — fr
 Users can configure provider credentials through the UI instead of environment variables. Keys are stored as individual `Credential` records in SurrealDB, encrypted with Fernet, and resolved at model-provisioning time with a database-first, environment-variable-fallback strategy.
 
 ```
-Manage → Models ──► /api/credentials ──► Credential record (encrypted, SurrealDB)
+Settings → Models ──► /api/credentials ──► Credential record (encrypted, SurrealDB)
                                           │
                 Model record ──credential─┘        (preferred: direct link)
                      │

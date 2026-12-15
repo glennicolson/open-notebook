@@ -304,6 +304,14 @@ export const itIT = {
     viewDocs: "Guida alla risoluzione dei problemi",
     dismiss: "Ignora",
   },
+  settingsNav: {
+    label: "Pagine delle impostazioni",
+    you: "Tu",
+    ai: "IA e risposte",
+    content: "Contenuti",
+    connections: "Connessioni",
+    instance: "Questa installazione",
+  },
   navigation: {
     collect: "Raccogli",
     process: "Elabora",

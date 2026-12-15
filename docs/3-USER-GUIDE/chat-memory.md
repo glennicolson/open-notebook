@@ -8,7 +8,7 @@ Memory is **off until you turn it on**. Nothing is captured or used before that.
 
 ## Turn it on
 
-1. Open **Manage → Memory** in the sidebar (the page lives at **Settings → Memory**, `/settings/memory`).
+1. Open **Settings → Memory** (`/settings/memory`).
 2. Tick **Use long-term memory**.
 3. Optional: untick **Save from chat** if you only want to add memories by hand, and set **Memories per answer** (1–20, default 5).
 

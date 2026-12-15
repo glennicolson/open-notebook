@@ -4,7 +4,7 @@ Talk to Open Notebook, hear its answers, record meetings into a notebook, and us
 
 ## Before you start
 
-- **Speech models.** Dictation, voice mode, recordings and the "Ask the hosts" feature need a **speech-to-text** model; spoken answers need a **text-to-speech** model. Set them as defaults in **Manage → Models** (see [API Configuration](api-configuration.md)). A local server works: see [Local Speech-to-Text](../5-CONFIGURATION/local-stt.md) and [Local Text-to-Speech](../5-CONFIGURATION/local-tts.md).
+- **Speech models.** Dictation, voice mode, recordings and the "Ask the hosts" feature need a **speech-to-text** model; spoken answers need a **text-to-speech** model. Set them as defaults in **Settings → Models** (see [API Configuration](api-configuration.md)). A local server works: see [Local Speech-to-Text](../5-CONFIGURATION/local-stt.md) and [Local Text-to-Speech](../5-CONFIGURATION/local-tts.md).
 - **HTTPS.** Browsers only allow the microphone, installing the app and sharing to it on an `https://` address (or `http://localhost`). Over plain HTTP from another machine the microphone buttons report that recording is not possible. See [Reverse Proxy](../5-CONFIGURATION/reverse-proxy.md).
 - **Microphone permission.** The first time, the browser asks to use the microphone. If you refused, allow it again in the browser's site settings.
 

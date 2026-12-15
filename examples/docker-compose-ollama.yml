@@ -11,7 +11,7 @@
 #      no .env decryptable; do not save credentials with it.
 #   3. Run: docker compose up -d
 #   4. Pull a model: docker compose exec ollama ollama pull mistral
-#   5. Configure Ollama in UI: Manage → Models → Add Ollama (URL: http://ollama:11434)
+#   5. Configure Ollama in UI: Settings → Models → Add Ollama (URL: http://ollama:11434)
 
 services:
   surrealdb:

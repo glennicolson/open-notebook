@@ -8,11 +8,11 @@ Podcasts live on the **Podcasts** page (sidebar, under **Create**), which has tw
 
 ## Before Your First Episode: Set Up Profiles
 
-You need at least one **speaker profile** with a voice model (or a **Default Text-to-Speech Model** set in Manage → Models) and one **episode profile** with an outline and transcript model.
+You need at least one **speaker profile** with a voice model (or a **Default Text-to-Speech Model** set in Settings → Models) and one **episode profile** with an outline and transcript model.
 
 Open **Podcasts → Profiles**. A new install already has three speaker profiles and three episode profiles, but **none of them has models assigned**; they show a **Setup required** badge (upgraded installations may already have models on them). Either edit them or create your own. Create speakers first: episode profiles reference a speaker profile.
 
-You'll need these models added in **Manage → Models** (**Sync Models** → **Discover Models** on a provider configuration); you then select them in the profile fields below:
+You'll need these models added in **Settings → Models** (**Sync Models** → **Discover Models** on a provider configuration); you then select them in the profile fields below:
 - a **text-to-speech** model (for voices). Which providers offer TTS is listed in [AI Providers](../4-AI-PROVIDERS/index.md); for a local option see [Local TTS](../5-CONFIGURATION/local-tts.md).
 - a **language** model for the outline and transcript.
 
@@ -32,7 +32,7 @@ Click **Create speaker** (or **Edit** on an existing one) and fill in:
 
 The seeded profiles use OpenAI voice names (`nova`, `alloy`, ...). If your voice model is from another provider, change the Voice IDs, or generation fails with a voice error.
 
-The seeded speaker profiles ship without a voice model. If a **Default Text-to-Speech Model** is set in Manage → Models, they use it until you pick one here.
+The seeded speaker profiles ship without a voice model. If a **Default Text-to-Speech Model** is set in Settings → Models, they use it until you pick one here.
 
 ### Episode profile
 

@@ -303,6 +303,14 @@ export const enUS = {
     viewDocs: "Troubleshooting guide",
     dismiss: "Dismiss",
   },
+  settingsNav: {
+    label: "Settings pages",
+    you: "You",
+    ai: "AI and answers",
+    content: "Content",
+    connections: "Connections",
+    instance: "This installation",
+  },
   navigation: {
     collect: "Collect",
     process: "Process",
@@ -1189,7 +1197,7 @@ export const enUS = {
     loadFailed: "Failed to load settings",
   },
   advanced: {
-    title: "AdvancedTools",
+    title: "Advanced tools",
     desc: "Advanced tools and utilities for power users",
     systemInfo: "System Info",
     rebuildEmbeddings: "Rebuild Embeddings",

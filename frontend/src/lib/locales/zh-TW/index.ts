@@ -304,6 +304,14 @@ export const zhTW = {
     viewDocs: "疑難排解指南",
     dismiss: "關閉",
   },
+  settingsNav: {
+    label: "設定頁面",
+    you: "您",
+    ai: "AI 與回答",
+    content: "內容",
+    connections: "連線",
+    instance: "此安裝",
+  },
   navigation: {
     collect: "採集",
     process: "處理",

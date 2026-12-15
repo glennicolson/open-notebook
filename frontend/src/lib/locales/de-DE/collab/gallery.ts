@@ -9,7 +9,7 @@ export const gallery = {
   featuredOn: "Notizbuch für alle Angemeldeten hervorgehoben",
   featuredOff: "Notizbuch nicht mehr hervorgehoben",
   noFeatured: "Noch nichts hervorgehoben",
-  noFeaturedHint: "Eigentümer können ein Notizbuch über dessen Galerie-Schaltfläche hervorheben.",
+  noFeaturedHint: "Eigentümer können ein Notizbuch über dessen Menü „Aktionen“ unter „Galerie“ hervorheben.",
   byOwner: "Von {{name}}",
   sourceCount: "Quellen: {{count}}",
   noteCount: "Notizen: {{count}}",

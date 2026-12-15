@@ -58,7 +58,7 @@ export function ExportChatMenu({ sessionId, disabled = false }: ExportChatMenuPr
           ) : (
             <Download className="size-4" aria-hidden="true" />
           )}
-          <span className="sr-only sm:not-sr-only">{t('chatFeatures.exportChat.button')}</span>
+          <span className="sr-only @md:not-sr-only">{t('chatFeatures.exportChat.button')}</span>
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">

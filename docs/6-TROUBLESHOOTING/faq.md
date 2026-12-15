@@ -44,7 +44,7 @@ Providers like Anthropic only offer language models, so you'd add a second one f
 
 ### Can I mix providers?
 
-Yes. Every model role is assigned separately under **Manage → Models → Default Model Assignments**: Chat, Transformation, Tools, Large Context, Embedding, Text-to-Speech and Speech-to-Text. You can also override the model for a single chat session.
+Yes. Every model role is assigned separately under **Settings → Models → Default Model Assignments**: Chat, Transformation, Tools, Large Context, Embedding, Text-to-Speech and Speech-to-Text. You can also override the model for a single chat session.
 
 ### What happens if I change the embedding model?
 

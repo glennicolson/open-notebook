@@ -62,7 +62,7 @@ curl -s http://localhost:5055/api/sources/<source_id>/status
 | "Could not reach this address (connection, timeout or DNS error). Check the URL and try again." | The site is down, blocks the server, or the container has no internet access | Open the URL from the server (`docker compose exec open_notebook curl -I <url>`). Behind a corporate proxy, set `HTTP_PROXY`/`HTTPS_PROXY` |
 | "The page was not found (it may have been removed or moved). Check the URL." | HTTP 404 | Fix the URL |
 | "This URL or input is not valid." | Malformed URL or input | Check what you pasted |
-| "Could not extract content from this YouTube video. No transcript or subtitles are available. Try configuring a Speech-to-Text model in Settings to transcribe the audio instead." | The video has no captions | Assign a **Speech-to-Text Model** in Manage → Models, then retry |
+| "Could not extract content from this YouTube video. No transcript or subtitles are available. Try configuring a Speech-to-Text model in Settings to transcribe the audio instead." | The video has no captions | Assign a **Speech-to-Text Model** in Settings → Models, then retry |
 | "YouTube blocked or failed the transcript request. If this keeps happening, set CCORE_YOUTUBE_PROXY (a residential proxy) or CCORE_YOUTUBE_COOKIES_FILE for the worker." | YouTube blocks the server's IP (common on cloud hosts) | Set one of those variables in the `open_notebook` environment, `docker compose up -d`, retry. See [Environment Reference](../5-CONFIGURATION/environment-reference.md#content-extraction) |
 | "This file type is not supported." | content-core has no extractor for the file | Convert the file (to PDF, DOCX, plain text…). Images need `OPEN_NOTEBOOK_ENABLE_DOCLING=true` |
 | "The file could not be read. It may be corrupted or in an unsupported format." | Damaged, encrypted or mislabeled file | Re-export or re-download it |
@@ -79,7 +79,7 @@ The worker log shows `Configured url engine 'crawl4ai' is selected in Content Se
 
 ### Transcription of audio or video fails
 
-See [Local Speech-to-Text → When transcription fails](../5-CONFIGURATION/local-stt.md#when-transcription-fails) for local servers. For cloud speech-to-text, check that a **Speech-to-Text Model** is assigned and its provider key works (**Test** in Manage → Models).
+See [Local Speech-to-Text → When transcription fails](../5-CONFIGURATION/local-stt.md#when-transcription-fails) for local servers. For cloud speech-to-text, check that a **Speech-to-Text Model** is assigned and its provider key works (**Test** in Settings → Models).
 
 ---
 
@@ -99,12 +99,12 @@ The upload was rejected before processing because content-core can't extract tha
 
 ### "This feature requires an embedding model. Please configure one in the Models section."
 
-Also shown on the search page as "Vector search requires an embedding model. Only text search is available." No **Embedding Model** is assigned. Add one in Manage → Models (Discover Models with **Model Type** Embedding) and assign it under Default Model Assignments. Language-only providers such as Anthropic have no embedding models; add a second provider.
+Also shown on the search page as "Vector search requires an embedding model. Only text search is available." No **Embedding Model** is assigned. Add one in Settings → Models (Discover Models with **Model Type** Embedding) and assign it under Default Model Assignments. Language-only providers such as Anthropic have no embedding models; add a second provider.
 
 ### Vector search finds nothing
 
 - Sources added before you assigned an embedding model, or with embedding turned off, have no embeddings. Rebuild them from the **Advanced** page.
-- After changing the embedding model, old and new vectors don't match. **Manage → Models** warns about this ("Important: Rebuild Required"); rebuild from the **Advanced** page.
+- After changing the embedding model, old and new vectors don't match. **Settings → Models** warns about this ("Important: Rebuild Required"); rebuild from the **Advanced** page.
 - Check that the sources are **Completed**, not Queued or Failed.
 
 ### Ask fails with "The strategy model returned no search terms for this question."
@@ -138,7 +138,7 @@ A failed episode shows **Failed** with the error message on the episode card in 
 | "Episode profile 'X' has no outline model configured. Please update the profile to select an outline model." (same for "transcript model") | Pick the models in the episode profile |
 | "Speaker profile 'X' has no voice model configured. Please update the profile to select a voice model." | Edit the speaker profile and choose a text-to-speech model. The speaker profiles that ship with Open Notebook have no voice model until you set one |
 
-If no text-to-speech model is assigned, **Manage → Models** shows "Not set — audio generation unavailable until configured" next to the Text-to-Speech Model. Add a provider with TTS (OpenAI, Google, ElevenLabs, MiniMax, a local [Speaches](../5-CONFIGURATION/local-tts.md) server…).
+If no text-to-speech model is assigned, **Settings → Models** shows "Not set — audio generation unavailable until configured" next to the Text-to-Speech Model. Add a provider with TTS (OpenAI, Google, ElevenLabs, MiniMax, a local [Speaches](../5-CONFIGURATION/local-tts.md) server…).
 
 ### Errors with a NOTE
 

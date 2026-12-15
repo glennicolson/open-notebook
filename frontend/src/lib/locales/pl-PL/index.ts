@@ -304,6 +304,14 @@ export const plPL = {
     viewDocs: "Przewodnik rozwiązywania problemów",
     dismiss: "Zamknij",
   },
+  settingsNav: {
+    label: "Strony ustawień",
+    you: "Ty",
+    ai: "AI i odpowiedzi",
+    content: "Treści",
+    connections: "Połączenia",
+    instance: "Ta instalacja",
+  },
   navigation: {
     collect: "Zbieraj",
     process: "Przetwarzaj",

@@ -3,7 +3,7 @@ import { passkeysApi } from '@/lib/api/passkeys'
 
 export const PASSKEYS_KEY = ['auth', 'passkeys'] as const
 
-/** The login's passkeys (Settings > Passkeys). */
+/** The login's passkeys (Settings > Account > Passkeys). */
 export function usePasskeys(enabled = true) {
   return useQuery({
     queryKey: PASSKEYS_KEY,

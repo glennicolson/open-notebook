@@ -9,7 +9,7 @@ export const gallery = {
   featuredOn: "サインインしている全員向けに注目に設定しました",
   featuredOff: "注目の設定を解除しました",
   noFeatured: "注目のノートブックはまだありません",
-  noFeaturedHint: "所有者はギャラリーボタンからノートブックを注目に設定できます。",
+  noFeaturedHint: "所有者はノートブックの「アクション」メニューの「ギャラリー」から注目に設定できます。",
   byOwner: "作成者: {{name}}",
   sourceCount: "ソース: {{count}}",
   noteCount: "ノート: {{count}}",

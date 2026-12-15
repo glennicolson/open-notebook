@@ -1,6 +1,6 @@
 # API Configuration
 
-Connect AI providers and choose your default models in **Manage → Models**. API keys are stored encrypted in the database; no file editing is needed after the encryption key is set.
+Connect AI providers and choose your default models in **Settings → Models**. API keys are stored encrypted in the database; no file editing is needed after the encryption key is set.
 
 The page has three parts, top to bottom:
 

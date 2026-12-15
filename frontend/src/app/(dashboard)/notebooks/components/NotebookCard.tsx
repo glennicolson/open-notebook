@@ -57,10 +57,10 @@ export function NotebookCard({ notebook }: NotebookCardProps) {
         onDragStart={(e) => setDraggedNotebook(e.dataTransfer, notebook.id, currentFolderFromUrl())}
       >
           <CardHeader className="pb-3">
-            <div className="flex items-start justify-between">
+            <div className="flex min-w-0 items-start justify-between">
               <div className="flex-1 min-w-0">
                 <span aria-hidden className="mb-2 block h-2 w-2 rounded-[3px] bg-teal" />
-                <CardTitle className="text-base truncate">
+                <CardTitle className="text-base line-clamp-2 [overflow-wrap:anywhere]" title={notebook.name}>
                   {/* The card is mouse-clickable; this link is what keyboard and
                       screen-reader users open (same pattern as NotebookRow). */}
                   <Link

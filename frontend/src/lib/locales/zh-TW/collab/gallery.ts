@@ -9,7 +9,7 @@ export const gallery = {
   featuredOn: "已向所有已登入使用者精選此筆記本",
   featuredOff: "已取消精選此筆記本",
   noFeatured: "尚無精選內容",
-  noFeaturedHint: "擁有者可以透過筆記本的「藝廊」按鈕精選它。",
+  noFeaturedHint: "擁有者可以透過筆記本「快捷操作」選單中的「藝廊」精選它。",
   byOwner: "作者：{{name}}",
   sourceCount: "來源：{{count}}",
   noteCount: "筆記：{{count}}",

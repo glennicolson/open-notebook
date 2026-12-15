@@ -47,7 +47,7 @@ openssl rand -hex 32                                   # macOS, Linux
 OPEN_NOTEBOOK_ENCRYPTION_KEY=<generated-key>
 ```
 
-Editing the `OPEN_NOTEBOOK_ENCRYPTION_KEY` line in `docker-compose.yml` is a valid alternative. When neither is set, the file falls back to `change-me-to-a-secret-string`. That value is public, so Open Notebook refuses to save provider credentials while it is in use (**Manage → Models** tells you so): set your own key before you add a provider. Credentials that an older install already saved under the placeholder can still be read.
+Editing the `OPEN_NOTEBOOK_ENCRYPTION_KEY` line in `docker-compose.yml` is a valid alternative. When neither is set, the file falls back to `change-me-to-a-secret-string`. That value is public, so Open Notebook refuses to save provider credentials while it is in use (**Settings → Models** tells you so): set your own key before you add a provider. Credentials that an older install already saved under the placeholder can still be read.
 
 Open Notebook uses this key to encrypt the provider API keys it stores.
 

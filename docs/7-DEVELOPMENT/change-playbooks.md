@@ -72,7 +72,7 @@ You don't need to touch:
 
 Providers that need several config fields (like `azure`, `vertex`, `openai_compatible`) also need a `_provision_<name>()` function in `key_provider.py`, a bespoke check in `get_provider_availability()`, credential-based discovery in `api/credentials_service.py`, and form fields in `frontend/src/components/settings/CredentialFormDialog.tsx`. Read how the closest existing provider does it before starting.
 
-**Verify:** `uv run pytest tests/test_credential_provider_validation.py tests/test_model_discovery.py tests/test_credentials_api.py`. Then, in the app: **Manage → Models**, add a configuration for the provider, run **Test Connection**, then **Sync Models**.
+**Verify:** `uv run pytest tests/test_credential_provider_validation.py tests/test_model_discovery.py tests/test_credentials_api.py`. Then, in the app: **Settings → Models**, add a configuration for the provider, run **Test Connection**, then **Sync Models**.
 
 ---
 

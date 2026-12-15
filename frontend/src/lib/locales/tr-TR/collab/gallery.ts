@@ -9,7 +9,7 @@ export const gallery = {
   featuredOn: "Defter, oturum açan herkes için öne çıkarıldı",
   featuredOff: "Defter artık öne çıkarılmıyor",
   noFeatured: "Henüz öne çıkarılan bir şey yok",
-  noFeaturedHint: "Sahipler bir defteri Galeri düğmesinden öne çıkarabilir.",
+  noFeaturedHint: "Sahipler bir defteri Eylemler menüsündeki Galeri'den öne çıkarabilir.",
   byOwner: "{{name}} tarafından",
   sourceCount: "Kaynaklar: {{count}}",
   noteCount: "Notlar: {{count}}",

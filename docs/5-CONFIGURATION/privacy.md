@@ -75,7 +75,7 @@ A direct fetch identifies itself as `OpenNotebook/<version> (+https://github.com
 | URL engine `jina`, or `firecrawl` / `crawl4ai` pointing at a remote server | Refused. Self-hosted Firecrawl or Crawl4AI on a local address, and Crawl4AI driving its own browser, are allowed |
 | Docling image description sent to a vision endpoint | Refused unless the endpoint is local |
 | LangSmith tracing (`LANGSMITH_TRACING=true`) to a non-local endpoint | Switched off in the process, with a warning in the log |
-| Testing a model or a credential from Manage → Models | Refused for a non-local provider before any connection is made, and the test says so. This includes the checks that only call a model-list endpoint (OpenAI-compatible, Anthropic-compatible, Ollama, oMLX, Azure): they would send the API key |
+| Testing a model or a credential from Settings → Models | Refused for a non-local provider before any connection is made, and the test says so. This includes the checks that only call a model-list endpoint (OpenAI-compatible, Anthropic-compatible, Ollama, oMLX, Azure): they would send the API key |
 | Listing a provider's models (the **Models** button on a configuration, and model discovery) | Refused for a non-local provider before any connection is made: the lookup carries no content, but it does send the API key. The list comes back empty and the refusal is in the ledger |
 | Web search and source discovery (SearXNG, the hosted search services, arXiv, Semantic Scholar, OpenAlex, Crossref), in chat, agents, deep research and discovery | Refused for every provider, a SearXNG instance on your own machine or network included: a search sends your question (or queries derived from it and from your source titles), and SearXNG forwards it to public search engines. Discovery and deep research say which providers they skipped |
 
@@ -102,7 +102,7 @@ Everything addressed to a local host is allowed and recorded as local.
 
 ## Voice and recordings
 
-Dictation, spoken answers, voice mode, recordings and the podcast hosts' answers send audio or text only to the speech models set in **Manage → Models** (a podcast host uses its speaker profile's model), through the API; the browser does not call a speech service itself and does not use the browser's built-in speech recognition. Each request is a ledger row of kind `stt` or `tts` with the feature `voice_input` (dictation and voice mode), `voice_reply` (answers read aloud), `voice_recording` (recordings and uploads) or `podcast_ask` (Ask the hosts). Local-only mode refuses a speech model that is not on this machine or your network, like any other model.
+Dictation, spoken answers, voice mode, recordings and the podcast hosts' answers send audio or text only to the speech models set in **Settings → Models** (a podcast host uses its speaker profile's model), through the API; the browser does not call a speech service itself and does not use the browser's built-in speech recognition. Each request is a ledger row of kind `stt` or `tts` with the feature `voice_input` (dictation and voice mode), `voice_reply` (answers read aloud), `voice_recording` (recordings and uploads) or `podcast_ask` (Ask the hosts). Local-only mode refuses a speech model that is not on this machine or your network, like any other model.
 
 Recordings are stored under `data/recordings/` while they are transcribed and deleted afterwards; the transcript becomes a source. When files are kept after processing (**Settings → Content Processing**), one copy of the audio is kept with that source.
 

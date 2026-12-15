@@ -94,7 +94,7 @@ export function AdminGalleryPanel() {
           <ul className="divide-y rounded-md border">
             {entries.map((entry, index) => (
               <li key={entry.id} className="flex flex-wrap items-center gap-2 p-2 text-sm">
-                <div className="min-w-0 flex-1">
+                <div className="min-w-0 basis-full sm:flex-1 sm:basis-0">
                   <div className="flex items-center gap-2">
                     <span className="truncate font-medium">{entry.title}</span>
                     {entry.pinned && <Badge variant="secondary">{t('collab.gallery.pinned')}</Badge>}

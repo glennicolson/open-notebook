@@ -1,6 +1,6 @@
 # AI Providers
 
-Open Notebook talks to AI models through providers. You connect a provider once in **Manage → Models**, pick which of its models to use, and choose a default model for each job (chat, embeddings, transcription and more).
+Open Notebook talks to AI models through providers. You connect a provider once in **Settings → Models**, pick which of its models to use, and choose a default model for each job (chat, embeddings, transcription and more).
 
 This page has three parts:
 

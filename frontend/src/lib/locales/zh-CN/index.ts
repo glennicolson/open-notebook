@@ -304,6 +304,14 @@ export const zhCN = {
     viewDocs: "故障排除指南",
     dismiss: "关闭",
   },
+  settingsNav: {
+    label: "设置页面",
+    you: "您",
+    ai: "AI 与回答",
+    content: "内容",
+    connections: "连接",
+    instance: "此安装",
+  },
   navigation: {
     collect: "采集",
     process: "处理",

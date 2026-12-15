@@ -18,7 +18,7 @@
 #      no .env decryptable; do not save credentials with it.
 #   3. Run: docker compose up -d
 #   4. Download models (see instructions below)
-#   5. Configure in UI: Manage → Models → Add OpenAI-Compatible
+#   5. Configure in UI: Settings → Models → Add OpenAI-Compatible
 #
 # Full documentation:
 # - TTS setup: https://github.com/lfnovo/open-notebook/blob/main/docs/5-CONFIGURATION/local-tts.md
@@ -101,7 +101,7 @@ volumes:
 # CONFIGURATION IN OPEN NOTEBOOK
 # ==========================================
 #
-# 1. Go to Manage → Models
+# 1. Go to Settings → Models
 # 2. Click "Add Credential" → Select "OpenAI-Compatible"
 # 3. Configure:
 #    - Name: "Local Speaches"
@@ -110,7 +110,7 @@ volumes:
 #    - Base URL for STT: (same as TTS)
 # 4. Click Save → Test Connection
 #
-# 5. Go to Manage → Models
+# 5. Go to Settings → Models
 # 6. Add TTS Model:
 #    - Provider: openai_compatible
 #    - Model Name: speaches-ai/Kokoro-82M-v1.0-ONNX

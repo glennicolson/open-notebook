@@ -44,7 +44,7 @@ export function ContextIndicator({
   }
 
   return (
-    <div className={cn('flex-shrink-0 flex items-center justify-between gap-2 py-2 px-3 border-t bg-muted/30', className)}>
+    <div className={cn('flex-shrink-0 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 py-2 px-3 border-t bg-muted/30', className)}>
       <div className="flex items-center gap-2">
         <span className="text-xs font-medium text-muted-foreground">Context:</span>
 
@@ -99,7 +99,7 @@ export function ContextIndicator({
       </div>
 
       {(tokenCount !== undefined || charCount !== undefined) && (
-        <div className="flex items-center gap-2 text-xs text-muted-foreground">
+        <div className="flex items-center gap-2 whitespace-nowrap text-xs text-muted-foreground">
           {tokenCount !== undefined && tokenCount > 0 && (
             <span>{formatNumber(tokenCount)} tokens</span>
           )}

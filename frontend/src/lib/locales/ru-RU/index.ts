@@ -304,6 +304,14 @@ export const ruRU = {
     viewDocs: "Руководство по устранению неполадок",
     dismiss: "Скрыть",
   },
+  settingsNav: {
+    label: "Страницы настроек",
+    you: "Вы",
+    ai: "ИИ и ответы",
+    content: "Контент",
+    connections: "Подключения",
+    instance: "Эта установка",
+  },
   navigation: {
     collect: "Собрать",
     process: "Обработать",

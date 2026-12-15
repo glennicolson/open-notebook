@@ -15,7 +15,7 @@ import {
 import { useAuth } from '@/lib/hooks/use-auth'
 import { useTranslation } from '@/lib/hooks/use-translation'
 import { cn } from '@/lib/utils'
-import { getNavigation } from './AppSidebar'
+import { useNavigation } from './navigation'
 
 /**
  * Bottom navigation for phones (below the md breakpoint), where the sidebar
@@ -26,7 +26,7 @@ export function MobileNav() {
   const { t } = useTranslation()
   const pathname = usePathname() ?? ''
   const { logout } = useAuth()
-  const navigation = getNavigation(t)
+  const { main: navigation } = useNavigation()
 
   const items = [
     { href: '/notebooks', label: t('navigation.notebooks'), icon: Book },

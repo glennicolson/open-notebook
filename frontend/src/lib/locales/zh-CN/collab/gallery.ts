@@ -9,7 +9,7 @@ export const gallery = {
   featuredOn: "已向所有已登录用户推荐此笔记本",
   featuredOff: "已取消推荐此笔记本",
   noFeatured: "还没有推荐内容",
-  noFeaturedHint: "所有者可以通过笔记本的“画廊”按钮推荐它。",
+  noFeaturedHint: "所有者可以通过笔记本“操作”菜单中的“画廊”推荐它。",
   byOwner: "作者：{{name}}",
   sourceCount: "来源：{{count}}",
   noteCount: "笔记：{{count}}",

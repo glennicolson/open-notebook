@@ -25,7 +25,7 @@ The MCP endpoint is `/mcp` on the API, speaking the **Streamable HTTP** transpor
 
 ### Signing in
 
-When a login is set, every request to `/mcp` needs `Authorization: Bearer <token>`, checked by the same middleware as the rest of the API. Use a personal **access key** (`onk_…`, created under **Settings → Access keys**) for the assistant, so you can revoke it without signing out anywhere else. The tools act as the key's user: they see only the notebooks that user can read, and a key limited to some notebooks sees only those. A key without the write scope can search and read but not add sources or notes. A session token from `POST /api/auth/login` works too, but it expires with the session (7 days by default). With no login set (local development only), no header is needed.
+When a login is set, every request to `/mcp` needs `Authorization: Bearer <token>`, checked by the same middleware as the rest of the API. Use a personal **access key** (`onk_…`, created under **Settings → Account → Access keys**) for the assistant, so you can revoke it without signing out anywhere else. The tools act as the key's user: they see only the notebooks that user can read, and a key limited to some notebooks sees only those. A key without the write scope can search and read but not add sources or notes. A session token from `POST /api/auth/login` works too, but it expires with the session (7 days by default). With no login set (local development only), no header is needed.
 
 Never put your password in an MCP configuration file.
 

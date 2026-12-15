@@ -64,7 +64,8 @@ test.describe('user accounts', () => {
 
     let setupUrl = ''
     await test.step('the admin creates the account and gets a setup link', async () => {
-      await page.getByRole('link', { name: 'Users' }).click()
+      await page.getByRole('link', { name: 'Settings', exact: true }).click()
+      await page.getByRole('link', { name: 'Users', exact: true }).click()
       await expect(page).toHaveURL(/\/settings\/users/)
       await page.getByRole('button', { name: 'New user' }).click()
       const dialog = page.getByRole('dialog')
@@ -137,7 +138,8 @@ test.describe('user accounts', () => {
 
     let accessKey = ''
     await test.step('the key is shown once, with how to use it', async () => {
-      await page.getByRole('link', { name: 'Account' }).click()
+      await page.getByRole('link', { name: 'Settings', exact: true }).click()
+      await page.getByRole('link', { name: 'Account', exact: true }).click()
       await expect(page).toHaveURL(/\/settings\/account/)
       await page.getByRole('button', { name: 'New access key' }).click()
       const dialog = page.getByRole('dialog', { name: 'New access key' })

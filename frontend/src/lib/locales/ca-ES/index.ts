@@ -304,6 +304,14 @@ export const caES = {
     viewDocs: "Guia de resolució de problemes",
     dismiss: "Descarta",
   },
+  settingsNav: {
+    label: "Pàgines de configuració",
+    you: "Tu",
+    ai: "IA i respostes",
+    content: "Contingut",
+    connections: "Connexions",
+    instance: "Aquesta instal·lació",
+  },
   navigation: {
     collect: "Recull",
     process: "Processa",

@@ -109,7 +109,7 @@ mxbai-embed-large:latest    669 MB
 gemma3:12b                  8.1 GB
 ```
 
-Use `gemma3:12b`, not `gemma3`. If you remove a model from Ollama, remove it from Manage → Models too and pick new defaults.
+Use `gemma3:12b`, not `gemma3`. If you remove a model from Ollama, remove it from Settings → Models too and pick new defaults.
 
 ---
 
@@ -119,7 +119,7 @@ Ollama credentials have a **Context Window (num_ctx)** field. Empty means 8192 t
 
 Ollama doesn't return an error when a prompt is longer than the window: it drops the start of the prompt and answers anyway (its server log shows a `truncating input prompt` warning). Symptoms in Open Notebook are answers that ignore your sources, chats that forget earlier messages, and transformations of long documents that only cover the end.
 
-To fix it, edit the Ollama credential in Manage → Models and raise **Context Window (num_ctx)**, for example to `32768`, if your hardware has the memory for it. If Ollama then runs out of memory or becomes very slow, lower it again or use a smaller model. Including fewer sources in chat context ("Insights only" instead of "Full content") also helps.
+To fix it, edit the Ollama credential in Settings → Models and raise **Context Window (num_ctx)**, for example to `32768`, if your hardware has the memory for it. If Ollama then runs out of memory or becomes very slow, lower it again or use a smaller model. Including fewer sources in chat context ("Insights only" instead of "Full content") also helps.
 
 ---
 
@@ -163,7 +163,7 @@ The address resolves but nothing answers: wrong IP, a firewall dropping packets,
 
 ### "No model configured for default for type=chat"
 
-No Chat Model is assigned. Go to **Manage → Models → Default Model Assignments**.
+No Chat Model is assigned. Go to **Settings → Models → Default Model Assignments**.
 
 ### "Model is not a LanguageModel: …"
 
@@ -185,7 +185,7 @@ Timeout. See [Timeouts with slow models](#timeouts-with-slow-models).
 
 ## Legacy environment variable
 
-`OLLAMA_API_BASE` still works as a deprecated fallback when no Ollama credential exists. Use the credential instead; **Migrate to Database** in **Manage → Models** converts it. See the [Environment Reference](environment-reference.md#legacy-ai-provider-variables-deprecated).
+`OLLAMA_API_BASE` still works as a deprecated fallback when no Ollama credential exists. Use the credential instead; **Migrate to Database** in **Settings → Models** converts it. See the [Environment Reference](environment-reference.md#legacy-ai-provider-variables-deprecated).
 
 ---
 

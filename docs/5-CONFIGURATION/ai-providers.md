@@ -1,6 +1,6 @@
 # AI Providers - Configuration Guide
 
-Open Notebook supports 24 AI providers. You connect them in the web UI under **Manage → Models**; their keys are stored encrypted in the database.
+Open Notebook supports 24 AI providers. You connect them in the web UI under **Settings → Models**; their keys are stored encrypted in the database.
 
 > **Prerequisite:** `OPEN_NOTEBOOK_ENCRYPTION_KEY` must be set before you can save a provider key. See [Security](security.md#api-key-encryption).
 
@@ -186,7 +186,7 @@ Size (square, landscape, portrait) and quality defaults are under **Settings →
 
 ## Rerankers
 
-A reranker reads the question and each retrieved passage together and scores how well the passage answers it. Chat can use one to put the most relevant passages first before the model answers. It is optional: assign it under **Manage → Models → Default Assignments → Advanced → Reranker**. With the slot empty, passages keep the order search gave them (or, if chat is set to do so, the tools model scores them in one extra prompt).
+A reranker reads the question and each retrieved passage together and scores how well the passage answers it. Chat can use one to put the most relevant passages first before the model answers. It is optional: assign it under **Settings → Models → Default Assignments → Advanced → Reranker**. With the slot empty, passages keep the order search gave them (or, if chat is set to do so, the tools model scores them in one extra prompt).
 
 Scores from the provider are kept as they are (0 to 1); a self-hosted server that returns raw logits is mapped through a sigmoid. When the reranker fails or times out, chat goes on with the original order. Reranker calls appear in the usage log and are refused in local-only mode when the endpoint is not local.
 
@@ -211,7 +211,7 @@ These servers download the model when they start; Open Notebook itself never dow
 ### Azure OpenAI
 
 1. Create an Azure OpenAI resource and deploy the models you need.
-2. In Manage → Models, add an **Azure OpenAI** configuration with the **API Key**, and put the resource endpoint (`https://<resource>.openai.azure.com`) in **Base URL**. **API version** is optional: leave it empty to use the default below, or type the one your resource needs.
+2. In Settings → Models, add an **Azure OpenAI** configuration with the **API Key**, and put the resource endpoint (`https://<resource>.openai.azure.com`) in **Base URL**. **API version** is optional: leave it empty to use the default below, or type the one your resource needs.
 3. Register models by **deployment name**.
 
 A credential without an API version uses `2024-10-21`, unless `AZURE_OPENAI_API_VERSION` (or `AZURE_OPENAI_API_VERSION_LLM`, `_EMBEDDING`, `_STT`, `_TTS`, or `OPENAI_API_VERSION`) is set in the environment. The form has no field for per-modality endpoints: create the credential through the API for those (`POST /api/credentials` accepts `endpoint_llm`, `endpoint_embedding`, `endpoint_stt` and `endpoint_tts`). Credentials migrated from environment variables carry these values over.
@@ -229,13 +229,13 @@ A credential without an API version uses `2024-10-21`, unless `AZURE_OPENAI_API_
 
 ## Legacy: Environment Variables (Deprecated)
 
-Provider keys in environment variables (`OPENAI_API_KEY` and so on) still work as a fallback: the database is checked first, then the environment. They are deprecated and may stop working. If any are set, **Manage → Models** shows **Environment Variables Detected** with a **Migrate to Database** button that copies them into configurations. Which variables are copied is listed in the [Environment Reference](environment-reference.md#legacy-ai-provider-variables-deprecated).
+Provider keys in environment variables (`OPENAI_API_KEY` and so on) still work as a fallback: the database is checked first, then the environment. They are deprecated and may stop working. If any are set, **Settings → Models** shows **Environment Variables Detected** with a **Migrate to Database** button that copies them into configurations. Which variables are copied is listed in the [Environment Reference](environment-reference.md#legacy-ai-provider-variables-deprecated).
 
 ---
 
 ## Related
 
-- [API Configuration](../3-USER-GUIDE/api-configuration.md) — credentials in **Manage → Models** in detail
+- [API Configuration](../3-USER-GUIDE/api-configuration.md) — credentials in **Settings → Models** in detail
 - [Environment Reference](environment-reference.md) — all variables
 - [Ollama](ollama.md), [oMLX](omlx.md), [OpenAI-Compatible](openai-compatible.md), [Local speech](local-tts.md)
 - [AI & Chat Issues](../6-TROUBLESHOOTING/ai-chat-issues.md) — when provider calls fail

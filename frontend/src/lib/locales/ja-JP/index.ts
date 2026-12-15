@@ -304,6 +304,14 @@ export const jaJP = {
     viewDocs: "トラブルシューティングガイド",
     dismiss: "閉じる",
   },
+  settingsNav: {
+    label: "設定ページ",
+    you: "あなた",
+    ai: "AIと回答",
+    content: "コンテンツ",
+    connections: "接続",
+    instance: "このインストール",
+  },
   navigation: {
     collect: "収集",
     process: "処理",

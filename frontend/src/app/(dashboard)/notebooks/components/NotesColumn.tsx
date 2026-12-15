@@ -114,12 +114,12 @@ export function NotesColumn({
       >
         <Card className="h-full flex flex-col flex-1 overflow-hidden">
           <CardHeader className="pb-3 flex-shrink-0">
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <CardTitle className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.13em] text-muted-foreground">
                 <span aria-hidden className="h-3.5 w-[3px] rounded-full bg-gold" />
                 {notesLabel}
               </CardTitle>
-              <div className="flex items-center gap-2">
+              <div className="ml-auto flex items-center gap-1">
                 {onBulkContextModeChange && notes && notes.length > 0 && (
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
@@ -226,12 +226,12 @@ export function NotesColumn({
                       </div>
                     </div>
 
-                    <h4 className={cn('text-sm font-medium mb-2 break-all', !note.title && 'text-muted-foreground')}>
+                    <h4 className={cn('text-sm font-medium mb-2 [overflow-wrap:anywhere]', !note.title && 'text-muted-foreground')}>
                       {note.title || t('sources.untitledNote')}
                     </h4>
 
                     {note.content && (
-                      <p className="text-sm text-muted-foreground line-clamp-3 break-all">
+                      <p className="text-sm text-muted-foreground line-clamp-3 [overflow-wrap:anywhere]">
                         {compactReferenceMarkers(note.content, referenceLabel)}
                       </p>
                     )}

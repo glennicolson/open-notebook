@@ -101,7 +101,7 @@ Running migration N
 Migrations completed successfully. Database is now at version N
 ```
 
-To use AI features, add a provider credential and models in the app under **Manage → Models**. See [AI Providers](../4-AI-PROVIDERS/index.md) for per-provider instructions.
+To use AI features, add a provider credential and models in the app under **Settings → Models**. See [AI Providers](../4-AI-PROVIDERS/index.md) for per-provider instructions.
 
 ## Before you open a PR
 

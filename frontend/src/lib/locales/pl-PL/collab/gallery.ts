@@ -9,7 +9,7 @@ export const gallery = {
   featuredOn: "Notatnik wyróżniony dla wszystkich zalogowanych",
   featuredOff: "Notatnik nie jest już wyróżniony",
   noFeatured: "Nic jeszcze nie wyróżniono",
-  noFeaturedHint: "Właściciele mogą wyróżnić notatnik przyciskiem Galeria.",
+  noFeaturedHint: "Właściciele mogą wyróżnić notatnik w jego menu Akcje, w pozycji Galeria.",
   byOwner: "Autor: {{name}}",
   sourceCount: "Źródła: {{count}}",
   noteCount: "Notatki: {{count}}",

@@ -54,7 +54,7 @@ def test_auth_error_points_to_the_models_page():
 
 
 def test_missing_default_model_passes_through():
-    raw = "No model configured for default for type=chat. Please go to Manage → Models and configure a default model for 'chat'."
+    raw = "No model configured for default for type=chat. Please go to Settings → Models and configure a default model for 'chat'."
     exc_class, message = classify_error(ValueError(raw))
     assert exc_class is ConfigurationError
     assert message == raw

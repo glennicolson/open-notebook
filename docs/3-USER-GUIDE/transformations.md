@@ -41,7 +41,7 @@ You can edit or delete any of them.
 
 ## Managing Transformations
 
-Go to **Manage → Transformations**. The **Transformations** tab lists them under **Custom Transformations**; a **Default** badge marks the ones suggested for new sources.
+Go to **Create → Transformations**. The **Transformations** tab lists them under **Custom Transformations**; a **Default** badge marks the ones suggested for new sources.
 
 ### Create or edit
 

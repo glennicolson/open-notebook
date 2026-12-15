@@ -2,7 +2,7 @@
 
 Transcribe audio and video sources (and YouTube videos without subtitles) on your own hardware.
 
-Setup is shared with local text-to-speech: run [Speaches](https://github.com/speaches-ai/speaches), add it as an **OpenAI Compatible** configuration in Manage → Models, add a model with **Model Type** **STT**, and choose it as the **Speech-to-Text Model** under Default Model Assignments. Follow [Local Speech with Speaches](local-tts.md) for those steps; this page covers what is specific to transcription.
+Setup is shared with local text-to-speech: run [Speaches](https://github.com/speaches-ai/speaches), add it as an **OpenAI Compatible** configuration in Settings → Models, add a model with **Model Type** **STT**, and choose it as the **Speech-to-Text Model** under Default Model Assignments. Follow [Local Speech with Speaches](local-tts.md) for those steps; this page covers what is specific to transcription.
 
 ---
 

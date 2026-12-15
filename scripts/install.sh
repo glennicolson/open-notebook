@@ -249,7 +249,7 @@ env_file_content() {
 # must be entered again. Back it up separately from your data folders.
 OPEN_NOTEBOOK_ENCRYPTION_KEY=$1
 
-# The login: create it in the app (Settings > Login), where the password is
+# The login: create it in the app (Settings > Account > Login), where the password is
 # stored only as a hash. Do that before making the app reachable from other
 # devices. Alternative: a plain-text password here.
 # OPEN_NOTEBOOK_PASSWORD=
@@ -429,7 +429,7 @@ if [ "$LOCAL" = "true" ]; then
     say "  Local models:  $CHAT_MODEL (chat) and $EMBEDDING_MODEL (embeddings) are registered"
     say "                 automatically within a minute of the first start. Nothing to configure."
 else
-    say "  Next:          open Manage > Models and add an AI provider (or re-run with --local)."
+    say "  Next:          open Settings > Models and add an AI provider (or re-run with --local)."
 fi
 say "  Stop:          cd \"$INSTALL_DIR\" && docker compose down"
 say "  Update:        cd \"$INSTALL_DIR\" && docker compose pull && docker compose up -d"

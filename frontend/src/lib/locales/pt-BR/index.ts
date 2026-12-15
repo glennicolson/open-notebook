@@ -304,6 +304,14 @@ export const ptBR = {
     viewDocs: "Guia de solução de problemas",
     dismiss: "Dispensar",
   },
+  settingsNav: {
+    label: "Páginas de configurações",
+    you: "Você",
+    ai: "IA e respostas",
+    content: "Conteúdo",
+    connections: "Conexões",
+    instance: "Esta instalação",
+  },
   navigation: {
     collect: "Coletar",
     process: "Processar",

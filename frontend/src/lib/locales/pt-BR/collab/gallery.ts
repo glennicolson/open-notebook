@@ -9,7 +9,7 @@ export const gallery = {
   featuredOn: "Caderno em destaque para todos os usuários conectados",
   featuredOff: "Caderno não está mais em destaque",
   noFeatured: "Nada em destaque ainda",
-  noFeaturedHint: "Proprietários podem destacar um caderno pelo botão Galeria dele.",
+  noFeaturedHint: "Proprietários podem destacar um caderno pelo menu Ações dele, em Galeria.",
   byOwner: "Por {{name}}",
   sourceCount: "Fontes: {{count}}",
   noteCount: "Notas: {{count}}",

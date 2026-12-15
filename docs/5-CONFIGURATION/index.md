@@ -3,7 +3,7 @@
 Open Notebook is configured in two places:
 
 1. **Environment variables** for infrastructure: the encryption key, the database connection, the API URL, timeouts. The complete list is the [Environment Reference](environment-reference.md).
-2. **The web UI** for everything else: AI provider credentials and models in **Manage → Models**, content processing engines in **Settings**.
+2. **The web UI** for everything else: AI provider credentials and models in **Settings → Models**, content processing engines in **Settings**.
 
 ---
 
@@ -51,7 +51,7 @@ Frontend variables (`API_URL`, `INTERNAL_API_URL`, `NEXT_PUBLIC_*`) are not read
 - OPEN_NOTEBOOK_ENCRYPTION_KEY=<generated-key>
 ```
 
-Encrypts the provider API keys you save in Manage → Models. Generate the value yourself, for example with `openssl rand -hex 32`, and with the shipped compose file put it in `.env`. From source, an unset key means you can't save credentials. The shipped compose file falls back to the public placeholder `change-me-to-a-secret-string` when the variable is unset, so saving still works, but that key is published in this repo and must be replaced before you save credentials. Don't change the value later: credentials saved with the old key become unreadable. See [Security](security.md#api-key-encryption).
+Encrypts the provider API keys you save in Settings → Models. Generate the value yourself, for example with `openssl rand -hex 32`, and with the shipped compose file put it in `.env`. From source, an unset key means you can't save credentials. The shipped compose file falls back to the public placeholder `change-me-to-a-secret-string` when the variable is unset, so saving still works, but that key is published in this repo and must be replaced before you save credentials. Don't change the value later: credentials saved with the old key become unreadable. See [Security](security.md#api-key-encryption).
 
 ### Database
 
@@ -67,7 +67,7 @@ The shipped compose file already sets these. The hostname in `SURREAL_URL` depen
 
 ### AI providers (in the UI)
 
-Providers are connected in **Manage → Models**: add a configuration, test it, add models and set the default models. Follow [Connect a provider](../4-AI-PROVIDERS/index.md#connect-a-provider) for the steps.
+Providers are connected in **Settings → Models**: add a configuration, test it, add models and set the default models. Follow [Connect a provider](../4-AI-PROVIDERS/index.md#connect-a-provider) for the steps.
 
 Details for each provider: [AI Providers](ai-providers.md). Local options: [Ollama](ollama.md), [oMLX](omlx.md), [OpenAI-Compatible](openai-compatible.md) (LM Studio, vLLM, llama.cpp…), [Local speech with Speaches](local-tts.md).
 
@@ -109,9 +109,9 @@ Set `OPEN_NOTEBOOK_PASSWORD` for anything reachable beyond your own machine. Wit
 |---------|---------|-----|
 | Other variable added to `.env` only (Docker) | Setting has no effect | Put it under `open_notebook` → `environment:`. The compose file only reads `OPEN_NOTEBOOK_ENCRYPTION_KEY`, `OPEN_NOTEBOOK_PASSWORD`, `SURREAL_USER` and `SURREAL_PASSWORD` from `.env` |
 | `docker compose restart` after editing | Old values still used | `docker compose up -d` |
-| No encryption key | "Encryption key not configured" in **Manage → Models** | Set `OPEN_NOTEBOOK_ENCRYPTION_KEY` |
+| No encryption key | "Encryption key not configured" in **Settings → Models** | Set `OPEN_NOTEBOOK_ENCRYPTION_KEY` |
 | Encryption key changed | "Decryption Error" on saved credentials | Restore the old key, or delete and re-create the credentials |
-| No default chat model | Chat fails with "No model configured for default for type=chat" | Manage → Models → Default Model Assignments |
+| No default chat model | Chat fails with "No model configured for default for type=chat" | Settings → Models → Default Model Assignments |
 | Port 5055 not reachable from the browser | "Unable to Connect to API Server" | Publish 5055, or set `API_URL` behind a proxy |
 | `SURREAL_URL` uses `localhost` inside Docker | API won't start, "Database is not reachable yet" in the log | Use the service name: `ws://surrealdb:8000/rpc` |
 

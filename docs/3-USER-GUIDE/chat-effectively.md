@@ -52,7 +52,7 @@ A session is one conversation; its messages are saved and reloaded when you come
 
 ## Choosing the Model
 
-The model button next to the message box opens **Model Configuration**. Pick a model to use for this session instead of your **Chat Model** default, or click **Reset to Default**. Only language models you have added in **Manage → Models** are listed.
+The model button next to the message box opens **Model Configuration**. Pick a model to use for this session instead of your **Chat Model** default, or click **Reset to Default**. Only language models you have added in **Settings → Models** are listed.
 
 ---
 
@@ -93,7 +93,7 @@ Source chat always uses that source's full text and insights; there are no conte
 | Answers ignore a source | Check its context icon; it may be excluded or at *Insights only* with thin insights |
 | Slow or expensive | Reduce context: exclude sources, use *Insights only*, or start a new session (the whole session history is sent too) |
 | *The AI provider took too long to respond...* | The request hit the backend timeout (`ESPERANTO_LLM_TIMEOUT`, 180 seconds by default). Retry, use a faster model, reduce context, or raise the timeout |
-| *No model configured...* | Set the Chat Model in **Manage → Models → Default Model Assignments** |
+| *No model configured...* | Set the Chat Model in **Settings → Models → Default Model Assignments** |
 
 More in [AI & Chat Issues](../6-TROUBLESHOOTING/ai-chat-issues.md).
 

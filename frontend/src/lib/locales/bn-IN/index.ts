@@ -304,6 +304,14 @@ export const bnIN = {
     viewDocs: "সমস্যা সমাধানের নির্দেশিকা",
     dismiss: "বন্ধ করুন",
   },
+  settingsNav: {
+    label: "সেটিংস পৃষ্ঠা",
+    you: "আপনি",
+    ai: "এআই ও উত্তর",
+    content: "বিষয়বস্তু",
+    connections: "সংযোগ",
+    instance: "এই ইনস্টলেশন",
+  },
   navigation: {
     collect: "সংগ্রহ",
     process: "প্রক্রিয়া",

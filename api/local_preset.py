@@ -213,7 +213,7 @@ async def run_local_preset(
     logger.warning(
         "Local preset: gave up waiting for Ollama models. Pull a chat and an "
         "embedding model, then restart Open Notebook or add them under "
-        "Manage → Models."
+        "Settings → Models."
     )
     return result
 
