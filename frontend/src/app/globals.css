@@ -344,9 +344,11 @@
   --line-soft: #26282d;
   --line-strong: #ecedea;
 
-  --primary: #3d8e67;
-  --primary-hover: #479e74;
-  --on-primary: #ecf7f0;
+  /* Also the colour of links: light enough to read on every dark surface, so
+     text on a primary button is dark. */
+  --primary: #55b285;
+  --primary-hover: #6cc298;
+  --on-primary: #0f1c15;
 
   --danger: #df7c63;
   --danger-deep: #e9937d;

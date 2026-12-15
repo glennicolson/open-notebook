@@ -212,6 +212,7 @@ Sets up a local provider on first start, with no clicks in the UI. `scripts/inst
 | `OPEN_NOTEBOOK_RECORDING_UPLOAD_MAX_MB` | `100` | API | Largest uploaded recording file (the web server's own upload limit is also 100 MB) |
 | `OPEN_NOTEBOOK_RECORDING_MAX_MINUTES` | `240` | API + UI | Longest recording |
 | `OPEN_NOTEBOOK_STT_CHUNK_SECONDS` | `600` | Worker | Uploaded recordings longer than this are cut into pieces of this length for the speech-to-text model (needs ffmpeg, from the `imageio-ffmpeg` package) |
+| `NEXT_PUBLIC_REPO_URL` | none | Frontend build | Where the source code of your build can be read, with the branch (e.g. `https://git.example.com/me/open-notebook/blob/main`). The setup guides of the connectors and client apps then are links; without it, the app names the file in the repository |
 | `NEXT_PUBLIC_DISABLE_SERVICE_WORKER` | unset | Frontend build | `true` stops the installable app's service worker from being registered |
 
 Invalid or non-positive values fall back to the default with a warning in the log. See [Voice, Mobile and Quick Capture](../3-USER-GUIDE/voice-and-mobile.md).

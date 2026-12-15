@@ -140,7 +140,7 @@ export function AddFromConnectorDialog({ open, onOpenChange, notebookId }: AddFr
             {connectors.length === 0 ? (
               <p className="text-sm text-muted-foreground">
                 {t('sourcesBatch.noConnectorsYet')}{' '}
-                <Link href="/settings/connectors" className="text-primary hover:underline">
+                <Link href="/settings/connectors" className="text-primary underline underline-offset-2">
                   {t('sourcesBatch.pageTitle')}
                 </Link>
               </p>

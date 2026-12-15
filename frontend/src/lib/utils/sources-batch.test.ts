@@ -5,7 +5,7 @@ import {
   buildPastePayload,
   buildSelection,
   collectDroppedFiles,
-  connectorDocsUrl,
+  connectorDocsPath,
   fieldValuesToPayload,
   folderTagsFor,
   initialFieldValue,
@@ -224,7 +224,7 @@ describe('labels and links', () => {
   })
 
   it('links to the connector setup section', () => {
-    expect(connectorDocsUrl('notion')).toMatch(/connectors\.md#notion$/)
-    expect(connectorDocsUrl('')).toMatch(/connectors\.md$/)
+    expect(connectorDocsPath('notion')).toMatch(/connectors\.md#notion$/)
+    expect(connectorDocsPath('')).toMatch(/connectors\.md$/)
   })
 })

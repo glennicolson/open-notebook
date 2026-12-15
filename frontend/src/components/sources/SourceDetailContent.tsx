@@ -523,7 +523,8 @@ function SourceDetailContentInner({
       {/* Header */}
       <div className="pb-5 pr-10">
         <div className="flex items-start justify-between">
-          <div className="flex-1">
+          <div className="min-w-0 flex-1">
+            <h1>
             <InlineEdit
               value={source.title || ''}
               onSave={handleUpdateTitle}
@@ -532,6 +533,7 @@ function SourceDetailContentInner({
               placeholder={t('sources.titlePlaceholder')}
               emptyText={t('sources.untitledSource')}
             />
+            </h1>
             <p className="mt-1 font-mono text-xs text-muted-foreground">
               {t('sources.id')}: {source.id}
             </p>

@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { ExternalLink, KeyRound, Pencil, Plug, Plus, Trash2, Zap } from 'lucide-react'
+import { KeyRound, Pencil, Plug, Plus, Trash2, Zap } from 'lucide-react'
 
 import { ConfirmDialog } from '@/components/common/ConfirmDialog'
 import { Badge } from '@/components/ui/badge'
@@ -15,9 +15,10 @@ import {
   useStartOAuth,
   useTestConnector,
 } from '@/lib/hooks/use-sources-batch'
+import { RepoLink } from '@/components/common/RepoLink'
 import { useTranslation } from '@/lib/hooks/use-translation'
 import { formatDateTime } from '@/lib/utils/date-locale'
-import { connectorDocsUrl, statusKey } from '@/lib/utils/sources-batch'
+import { connectorDocsPath, statusKey } from '@/lib/utils/sources-batch'
 import { ConnectorFormDialog } from './ConnectorFormDialog'
 
 export function ConnectorsCard() {
@@ -127,15 +128,7 @@ export function ConnectorsCard() {
                   {t('common.delete')}
                 </Button>
                 {type?.docs_anchor && (
-                  <a
-                    href={connectorDocsUrl(type.docs_anchor)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 text-xs text-primary hover:underline"
-                  >
-                    {t('sourcesBatch.setupGuideShort')}
-                    <ExternalLink className="h-3 w-3" />
-                  </a>
+                  <RepoLink path={connectorDocsPath(type.docs_anchor)}>{t('sourcesBatch.setupGuideShort')}</RepoLink>
                 )}
               </div>
             </div>

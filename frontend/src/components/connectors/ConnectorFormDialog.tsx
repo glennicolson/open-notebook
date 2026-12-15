@@ -1,7 +1,7 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { ExternalLink, Loader2 } from 'lucide-react'
+import { Loader2 } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
 import {
@@ -23,10 +23,11 @@ import {
 } from '@/components/ui/select'
 import type { Connector, ConnectorType } from '@/lib/api/sources-batch'
 import { useSaveConnector } from '@/lib/hooks/use-sources-batch'
+import { RepoLink } from '@/components/common/RepoLink'
 import { useTranslation } from '@/lib/hooks/use-translation'
 import {
   FieldValues,
-  connectorDocsUrl,
+  connectorDocsPath,
   fieldValuesToPayload,
   initialFieldValue,
   missingSecrets,
@@ -137,15 +138,7 @@ export function ConnectorFormDialog({ open, onOpenChange, types, connector }: Co
           )}
 
           {type && (
-            <a
-              href={connectorDocsUrl(type.docs_anchor)}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 text-xs text-primary hover:underline"
-            >
-              {t('sourcesBatch.setupGuide', { name: type.label })}
-              <ExternalLink className="h-3 w-3" />
-            </a>
+            <RepoLink path={connectorDocsPath(type.docs_anchor)}>{t('sourcesBatch.setupGuide', { name: type.label })}</RepoLink>
           )}
 
           <div className="space-y-1">

@@ -3,15 +3,10 @@
 
 import type { ConnectorFieldSpec, PasteRequest } from '@/lib/api/sources-batch'
 
-/**
- * User guide page with one setup section per connector (`docs_anchor`).
- * Points at this fork's branch: the page does not exist upstream.
- */
-export const CONNECTORS_DOCS_URL =
-  'https://github.com/glennicolson/open-notebook/blob/feat/twenty-recommendations/docs/3-USER-GUIDE/connectors.md'
-
-export function connectorDocsUrl(anchor?: string | null): string {
-  return anchor ? `${CONNECTORS_DOCS_URL}#${anchor}` : CONNECTORS_DOCS_URL
+/** User guide page with one setup section per connector (`docs_anchor`). */
+export function connectorDocsPath(anchor?: string | null): string {
+  const page = 'docs/3-USER-GUIDE/connectors.md'
+  return anchor ? `${page}#${anchor}` : page
 }
 
 const STATUS_KEYS: Record<string, string> = {

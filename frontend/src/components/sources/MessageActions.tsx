@@ -82,6 +82,7 @@ export function MessageActions({ content, notebookId, speakOwner }: MessageActio
                 size="sm"
                 className="h-7 px-2"
                 onClick={handleSaveToNote}
+                aria-label={t('common.saveToNote')}
                 disabled={createNote.isPending}
               >
                 {createNote.isPending ? (
@@ -103,6 +104,7 @@ export function MessageActions({ content, notebookId, speakOwner }: MessageActio
               size="sm"
               className="h-7 px-2"
               onClick={handleCopyToClipboard}
+              aria-label={t('common.copyToClipboard')}
               disabled={createNote.isPending}
             >
               {copySuccess ? (
