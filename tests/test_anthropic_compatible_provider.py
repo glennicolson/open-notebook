@@ -1,7 +1,7 @@
 """Wiring tests for Anthropic-compatible credentials."""
 
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import httpx
 import pytest
@@ -49,7 +49,9 @@ async def test_update_rejects_clearing_compatible_base_url():
         patch("api.routers.credentials.require_encryption_key"),
         pytest.raises(HTTPException) as exc_info,
     ):
-        await update_credential("credential:test", UpdateCredentialRequest(base_url=""))
+        await update_credential(
+            "credential:test", UpdateCredentialRequest(base_url=""), MagicMock()
+        )
 
     assert exc_info.value.status_code == 400
     assert "require a base URL" in exc_info.value.detail

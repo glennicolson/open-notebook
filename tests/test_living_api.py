@@ -393,6 +393,13 @@ class TestDiscoveryApi:
                 new=AsyncMock(return_value=result),
             ) as add,
             patch("api.routers.discovery.service.update_run", new=AsyncMock()),
+            # The run's notebook decides who may add to it (ADR-029).
+            patch(
+                "api.routers.discovery.service.get_run",
+                new=AsyncMock(
+                    return_value={"id": "discovery_run:r1", "notebook": "notebook:n1"}
+                ),
+            ),
             patch(
                 "api.routers.discovery._submit",
                 new=AsyncMock(return_value="command:r1"),

@@ -1,0 +1,73 @@
+-- Migration 43: user accounts and access keys (ADR-028)
+--
+-- user: one record per person who can sign in. The password is a salted
+-- scrypt hash (api/auth_login.py), never the password. A user without a
+-- password has a pending one-time setup code (stored as a SHA-256 hash) or
+-- signs in with single sign-on. role is admin, editor or viewer.
+--
+-- The login kept in auth_login:main (migration 41) becomes the first admin,
+-- user:admin, with the same username and the same password hash, and its
+-- passkeys and recovery codes become that user's. Sessions now belong to a
+-- user and are keyed differently, so everyone signs in once more after the
+-- upgrade, with the same username, password and passkeys.
+--
+-- access_key: a long-lived bearer token for agents and API clients
+-- ("onk_..."). The record id is the SHA-256 of the token; the token is shown
+-- once. user NONE means the login configured in the environment.
+
+DEFINE TABLE IF NOT EXISTS user SCHEMAFULL;
+DEFINE FIELD IF NOT EXISTS username ON user TYPE string;
+DEFINE FIELD IF NOT EXISTS username_key ON user TYPE string;
+DEFINE FIELD IF NOT EXISTS display_name ON user TYPE string DEFAULT "";
+DEFINE FIELD IF NOT EXISTS email ON user TYPE option<string>;
+DEFINE FIELD IF NOT EXISTS password_hash ON user TYPE option<string>;
+DEFINE FIELD IF NOT EXISTS role ON user TYPE string ASSERT $value IN ["admin", "editor", "viewer"];
+DEFINE FIELD IF NOT EXISTS disabled ON user TYPE bool DEFAULT false;
+DEFINE FIELD IF NOT EXISTS setup_code_hash ON user TYPE option<string>;
+DEFINE FIELD IF NOT EXISTS setup_code_expires ON user TYPE option<datetime>;
+DEFINE FIELD IF NOT EXISTS created ON user TYPE datetime DEFAULT time::now();
+DEFINE FIELD IF NOT EXISTS updated ON user TYPE datetime DEFAULT time::now();
+DEFINE FIELD IF NOT EXISTS last_login ON user TYPE option<datetime>;
+DEFINE INDEX IF NOT EXISTS idx_user_username ON user FIELDS username_key UNIQUE;
+DEFINE INDEX IF NOT EXISTS idx_user_email ON user FIELDS email;
+
+DEFINE FIELD IF NOT EXISTS user ON auth_session TYPE option<record<user>>;
+DEFINE FIELD IF NOT EXISTS method ON auth_session TYPE string DEFAULT "password";
+DEFINE FIELD IF NOT EXISTS client ON auth_session TYPE option<string>;
+DEFINE INDEX IF NOT EXISTS idx_auth_session_user ON auth_session FIELDS user;
+
+DEFINE FIELD IF NOT EXISTS user ON auth_passkey TYPE option<record<user>>;
+DEFINE INDEX IF NOT EXISTS idx_auth_passkey_user ON auth_passkey FIELDS user;
+DEFINE FIELD IF NOT EXISTS user ON auth_recovery_code TYPE option<record<user>>;
+DEFINE INDEX IF NOT EXISTS idx_auth_recovery_code_user ON auth_recovery_code FIELDS user;
+DEFINE FIELD IF NOT EXISTS user ON auth_challenge TYPE option<record<user>>;
+
+DEFINE TABLE IF NOT EXISTS access_key SCHEMAFULL;
+DEFINE FIELD IF NOT EXISTS name ON access_key TYPE string;
+DEFINE FIELD IF NOT EXISTS user ON access_key TYPE option<record<user>>;
+DEFINE FIELD IF NOT EXISTS hint ON access_key TYPE string;
+DEFINE FIELD IF NOT EXISTS scopes ON access_key TYPE array<string>;
+DEFINE FIELD IF NOT EXISTS notebooks ON access_key TYPE option<array<record<notebook>>>;
+DEFINE FIELD IF NOT EXISTS expires_at ON access_key TYPE option<datetime>;
+DEFINE FIELD IF NOT EXISTS created ON access_key TYPE datetime DEFAULT time::now();
+DEFINE FIELD IF NOT EXISTS last_used ON access_key TYPE option<datetime>;
+DEFINE INDEX IF NOT EXISTS idx_access_key_user ON access_key FIELDS user;
+
+DEFINE EVENT IF NOT EXISTS user_cleanup ON TABLE user WHEN $event = "DELETE" THEN {
+    DELETE auth_session WHERE user = $before.id;
+    DELETE auth_passkey WHERE user = $before.id;
+    DELETE auth_recovery_code WHERE user = $before.id;
+    DELETE auth_challenge WHERE user = $before.id;
+    DELETE access_key WHERE user = $before.id;
+};
+
+-- The stored login becomes the first admin.
+LET $login = (SELECT * FROM auth_login WHERE id = auth_login:main AND password_hash != NONE)[0];
+IF $login != NONE {
+    CREATE user:admin SET username = $login.username, username_key = string::lowercase(string::trim($login.username)), display_name = $login.username, password_hash = $login.password_hash, role = "admin", created = $login.created;
+    UPDATE auth_passkey SET user = user:admin;
+    UPDATE auth_recovery_code SET user = user:admin;
+};
+DELETE auth_login;
+DELETE auth_challenge;
+DELETE auth_session;

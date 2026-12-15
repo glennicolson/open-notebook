@@ -4,12 +4,22 @@ import os
 import re
 from typing import List, Literal, Optional
 
-from fastapi import APIRouter, File, Form, UploadFile
+from fastapi import APIRouter, Depends, File, Form, UploadFile
 from fastapi.responses import FileResponse
 from loguru import logger
 from pydantic import BaseModel, Field
 from starlette.background import BackgroundTask
 
+from api.permissions import (
+    NB_VIEWER,
+    Principal,
+    caller,
+    get_principal,
+    owner_value,
+    require_can_create,
+    require_notebook_role,
+)
+from open_notebook.database.repository import ensure_record_id, repo_query
 from open_notebook.portability.bundle import (
     export_notebook,
     import_archive,
@@ -41,6 +51,24 @@ class NotebookImportResponse(BaseModel):
     warnings: List[str] = Field(default_factory=list)
 
 
+async def _own_imported(notebook_id: str, principal: Principal) -> None:
+    """The importer owns the new notebook and what came in with it (ADR-029)."""
+    if not principal.user_id or not notebook_id:
+        return
+    params = {"nb": ensure_record_id(notebook_id), "owner": owner_value(principal)}
+    await repo_query("UPDATE $nb SET owner = $owner RETURN NONE", params)
+    await repo_query(
+        "UPDATE source SET owner = $owner WHERE owner = NONE AND id IN "
+        "(SELECT VALUE in FROM reference WHERE out = $nb) RETURN NONE",
+        params,
+    )
+    await repo_query(
+        "UPDATE note SET owner = $owner WHERE owner = NONE AND id IN "
+        "(SELECT VALUE in FROM artifact WHERE out = $nb) RETURN NONE",
+        params,
+    )
+
+
 def _remove(path: str) -> None:
     try:
         os.remove(path)
@@ -49,8 +77,14 @@ def _remove(path: str) -> None:
 
 
 @router.get("/notebooks/{notebook_id}/export")
-async def export_notebook_bundle(notebook_id: str):
-    """Download one notebook as a zip bundle (JSON + original files + Markdown)."""
+async def export_notebook_bundle(
+    notebook_id: str, principal: Principal = Depends(get_principal)
+):
+    """Download one notebook as a zip bundle (JSON + original files + Markdown).
+
+    Anyone who can read the notebook can export it.
+    """
+    await require_notebook_role(principal, notebook_id, NB_VIEWER)
     path = new_temp_path(".zip")
     try:
         data = await export_notebook(notebook_id, path)
@@ -71,6 +105,7 @@ async def export_notebook_bundle(notebook_id: str):
 async def import_notebook(
     file: UploadFile = File(..., description="A notebook bundle or a zip of files"),
     name: Optional[str] = Form(None, description="Name for the new notebook"),
+    principal: Principal = Depends(get_principal),
 ):
     """Create a notebook from a bundle, or from a zip of source files and notes.
 
@@ -78,6 +113,8 @@ async def import_notebook(
     citations remapped). Any other zip is treated as a folder of source files,
     with Markdown/text files under `notes/` imported as notes.
     """
+    principal = caller(principal)
+    await require_can_create(principal)
     path = new_temp_path(".zip")
     try:
         with open(path, "wb") as out:
@@ -91,6 +128,8 @@ async def import_notebook(
             name=(name or "").strip() or None,
             original_filename=file.filename or "",
         )
-        return NotebookImportResponse(**result.to_dict())
+        response = NotebookImportResponse(**result.to_dict())
+        await _own_imported(response.notebook_id, principal)
+        return response
     finally:
         _remove(path)

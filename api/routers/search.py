@@ -1,11 +1,12 @@
 import json
 from typing import AsyncGenerator, List, Optional
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import StreamingResponse
 from loguru import logger
 
 from api.models import AskRequest, AskResponse, SearchRequest, SearchResponse
+from api.permissions import Principal, get_principal, scope_notebook_ids
 from open_notebook.ai.models import Model, model_manager
 from open_notebook.domain.notebook import (
     resolve_notebook_scope,
@@ -20,6 +21,24 @@ from open_notebook.exceptions import (
 from open_notebook.graphs.ask import graph as ask_graph
 
 router = APIRouter()
+
+NOTHING_TO_ASK = "You have no notebooks to ask about yet."
+
+
+async def _allowed_scope(
+    principal: Principal, requested: Optional[List[str]]
+) -> Optional[List[str]]:
+    """
+    The notebooks a search or an ask may look in (ADR-029): the requested ones
+    (validated, each readable), else every notebook the caller can read. An
+    empty list means "the whole knowledge base" to the search functions, so
+    a caller who can read nothing gets None here and must get no results.
+    """
+    requested_ids = await resolve_notebook_scope(requested or [])
+    allowed = await scope_notebook_ids(principal, requested_ids)
+    if allowed is None:
+        return []  # everything
+    return allowed or None
 
 
 async def verify_ask_answer(
@@ -48,10 +67,17 @@ async def verify_ask_answer(
 
 
 @router.post("/search", response_model=SearchResponse)
-async def search_knowledge_base(search_request: SearchRequest):
-    """Search the knowledge base using text or vector search."""
+async def search_knowledge_base(
+    search_request: SearchRequest, principal: Principal = Depends(get_principal)
+):
+    """Search the notebooks the caller can read, by text or by meaning."""
     try:
-        notebook_ids = await resolve_notebook_scope(search_request.scope_notebook_ids)
+        scope = await _allowed_scope(principal, search_request.scope_notebook_ids)
+        if scope is None:
+            return SearchResponse(
+                results=[], total_count=0, search_type=search_request.type
+            )
+        notebook_ids = scope
 
         if search_request.type == "vector":
             # Check if embedding model is available for vector search
@@ -171,12 +197,17 @@ async def stream_ask_response(
 
 
 @router.post("/search/ask")
-async def ask_knowledge_base(ask_request: AskRequest):
+async def ask_knowledge_base(
+    ask_request: AskRequest, principal: Principal = Depends(get_principal)
+):
     """Ask the knowledge base a question using AI models."""
     try:
         # Cheapest check first: a malformed or unknown scope fails before any
         # model lookup or embedding check can mask it.
-        notebook_ids = await resolve_notebook_scope(ask_request.scope_notebook_ids)
+        scope = await _allowed_scope(principal, ask_request.scope_notebook_ids)
+        if scope is None:
+            raise InvalidInputError(NOTHING_TO_ASK)
+        notebook_ids = scope
 
         # Validate models exist
         strategy_model = await Model.get(ask_request.strategy_model)
@@ -233,12 +264,17 @@ async def ask_knowledge_base(ask_request: AskRequest):
 
 
 @router.post("/search/ask/simple", response_model=AskResponse)
-async def ask_knowledge_base_simple(ask_request: AskRequest):
+async def ask_knowledge_base_simple(
+    ask_request: AskRequest, principal: Principal = Depends(get_principal)
+):
     """Ask the knowledge base a question and return a simple response (non-streaming)."""
     try:
         # Cheapest check first: a malformed or unknown scope fails before any
         # model lookup or embedding check can mask it.
-        notebook_ids = await resolve_notebook_scope(ask_request.scope_notebook_ids)
+        scope = await _allowed_scope(principal, ask_request.scope_notebook_ids)
+        if scope is None:
+            raise InvalidInputError(NOTHING_TO_ASK)
+        notebook_ids = scope
 
         # Validate models exist
         strategy_model = await Model.get(ask_request.strategy_model)

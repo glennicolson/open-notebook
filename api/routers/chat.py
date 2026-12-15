@@ -3,20 +3,34 @@ import traceback
 from typing import Any, AsyncGenerator, Dict, List, Optional
 from uuid import uuid4
 
-from fastapi import APIRouter, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import StreamingResponse
 from langchain_core.messages import HumanMessage
 from langchain_core.runnables import RunnableConfig
 from loguru import logger
 from pydantic import BaseModel, Field
 
+from api.permissions import (
+    NB_EDITOR,
+    NB_VIEWER,
+    Principal,
+    caller,
+    can_see_chat_session,
+    get_principal,
+    require_notebook_role,
+    set_owner,
+)
 from api.routers import _sse
 from api.routers._chat_shared import (
     ChatMessage,
     SuccessResponse,
+    chat_session_owners,
+    check_chat_session,
     extract_chat_messages,
     get_session_or_404,
+    has_accounts,
     release_session_lock,
+    require_context_items,
     serialized_turn,
     session_lock,
 )
@@ -40,6 +54,7 @@ from open_notebook.exceptions import (
     IncompleteGenerationError,
     NotFoundError,
     OpenNotebookError,
+    PermissionDeniedError,
 )
 from open_notebook.graphs.chat import NODE_NAME as CHAT_NODE
 from open_notebook.graphs.chat import graph as chat_graph
@@ -130,20 +145,32 @@ class BuildContextResponse(BaseModel):
 
 
 @router.get("/chat/sessions", response_model=List[ChatSessionResponse])
-async def get_sessions(notebook_id: str = Query(..., description="Notebook ID")):
-    """Get all chat sessions for a notebook."""
+async def get_sessions(
+    notebook_id: str = Query(..., description="Notebook ID"),
+    principal: Principal = Depends(get_principal),
+):
+    """Get the caller's chat sessions for a notebook (chats are personal)."""
     try:
+        principal = caller(principal)
         # Get notebook to verify it exists
         notebook = await Notebook.get(notebook_id)
         if not notebook:
             raise HTTPException(status_code=404, detail="Notebook not found")
+        await require_notebook_role(principal, str(notebook.id), NB_VIEWER)
 
         # Get sessions for this notebook
         sessions_list = await notebook.get_chat_sessions()
+        owners = (
+            await chat_session_owners(str(s.id) for s in sessions_list if s.id)
+            if has_accounts(principal)
+            else {}
+        )
 
         results = []
         for session in sessions_list:
             session_id = str(session.id)
+            if not can_see_chat_session(principal, owners.get(session_id)):
+                continue
 
             # Get message count from LangGraph state
             msg_count = await get_session_message_count(chat_graph, session_id)
@@ -175,9 +202,15 @@ async def get_sessions(notebook_id: str = Query(..., description="Notebook ID"))
 
 
 @router.post("/chat/sessions", response_model=ChatSessionResponse)
-async def create_session(request: CreateSessionRequest):
-    """Create a new chat session."""
+async def create_session(
+    request: CreateSessionRequest, principal: Principal = Depends(get_principal)
+):
+    """Create a new chat session (chatting reads the notebook; the chat is yours)."""
     try:
+        principal = caller(principal)
+        await require_notebook_role(principal, request.notebook_id, NB_VIEWER)
+        if not principal.can_write:
+            raise PermissionDeniedError("This access key can only read.")
         # Verify notebook exists
         notebook = await Notebook.get(request.notebook_id)
         if not notebook:
@@ -193,6 +226,7 @@ async def create_session(request: CreateSessionRequest):
 
         # Relate session to notebook
         await session.relate_to_notebook(request.notebook_id)
+        await set_owner(str(session.id), principal)
 
         return ChatSessionResponse(
             id=session.id or "",
@@ -219,11 +253,12 @@ async def create_session(request: CreateSessionRequest):
 @router.get(
     "/chat/sessions/{session_id}", response_model=ChatSessionWithMessagesResponse
 )
-async def get_session(session_id: str):
+async def get_session(session_id: str, principal: Principal = Depends(get_principal)):
     """Get a specific session with its messages."""
     try:
         # Get session (normalizes the ID and 404s if missing)
         full_session_id, session = await get_session_or_404(session_id)
+        await check_chat_session(principal, full_session_id, NB_VIEWER)
 
         # Get session state from LangGraph to retrieve messages
         thread_state = await chat_graph.aget_state(
@@ -271,11 +306,16 @@ async def get_session(session_id: str):
 
 
 @router.put("/chat/sessions/{session_id}", response_model=ChatSessionResponse)
-async def update_session(session_id: str, request: UpdateSessionRequest):
+async def update_session(
+    session_id: str,
+    request: UpdateSessionRequest,
+    principal: Principal = Depends(get_principal),
+):
     """Update session title."""
     try:
         # Get session (normalizes the ID and 404s if missing)
         full_session_id, session = await get_session_or_404(session_id)
+        await check_chat_session(principal, full_session_id, NB_EDITOR)
 
         update_data = request.model_dump(exclude_unset=True)
 
@@ -318,11 +358,14 @@ async def update_session(session_id: str, request: UpdateSessionRequest):
 
 
 @router.delete("/chat/sessions/{session_id}", response_model=SuccessResponse)
-async def delete_session(session_id: str):
+async def delete_session(
+    session_id: str, principal: Principal = Depends(get_principal)
+):
     """Delete a chat session."""
     try:
         # Get session (normalizes the ID and 404s if missing)
-        _full_session_id, session = await get_session_or_404(session_id)
+        full_session_id, session = await get_session_or_404(session_id)
+        await check_chat_session(principal, full_session_id, NB_EDITOR)
 
         await session.delete()
 
@@ -339,11 +382,14 @@ async def delete_session(session_id: str):
 
 
 @router.post("/chat/execute", response_model=ExecuteChatResponse)
-async def execute_chat(request: ExecuteChatRequest):
+async def execute_chat(
+    request: ExecuteChatRequest, principal: Principal = Depends(get_principal)
+):
     """Execute a chat request and get AI response."""
     try:
         # Verify session exists (normalizes the ID and 404s if missing)
         full_session_id, session = await get_session_or_404(request.session_id)
+        await check_chat_session(principal, full_session_id, NB_EDITOR)
 
         # Fetch notebook linked to this session
         notebook_query = await repo_query(
@@ -648,7 +694,11 @@ async def _stream_execute_chat(
 
 
 @router.post("/chat/execute/stream")
-async def execute_chat_stream(request: ExecuteChatRequest, http_request: Request):
+async def execute_chat_stream(
+    request: ExecuteChatRequest,
+    http_request: Request,
+    principal: Principal = Depends(get_principal),
+):
     """Execute a chat request and stream the response as SSE.
 
     Additive sibling of `/chat/execute`, which stays for API consumers: same
@@ -656,6 +706,7 @@ async def execute_chat_stream(request: ExecuteChatRequest, http_request: Request
     """
     try:
         full_session_id, session = await get_session_or_404(request.session_id)
+        await check_chat_session(principal, full_session_id, NB_EDITOR)
 
         notebook_query = await repo_query(
             "SELECT out FROM refers_to WHERE in = $session_id",
@@ -712,9 +763,14 @@ async def execute_chat_stream(request: ExecuteChatRequest, http_request: Request
 
 
 @router.post("/chat/context", response_model=BuildContextResponse)
-async def build_context(request: BuildContextRequest):
+async def build_context(
+    request: BuildContextRequest, principal: Principal = Depends(get_principal)
+):
     """Build context for a notebook based on context configuration."""
     try:
+        await require_notebook_role(principal, request.notebook_id, NB_VIEWER)
+        # A config can name any source or note: each must be readable too.
+        await require_context_items(principal, request.context_config)
         # Verify notebook exists
         notebook = await Notebook.get(request.notebook_id)
         if not notebook:

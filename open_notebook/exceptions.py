@@ -48,6 +48,16 @@ class AuthenticationError(OpenNotebookError):
     pass
 
 
+class PermissionDeniedError(OpenNotebookError):
+    """Raised when the caller is signed in but may not do this (HTTP 403).
+
+    For a notebook the caller cannot see at all, raise NotFoundError instead,
+    so its existence is not revealed (api/permissions.py).
+    """
+
+    pass
+
+
 class ConfigurationError(OpenNotebookError):
     """Raised when there's a configuration problem."""
 

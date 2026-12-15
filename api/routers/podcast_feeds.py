@@ -17,13 +17,25 @@ from pathlib import Path
 from typing import List, Optional
 from urllib.parse import urlparse
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Depends, Request
 from fastapi.responses import FileResponse, Response
 from loguru import logger
 from pydantic import BaseModel
 
+from api.permissions import (
+    NB_OWNER,
+    Principal,
+    caller,
+    get_principal,
+    notebook_roles,
+    require_notebook_role,
+)
 from open_notebook.database.repository import ensure_record_id, repo_query
-from open_notebook.exceptions import NotFoundError, OpenNotebookError
+from open_notebook.exceptions import (
+    NotFoundError,
+    OpenNotebookError,
+    PermissionDeniedError,
+)
 from open_notebook.podcasts import feeds
 from open_notebook.podcasts.audio_paths import resolve_contained_audio_path
 from open_notebook.podcasts.mp3_duration import estimate_mp3_duration
@@ -127,11 +139,59 @@ def _to_response(
     )
 
 
-@router.get("/podcasts/feeds", response_model=List[PodcastFeedResponse])
-async def list_podcast_feeds():
-    """List the feeds that exist. Never returns a token or a link."""
+def _is_full_admin(principal: Principal) -> bool:
+    return principal.is_admin and principal.notebook_ids is None
+
+
+async def _require_feed_manager(
+    principal: Principal, notebook_id: Optional[str]
+) -> None:
+    """
+    A feed hands out its episodes to anyone holding the link: the feed of
+    everything is an admin's to manage, a notebook's feed its owner's.
+    """
+    principal = caller(principal)
+    if notebook_id:
+        await require_notebook_role(principal, notebook_id, NB_OWNER)
+        return
+    if not _is_full_admin(principal) or not principal.can_write:
+        raise PermissionDeniedError("Only an admin can manage the feed of everything.")
+
+
+async def _feed_by_id(principal: Principal, feed_id: str) -> feeds.PodcastFeed:
+    rows = await repo_query(
+        "SELECT * FROM podcast_feed WHERE id = $id",
+        {"id": ensure_record_id(feed_id)},
+    )
+    if not rows:
+        raise NotFoundError(_FEED_NOT_FOUND)
+    feed = feeds.PodcastFeed.from_row(rows[0])
     try:
+        await _require_feed_manager(principal, feed.notebook)
+    except NotFoundError:
+        raise NotFoundError(_FEED_NOT_FOUND)
+    except PermissionDeniedError:
+        if not feed.notebook and not caller(principal).is_admin:
+            # Not an admin: the feed of everything is not theirs to see.
+            raise NotFoundError(_FEED_NOT_FOUND)
+        raise
+    return feed
+
+
+@router.get("/podcasts/feeds", response_model=List[PodcastFeedResponse])
+async def list_podcast_feeds(principal: Principal = Depends(get_principal)):
+    """List the feeds the caller manages (admins: all of them; others: the
+    feeds of notebooks they own). Never returns a token or a link."""
+    try:
+        principal = caller(principal)
         all_feeds = await feeds.list_feeds()
+        if not _is_full_admin(principal):
+            roles = await notebook_roles(
+                principal, [f.notebook for f in all_feeds if f.notebook]
+            )
+            all_feeds = [
+                f for f in all_feeds if f.notebook and roles.get(f.notebook) == NB_OWNER
+            ]
         names = await _notebook_names([f.notebook for f in all_feeds if f.notebook])
         return [_to_response(feed, names) for feed in all_feeds]
     except OpenNotebookError:
@@ -142,12 +202,17 @@ async def list_podcast_feeds():
 
 
 @router.post("/podcasts/feeds", response_model=PodcastFeedResponse)
-async def create_podcast_feed(payload: PodcastFeedCreate, request: Request):
+async def create_podcast_feed(
+    payload: PodcastFeedCreate,
+    request: Request,
+    principal: Principal = Depends(get_principal),
+):
     """Create the feed for everything or for one notebook.
 
     If the feed already exists its token is replaced (the old link stops
     working). The response carries the new link; it is shown only once.
     """
+    await _require_feed_manager(principal, payload.notebook_id)
     try:
         names: dict = {}
         if payload.notebook_id:
@@ -164,8 +229,11 @@ async def create_podcast_feed(payload: PodcastFeedCreate, request: Request):
 
 
 @router.post("/podcasts/feeds/{feed_id}/rotate", response_model=PodcastFeedResponse)
-async def rotate_podcast_feed(feed_id: str, request: Request):
+async def rotate_podcast_feed(
+    feed_id: str, request: Request, principal: Principal = Depends(get_principal)
+):
     """Replace a feed's link. Apps subscribed to the old link stop updating."""
+    await _feed_by_id(principal, feed_id)
     try:
         rotated = await feeds.rotate_feed(feed_id)
         if rotated is None:
@@ -181,8 +249,11 @@ async def rotate_podcast_feed(feed_id: str, request: Request):
 
 
 @router.delete("/podcasts/feeds/{feed_id}")
-async def revoke_podcast_feed(feed_id: str):
+async def revoke_podcast_feed(
+    feed_id: str, principal: Principal = Depends(get_principal)
+):
     """Delete a feed. Its link stops working immediately."""
+    await _feed_by_id(principal, feed_id)
     try:
         if not await feeds.revoke_feed(feed_id):
             raise NotFoundError(_FEED_NOT_FOUND)

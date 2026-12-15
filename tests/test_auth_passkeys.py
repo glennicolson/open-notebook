@@ -18,12 +18,10 @@ from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import ec
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
-from surrealdb import AsyncSurreal
 from webauthn.helpers import bytes_to_base64url
 
-from api import auth_login, auth_passkeys, auth_sessions
+from api import auth_login, auth_passkeys, users
 from api.auth import PasswordAuthMiddleware
-from api.auth_login import load_stored_login as real_load_stored_login
 from api.login_rate_limit import login_rate_limiter
 from api.main import (
     authentication_error_handler,
@@ -33,20 +31,19 @@ from api.main import (
 )
 from api.routers import auth as auth_router
 from open_notebook.backup import service as backup_service
-from open_notebook.database.async_migrate import AsyncMigrationManager
-from open_notebook.database.repository import parse_record_ids
 from open_notebook.exceptions import (
     AuthenticationError,
     ConflictError,
     InvalidInputError,
     RateLimitError,
 )
+from tests.accounts_db import accounts_db
 
 USERNAME = "Morgan"
 PASSWORD = "a long enough passphrase"
 SITE = "https://notebook.example.com"
 LOCAL = "http://localhost:3000"
-MIGRATIONS = (29, 40, 41)  # 30, 41, 42
+__all__ = ["accounts_db"]
 
 
 class SoftPasskey:
@@ -146,33 +143,15 @@ def _fast_hash(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest_asyncio.fixture
-async def db(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[Any]:
-    manager = AsyncMigrationManager()
-    database: Any
-    async with AsyncSurreal("mem://") as database:
-        await database.use("auth_passkeys", "test")
-        for index in MIGRATIONS:
-            await database.query(manager.up_migrations[index].sql)
+async def db(accounts_db: Any) -> AsyncIterator[Any]:
+    await auth_login.create_login(USERNAME, PASSWORD)
+    yield accounts_db
 
-        async def fake_repo_query(query: str, vars: Optional[dict] = None) -> Any:
-            result = parse_record_ids(await database.query(query, vars))
-            if isinstance(result, str):  # as repo_query does
-                raise RuntimeError(f"{result} <- {query[:60]}")
-            return result
 
-        for module in (auth_login, auth_sessions, auth_passkeys, backup_service):
-            monkeypatch.setattr(module, "repo_query", fake_repo_query)
-        monkeypatch.setattr(auth_login, "load_stored_login", real_load_stored_login)
-        monkeypatch.setenv("OPEN_NOTEBOOK_PASSWORD", "")
-        monkeypatch.setenv("OPEN_NOTEBOOK_USERNAME", "")
-        auth_login.invalidate_login_cache()
-        auth_sessions.clear_session_cache()
-        login_rate_limiter.reset()
-        await auth_login.create_login(USERNAME, PASSWORD)
-        yield database
-        auth_login.invalidate_login_cache()
-        auth_sessions.clear_session_cache()
-        login_rate_limiter.reset()
+async def _admin() -> str:
+    user = await users.find_by_username(USERNAME)
+    assert user is not None
+    return user.id
 
 
 def _app() -> FastAPI:
@@ -320,6 +299,7 @@ async def test_without_passkeys_the_password_signs_in(db: Any) -> None:
             "passkeys": [],
             "recovery_codes_left": 0,
             "max_passkeys": auth_passkeys.MAX_PASSKEYS,
+            "totp_enabled": False,
         }
 
 
@@ -360,7 +340,7 @@ async def test_first_passkey_switches_the_second_step_on(db: Any) -> None:
 
         stored = await auth_passkeys.list_passkeys()
         assert [p.transports for p in stored] == [("internal",)]
-        assert (await auth_login.get_login_config(fresh=True)).second_step is True
+        assert await auth_passkeys.has_second_step(await _admin()) is True
 
         # The password alone no longer signs in.
         step = await _password_step(client)
@@ -581,7 +561,7 @@ async def test_recovery_code_signs_in_once(db: Any) -> None:
         assert done.status_code == 200, done.text
         assert await _protected(client, done.json()["token"]) == 200
         assert (
-            await auth_passkeys.recovery_codes_left()
+            await auth_passkeys.recovery_codes_left(await _admin())
             == auth_passkeys.RECOVERY_CODE_COUNT - 1
         )
 
@@ -626,13 +606,13 @@ async def test_wrong_recovery_codes_spend_the_token_and_lock_out(db: Any) -> Non
         assert spent.status_code == 401
         assert spent.json()["detail"] == auth_passkeys.EXPIRED
         assert (
-            await auth_passkeys.recovery_codes_left()
+            await auth_passkeys.recovery_codes_left(await _admin())
             == auth_passkeys.RECOVERY_CODE_COUNT
         )
 
 
 @pytest.mark.asyncio
-async def test_second_step_endpoints_refuse_a_login_without_passkeys(db: Any) -> None:
+async def test_second_step_endpoints_refuse_an_unknown_token(db: Any) -> None:
     async with _client() as client:
         for path, body in (
             (
@@ -642,7 +622,8 @@ async def test_second_step_endpoints_refuse_a_login_without_passkeys(db: Any) ->
             ("/api/auth/login/recovery", {"second_step_token": "onc_x", "code": "a"}),
         ):
             response = await client.post(path, json=body)
-            assert response.status_code == 400
+            assert response.status_code == 401
+            assert response.json()["detail"] == auth_passkeys.EXPIRED
 
 
 # --- managing ---------------------------------------------------------------------
@@ -754,7 +735,7 @@ async def test_removing_passkeys(db: Any) -> None:
             headers=_bearer(token),
         )
         assert last.status_code == 200
-        assert await auth_passkeys.recovery_codes_left() == 0
+        assert await auth_passkeys.recovery_codes_left(await _admin()) == 0
         login_rate_limiter.reset()
         assert (await _password_step(client))["token"]
 
@@ -872,7 +853,7 @@ async def test_a_password_change_ends_half_finished_sign_ins(db: Any) -> None:
         assert late.json()["detail"] == auth_passkeys.EXPIRED
         # The code was not spent on the refused attempt.
         assert (
-            await auth_passkeys.recovery_codes_left()
+            await auth_passkeys.recovery_codes_left(await _admin())
             == auth_passkeys.RECOVERY_CODE_COUNT
         )
 
@@ -889,7 +870,7 @@ async def test_remove_all_is_the_way_back_in(db: Any) -> None:
         )
         assert await auth_passkeys.remove_all() == 1
         assert await _protected(client, added["session"]["token"]) == 401
-        assert await auth_passkeys.recovery_codes_left() == 0
+        assert await auth_passkeys.recovery_codes_left(await _admin()) == 0
         assert (await _password_step(client))["token"]
         assert await auth_passkeys.remove_all() == 0
 
@@ -899,11 +880,12 @@ async def test_removing_the_login_removes_its_second_step(db: Any) -> None:
     passkey = SoftPasskey()
     async with _client() as client:
         await _add_passkey(client, (await _password_step(client))["token"], passkey)
+    admin = await _admin()
     await auth_login.remove_login()
     assert await auth_passkeys.list_passkeys() == []
-    assert await auth_passkeys.recovery_codes_left() == 0
+    assert await auth_passkeys.recovery_codes_left(admin) == 0
     await auth_login.create_login(USERNAME, PASSWORD)
-    assert (await auth_login.get_login_config(fresh=True)).second_step is False
+    assert await auth_passkeys.has_second_step(await _admin()) is False
 
 
 @pytest.mark.asyncio
@@ -933,7 +915,7 @@ async def test_restore_keeps_the_second_step_of_this_installation(db: Any) -> No
             client, (await _password_step(client))["token"], passkey
         )
         before = await backup_service._current_login()
-        assert before is not None and len(before["second_step"]["auth_passkey"]) == 1
+        assert before is not None and len(before["tables"]["auth_passkey"]) == 1
 
         # What an older backup brings: the same login, no second step.
         for table in ("auth_passkey", "auth_recovery_code"):
@@ -953,7 +935,9 @@ async def test_restore_keeps_the_second_step_of_this_installation(db: Any) -> No
             },
         )
         assert done.status_code == 200
-        assert await auth_passkeys.recovery_codes_left() == len(added["recovery_codes"])
+        assert await auth_passkeys.recovery_codes_left(await _admin()) == len(
+            added["recovery_codes"]
+        )
 
 
 @pytest.mark.asyncio

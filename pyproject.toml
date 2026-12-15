@@ -53,6 +53,8 @@ dependencies = [
     "jsonschema>=4.23,<5",
     "python-pptx>=1.0.2,<2",
     "webauthn>=3.0.1",
+    "pyjwt[crypto]>=2.10",
+    "segno>=1.6",
 ]
 
 [tool.setuptools]

@@ -142,3 +142,71 @@ def extract_chat_messages(raw_messages: Iterable[Any]) -> List[ChatMessage]:
             )
         )
     return messages
+
+
+# --- who may use which chat (ADR-029) -----------------------------------------
+
+
+def has_accounts(principal: Any) -> bool:
+    """
+    Whether per-account rules apply. Without accounts (no login, or the one
+    login from the configuration) the caller is the single admin and sees
+    everything, so checks that only look up whose a record is are skipped;
+    the routes still answer 404 for a record that does not exist.
+    """
+    from api.permissions import caller
+    from api.principal import KIND_ACCESS_KEY, KIND_USER
+
+    return caller(principal).kind in (KIND_USER, KIND_ACCESS_KEY)
+
+
+async def check_chat_session(principal: Any, session_id: str, needed: str) -> None:
+    """``require_chat_session`` when accounts are in use."""
+    from api.permissions import require_chat_session
+
+    if has_accounts(principal):
+        await require_chat_session(principal, session_id, needed)
+
+
+async def chat_session_owners(session_ids: Iterable[str]) -> Dict[str, Optional[str]]:
+    """The ``owner`` of each chat session (None: from before accounts)."""
+    ids = [
+        ensure_record_id(normalize_record_id("chat_session", s)) for s in session_ids
+    ]
+    if not ids:
+        return {}
+    rows = await repo_query(
+        "SELECT id, owner FROM chat_session WHERE id IN $ids", {"ids": ids}
+    )
+    return {
+        str(row.get("id")): str(row["owner"]) if row.get("owner") else None
+        for row in rows or []
+        if isinstance(row, dict)
+    }
+
+
+def _included(status: Any) -> bool:
+    return not (isinstance(status, str) and "not in" in status)
+
+
+async def require_context_items(
+    principal: Any, context_config: Optional[Dict[str, Any]]
+) -> None:
+    """
+    Every source and note a context config would read must be readable by
+    the caller (a config can name any id, not only the notebook's own).
+    """
+    from api.permissions import NB_VIEWER, require_note_role, require_source_role
+
+    if not isinstance(context_config, dict) or not has_accounts(principal):
+        return
+    sources = context_config.get("sources") or {}
+    notes = context_config.get("notes") or {}
+    if isinstance(sources, dict):
+        for source_id, status in sources.items():
+            if _included(status):
+                await require_source_role(principal, str(source_id), NB_VIEWER)
+    if isinstance(notes, dict):
+        for note_id, status in notes.items():
+            if _included(status):
+                await require_note_role(principal, str(note_id), NB_VIEWER)

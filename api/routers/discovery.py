@@ -3,14 +3,28 @@
 import asyncio
 from typing import Any, Dict, List, Optional
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, Field
 
+from api import audit
+from api.permissions import (
+    NB_EDITOR,
+    NB_VIEWER,
+    Principal,
+    caller,
+    get_principal,
+    require_admin,
+    require_notebook_role,
+)
 from open_notebook.discovery import service
 from open_notebook.discovery.providers import DEFAULT_ENABLED_PROVIDERS, PROVIDERS
 from open_notebook.discovery.settings import DiscoverySettings
 from open_notebook.domain.notebook import Notebook
-from open_notebook.exceptions import InvalidInputError
+from open_notebook.exceptions import (
+    InvalidInputError,
+    NotFoundError,
+    PermissionDeniedError,
+)
 from open_notebook.observability.destinations import host_from_url
 from open_notebook.utils.url_validation import validate_url
 
@@ -150,6 +164,30 @@ async def _submit(command_name: str, args: Dict[str, Any]) -> Optional[str]:
     return str(command_id) if command_id else None
 
 
+async def _notebook_for(principal: Any, notebook_id: str, needed: str) -> None:
+    """The caller's role on the notebook, then that it exists."""
+    await require_notebook_role(caller(principal), notebook_id, needed)
+    await Notebook.get(notebook_id)
+
+
+async def _run_for(principal: Any, run_id: str, needed: str) -> Dict[str, Any]:
+    """The discovery run, once the caller has ``needed`` on its notebook."""
+    principal = caller(principal)
+    row = await service.get_run(run_id)
+    notebook = row.get("notebook")
+    if not notebook:
+        if not (principal.sees_all_notebooks and principal.notebook_ids is None):
+            raise NotFoundError("Discovery run not found")
+        if needed != NB_VIEWER and not principal.can_write:
+            raise PermissionDeniedError("This access key can only read.")
+        return row
+    try:
+        await require_notebook_role(principal, str(notebook), needed)
+    except NotFoundError:
+        raise NotFoundError("Discovery run not found")
+    return row
+
+
 @router.get("/discovery/providers", response_model=List[ProviderInfo])
 async def list_providers():
     settings = await _settings()
@@ -177,7 +215,12 @@ async def get_discovery_settings():
 
 
 @router.put("/discovery/settings", response_model=DiscoverySettingsResponse)
-async def update_discovery_settings(body: DiscoverySettingsUpdate):
+async def update_discovery_settings(
+    body: DiscoverySettingsUpdate,
+    request: Request,
+    principal: Principal = Depends(require_admin),
+):
+    """Instance-wide search settings: admins only."""
     settings = await _settings()
     fields = body.model_fields_set
     if "searxng_url" in fields:
@@ -194,15 +237,26 @@ async def update_discovery_settings(body: DiscoverySettingsUpdate):
             raise InvalidInputError(f"Unknown search provider: {', '.join(unknown)}")
         settings.enabled_providers = list(dict.fromkeys(body.enabled_providers))
     await settings.update()
+    await audit.record(
+        "settings.changed",
+        request=request,
+        principal=principal,
+        target="discovery",
+        detail={"fields": sorted(fields)},
+    )
     return DiscoverySettingsResponse(
         searxng_url=settings.searxng_url, enabled_providers=_enabled(settings)
     )
 
 
 @router.post("/notebooks/{notebook_id}/discovery", response_model=DiscoveryRunResponse)
-async def start_discovery(notebook_id: str, body: DiscoveryRunCreate):
+async def start_discovery(
+    notebook_id: str,
+    body: DiscoveryRunCreate,
+    principal: Principal = Depends(get_principal),
+):
     """Start a search in the background. Nothing is added to the notebook."""
-    await Notebook.get(notebook_id)
+    await _notebook_for(principal, notebook_id, NB_EDITOR)
     settings = await _settings()
     config = {"searxng_url": settings.searxng_url}
     providers = body.providers if body.providers is not None else _enabled(settings)
@@ -243,26 +297,38 @@ async def start_discovery(notebook_id: str, body: DiscoveryRunCreate):
 @router.get(
     "/notebooks/{notebook_id}/discovery", response_model=List[DiscoveryRunResponse]
 )
-async def list_discovery_runs(notebook_id: str):
-    await Notebook.get(notebook_id)
+async def list_discovery_runs(
+    notebook_id: str, principal: Principal = Depends(get_principal)
+):
+    await _notebook_for(principal, notebook_id, NB_VIEWER)
     rows = await service.list_runs(notebook_id)
     return [_run_response(row, with_candidates=False) for row in rows]
 
 
 @router.get("/discovery/runs/{run_id}", response_model=DiscoveryRunResponse)
-async def get_discovery_run(run_id: str):
-    return _run_response(await service.get_run(run_id), with_candidates=True)
+async def get_discovery_run(run_id: str, principal: Principal = Depends(get_principal)):
+    return _run_response(
+        await _run_for(principal, run_id, NB_VIEWER), with_candidates=True
+    )
 
 
 @router.delete("/discovery/runs/{run_id}")
-async def delete_discovery_run(run_id: str):
+async def delete_discovery_run(
+    run_id: str, principal: Principal = Depends(get_principal)
+):
+    await _run_for(principal, run_id, NB_EDITOR)
     await service.delete_run(run_id)
     return {"message": "Search deleted"}
 
 
 @router.post("/discovery/runs/{run_id}/add", response_model=AddCandidatesResponse)
-async def add_discovery_candidates(run_id: str, body: AddCandidatesRequest):
+async def add_discovery_candidates(
+    run_id: str,
+    body: AddCandidatesRequest,
+    principal: Principal = Depends(get_principal),
+):
     """Add the results the user ticked as normal sources."""
+    await _run_for(principal, run_id, NB_EDITOR)
     settings = await _settings()
     result = await service.add_candidates(
         run_id, body.urls, search_host=host_from_url(settings.searxng_url)

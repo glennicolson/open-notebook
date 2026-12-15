@@ -1,13 +1,29 @@
-"""Feeds (watchers) and briefings of a notebook."""
+"""Feeds (watchers) and briefings of a notebook.
+
+Permissions (ADR-029, api/permissions.py): reading a notebook's feeds and
+briefing needs viewer on it; creating, changing, pausing, running and
+deleting them needs editor. A folder feed reads the server's own folders, so
+only an admin may create or change one. A feed without a notebook is
+admin-only.
+"""
 
 import asyncio
 from typing import Any, Dict, List, Literal, Optional
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 
+from api.permissions import (
+    NB_EDITOR,
+    NB_VIEWER,
+    Principal,
+    caller,
+    get_principal,
+    require_notebook_role,
+)
 from open_notebook.briefings import service as briefings
 from open_notebook.domain.notebook import Notebook
+from open_notebook.exceptions import NotFoundError, PermissionDeniedError
 from open_notebook.scheduler import store as schedule_store
 from open_notebook.scheduler.runner import scheduler_mode
 from open_notebook.watchers import service as watchers
@@ -153,6 +169,35 @@ async def _submit(command_name: str, args: Dict[str, Any]) -> Optional[str]:
     return str(command_id) if command_id else None
 
 
+async def _notebook_for(principal: Any, notebook_id: str, needed: str) -> None:
+    """The caller's role on the notebook, then that it exists."""
+    await require_notebook_role(caller(principal), notebook_id, needed)
+    await Notebook.get(notebook_id)
+
+
+async def _watcher_for(principal: Any, watcher_id: str, needed: str) -> Dict[str, Any]:
+    """The feed, once the caller has ``needed`` on its notebook."""
+    principal = caller(principal)
+    row = await watchers.get_watcher(watcher_id)
+    notebook = row.get("notebook")
+    if not notebook:
+        if not (principal.sees_all_notebooks and principal.notebook_ids is None):
+            raise NotFoundError("Feed not found")
+        if needed != NB_VIEWER and not principal.can_write:
+            raise PermissionDeniedError("This access key can only read.")
+        return row
+    try:
+        await require_notebook_role(principal, str(notebook), needed)
+    except NotFoundError:
+        raise NotFoundError("Feed not found")
+    return row
+
+
+def _require_admin_for_folder(principal: Any) -> None:
+    if not caller(principal).is_admin:
+        raise PermissionDeniedError("Only an admin can watch a folder on the server.")
+
+
 @router.get("/watchers/options", response_model=WatcherOptionsResponse)
 async def watcher_options():
     """What this server allows: watchable base folders, where the scheduler runs."""
@@ -165,15 +210,23 @@ async def watcher_options():
 
 
 @router.get("/notebooks/{notebook_id}/watchers", response_model=List[WatcherResponse])
-async def list_notebook_watchers(notebook_id: str):
-    await Notebook.get(notebook_id)
+async def list_notebook_watchers(
+    notebook_id: str, principal: Principal = Depends(get_principal)
+):
+    await _notebook_for(principal, notebook_id, NB_VIEWER)
     rows = await watchers.list_watchers(notebook_id)
     return [await _watcher_response(row) for row in rows]
 
 
 @router.post("/notebooks/{notebook_id}/watchers", response_model=WatcherResponse)
-async def create_notebook_watcher(notebook_id: str, body: WatcherCreate):
-    await Notebook.get(notebook_id)
+async def create_notebook_watcher(
+    notebook_id: str,
+    body: WatcherCreate,
+    principal: Principal = Depends(get_principal),
+):
+    await _notebook_for(principal, notebook_id, NB_EDITOR)
+    if body.kind == "folder":
+        _require_admin_for_folder(principal)
     row = await watchers.create_watcher(
         notebook_id,
         body.kind,
@@ -187,11 +240,17 @@ async def create_notebook_watcher(notebook_id: str, body: WatcherCreate):
 
 
 @router.put("/watchers/{watcher_id}", response_model=WatcherResponse)
-async def update_watcher(watcher_id: str, body: WatcherUpdate):
+async def update_watcher(
+    watcher_id: str,
+    body: WatcherUpdate,
+    principal: Principal = Depends(get_principal),
+):
+    current = await _watcher_for(principal, watcher_id, NB_EDITOR)
     config = _config_from(body)
+    if config and current.get("kind") == "folder":
+        _require_admin_for_folder(principal)
     if config:
         # A partial edit keeps the settings that were not sent.
-        current = await watchers.get_watcher(watcher_id)
         config = {**(current.get("config") or {}), **config}
     row = await watchers.update_watcher(
         watcher_id,
@@ -205,18 +264,24 @@ async def update_watcher(watcher_id: str, body: WatcherUpdate):
 
 
 @router.post("/watchers/{watcher_id}/pause", response_model=WatcherResponse)
-async def pause_watcher(watcher_id: str):
+async def pause_watcher(watcher_id: str, principal: Principal = Depends(get_principal)):
+    await _watcher_for(principal, watcher_id, NB_EDITOR)
     return await _watcher_response(await watchers.set_watcher_paused(watcher_id, True))
 
 
 @router.post("/watchers/{watcher_id}/resume", response_model=WatcherResponse)
-async def resume_watcher(watcher_id: str):
+async def resume_watcher(
+    watcher_id: str, principal: Principal = Depends(get_principal)
+):
+    await _watcher_for(principal, watcher_id, NB_EDITOR)
     return await _watcher_response(await watchers.set_watcher_paused(watcher_id, False))
 
 
 @router.post("/watchers/{watcher_id}/run", response_model=RunResponse)
-async def run_watcher_now(watcher_id: str):
-    watcher = await watchers.get_watcher(watcher_id)
+async def run_watcher_now(
+    watcher_id: str, principal: Principal = Depends(get_principal)
+):
+    watcher = await _watcher_for(principal, watcher_id, NB_EDITOR)
     command_id = await _submit(
         "run_watcher", {"watcher_id": str(watcher["id"]), "trigger": "manual"}
     )
@@ -224,7 +289,10 @@ async def run_watcher_now(watcher_id: str):
 
 
 @router.delete("/watchers/{watcher_id}")
-async def delete_watcher(watcher_id: str):
+async def delete_watcher(
+    watcher_id: str, principal: Principal = Depends(get_principal)
+):
+    await _watcher_for(principal, watcher_id, NB_EDITOR)
     await watchers.delete_watcher(watcher_id)
     return {"message": "Feed deleted"}
 
@@ -259,16 +327,22 @@ async def _briefing_response(
 
 
 @router.get("/notebooks/{notebook_id}/briefing", response_model=BriefingResponse)
-async def get_notebook_briefing(notebook_id: str):
-    await Notebook.get(notebook_id)
+async def get_notebook_briefing(
+    notebook_id: str, principal: Principal = Depends(get_principal)
+):
+    await _notebook_for(principal, notebook_id, NB_VIEWER)
     return await _briefing_response(
         notebook_id, await briefings.get_briefing(notebook_id)
     )
 
 
 @router.put("/notebooks/{notebook_id}/briefing", response_model=BriefingResponse)
-async def update_notebook_briefing(notebook_id: str, body: BriefingUpdate):
-    await Notebook.get(notebook_id)
+async def update_notebook_briefing(
+    notebook_id: str,
+    body: BriefingUpdate,
+    principal: Principal = Depends(get_principal),
+):
+    await _notebook_for(principal, notebook_id, NB_EDITOR)
     row = await briefings.save_briefing(
         notebook_id, body.model_dump(exclude_unset=True)
     )
@@ -276,9 +350,11 @@ async def update_notebook_briefing(notebook_id: str, body: BriefingUpdate):
 
 
 @router.post("/notebooks/{notebook_id}/briefing/run", response_model=RunResponse)
-async def run_notebook_briefing(notebook_id: str):
+async def run_notebook_briefing(
+    notebook_id: str, principal: Principal = Depends(get_principal)
+):
     """Write a briefing now, whatever the schedule says."""
-    await Notebook.get(notebook_id)
+    await _notebook_for(principal, notebook_id, NB_EDITOR)
     row = await briefings.get_briefing(notebook_id)
     if not row:
         row = await briefings.save_briefing(notebook_id, {})

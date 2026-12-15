@@ -4,11 +4,18 @@ import asyncio
 from contextlib import asynccontextmanager
 from typing import Dict
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from loguru import logger
 
 from api.command_service import CommandService
 from api.models import SourceResponse, SourceStatusResponse
+from api.permissions import (
+    NB_EDITOR,
+    NB_VIEWER,
+    Principal,
+    get_principal,
+    require_source_role,
+)
 from api.routers.sources._shared import _source_to_response, _with_truncated_error
 from api.routers.sources.files import _assert_file_supported
 from commands.source_commands import SourceProcessingInput
@@ -20,9 +27,12 @@ router = APIRouter()
 
 
 @router.get("/sources/{source_id}/status", response_model=SourceStatusResponse)
-async def get_source_status(source_id: str):
+async def get_source_status(
+    source_id: str, principal: Principal = Depends(get_principal)
+):
     """Get processing status for a source."""
     try:
+        await require_source_role(principal, source_id, NB_VIEWER)
         # First, verify source exists
         source = await Source.get(source_id)
         if not source:
@@ -114,8 +124,11 @@ async def _source_retry_lock(source_id: str):
 
 
 @router.post("/sources/{source_id}/retry", response_model=SourceResponse)
-async def retry_source_processing(source_id: str):
+async def retry_source_processing(
+    source_id: str, principal: Principal = Depends(get_principal)
+):
     """Retry processing for a failed or stuck source."""
+    await require_source_role(principal, source_id, NB_EDITOR)
     async with _source_retry_lock(source_id):
         return await _retry_source_processing(source_id)
 

@@ -1,45 +1,33 @@
-"""The login stored in the database: hashing, the store, the endpoints (ADR-025).
+"""The accounts stored in the database: hashing, the store, the endpoints
+(ADR-025, ADR-028).
 
-Runs against an embedded SurrealDB with migrations 30 (sessions) and 41
-(auth_login) applied, so the SurrealQL in api/auth_login.py is real.
+Runs against an embedded SurrealDB with every migration applied, so the
+SurrealQL in api/auth_login.py and api/users.py is real.
 """
 
 import os
 import stat
-from typing import Any, AsyncIterator, Optional
+from typing import Any
 
 import pytest
-import pytest_asyncio
 from fastapi import FastAPI
-from httpx import ASGITransport, AsyncClient
-from surrealdb import AsyncSurreal
+from httpx import AsyncClient
 
-from api import auth_login, auth_sessions
-from api.auth import PasswordAuthMiddleware
-from api.auth_login import load_stored_login as real_load_stored_login
-from api.login_rate_limit import login_rate_limiter
-from api.main import (
-    authentication_error_handler,
-    conflict_error_handler,
-    invalid_input_error_handler,
-    rate_limit_error_handler,
-)
+from api import auth_login, auth_sessions, users
 from api.routers import auth as auth_router
 from open_notebook.backup import service as backup_service
-from open_notebook.database.async_migrate import AsyncMigrationManager
-from open_notebook.database.repository import parse_record_ids
 from open_notebook.exceptions import (
     AuthenticationError,
     ConflictError,
     InvalidInputError,
-    RateLimitError,
 )
+from tests.accounts_db import accounts_app, accounts_db, bearer, client_for
+
+__all__ = ["accounts_db"]
 
 USERNAME = "Morgan"
 PASSWORD = "a long enough passphrase"
 OTHER_PASSWORD = "another fine passphrase"
-MIGRATION_30 = 29
-MIGRATION_41 = 40
 
 
 @pytest.fixture(autouse=True)
@@ -48,66 +36,22 @@ def _fast_hash(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(auth_login, "_SCRYPT_N", 2**10)
 
 
-@pytest_asyncio.fixture
-async def login_db(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[Any]:
-    """An embedded database with the auth_login and auth_session tables."""
-    manager = AsyncMigrationManager()
-    db: Any
-    async with AsyncSurreal("mem://") as db:
-        await db.use("auth_login", "test")
-        await db.query(manager.up_migrations[MIGRATION_30].sql)
-        await db.query(manager.up_migrations[MIGRATION_41].sql)
-
-        async def fake_repo_query(query: str, vars: Optional[dict] = None) -> Any:
-            return parse_record_ids(await db.query(query, vars))
-
-        monkeypatch.setattr(auth_login, "repo_query", fake_repo_query)
-        monkeypatch.setattr(auth_sessions, "repo_query", fake_repo_query)
-        monkeypatch.setattr(backup_service, "repo_query", fake_repo_query)
-        # conftest answers "no stored login" by default; here the store is real.
-        monkeypatch.setattr(auth_login, "load_stored_login", real_load_stored_login)
-        monkeypatch.setenv("OPEN_NOTEBOOK_PASSWORD", "")
-        monkeypatch.setenv("OPEN_NOTEBOOK_USERNAME", "")
-        auth_login.invalidate_login_cache()
-        auth_sessions.clear_session_cache()
-        login_rate_limiter.reset()
-        yield db
-        auth_login.invalidate_login_cache()
-        auth_sessions.clear_session_cache()
-        login_rate_limiter.reset()
+@pytest.fixture
+def login_db(accounts_db: Any) -> Any:
+    return accounts_db
 
 
 def _app() -> FastAPI:
     """The auth router behind the auth middleware, wired like api/main.py."""
-    app = FastAPI()
-    app.add_middleware(
-        PasswordAuthMiddleware,
-        excluded_paths=[
-            "/health",
-            "/api/auth/status",
-            "/api/auth/login",
-            "/api/auth/setup",
-        ],
-    )
-    app.add_exception_handler(RateLimitError, rate_limit_error_handler)  # type: ignore[arg-type]
-    app.add_exception_handler(AuthenticationError, authentication_error_handler)  # type: ignore[arg-type]
-    app.add_exception_handler(InvalidInputError, invalid_input_error_handler)  # type: ignore[arg-type]
-    app.add_exception_handler(ConflictError, conflict_error_handler)  # type: ignore[arg-type]
-    app.include_router(auth_router.router, prefix="/api")
-
-    @app.get("/api/protected")
-    async def protected() -> dict:
-        return {"ok": True}
-
-    return app
+    return accounts_app()
 
 
 def _client(app: FastAPI) -> AsyncClient:
-    return AsyncClient(transport=ASGITransport(app=app), base_url="http://test")
+    return client_for(app)
 
 
 def _bearer(value: str) -> dict:
-    return {"Authorization": f"Bearer {value}"}
+    return bearer(value)
 
 
 def _setup_code() -> str:
@@ -206,13 +150,15 @@ class TestStore:
         assert not (await auth_login.get_login_config()).enabled
         _setup_code()
 
-        await auth_login.create_login(f" {USERNAME} ", PASSWORD)
+        user = await auth_login.create_login(f" {USERNAME} ", PASSWORD)
 
-        rows = await login_db.query("SELECT * FROM auth_login")
+        rows = await login_db.query("SELECT * FROM user")
         assert len(rows) == 1
         assert rows[0]["username"] == USERNAME
+        assert rows[0]["role"] == "admin"
         assert PASSWORD not in str(rows[0])
         assert rows[0]["password_hash"].startswith("scrypt$")
+        assert user.role == "admin"
 
         config = await auth_login.get_login_config()
         assert config.source == auth_login.SOURCE_DATABASE
@@ -223,78 +169,112 @@ class TestStore:
         assert auth_login.read_setup_code() is None
 
     @pytest.mark.asyncio
-    async def test_a_second_login_cannot_be_created(self, login_db: Any) -> None:
+    async def test_a_second_first_account_cannot_be_created(
+        self, login_db: Any
+    ) -> None:
         await auth_login.create_login(USERNAME, PASSWORD)
         with pytest.raises(ConflictError):
             await auth_login.create_login("someone-else", OTHER_PASSWORD)
-        assert (await auth_login.get_login_config(fresh=True)).username == USERNAME
+        assert (await auth_login.get_login_config(fresh=True)).users == 1
 
     @pytest.mark.asyncio
     async def test_weak_input_creates_nothing(self, login_db: Any) -> None:
         for username, password in (("", PASSWORD), (USERNAME, "short")):
             with pytest.raises(InvalidInputError):
                 await auth_login.create_login(username, password)
-        assert await login_db.query("SELECT * FROM auth_login") == []
+        assert await login_db.query("SELECT * FROM user") == []
 
     @pytest.mark.asyncio
     async def test_checking_credentials(self, login_db: Any) -> None:
-        await auth_login.create_login(USERNAME, PASSWORD)
-        config = await auth_login.get_login_config()
+        user = await auth_login.create_login(USERNAME, PASSWORD)
 
-        assert await auth_login.check_credentials(config, USERNAME, PASSWORD)
-        assert await auth_login.check_credentials(config, " morgan ", PASSWORD)
-        assert not await auth_login.check_credentials(config, USERNAME, OTHER_PASSWORD)
-        assert not await auth_login.check_credentials(config, "nobody", PASSWORD)
-        assert not await auth_login.check_credentials(config, None, PASSWORD)
-        assert not await auth_login.check_credentials(
-            auth_login.LoginConfig(), USERNAME, PASSWORD
-        )
+        found = await auth_login.authenticate_user(USERNAME, PASSWORD)
+        assert found is not None and found.id == user.id
+        found = await auth_login.authenticate_user(" morgan ", PASSWORD)
+        assert found is not None and found.id == user.id
+        assert await auth_login.authenticate_user(USERNAME, OTHER_PASSWORD) is None
+        assert await auth_login.authenticate_user("nobody", PASSWORD) is None
+        assert await auth_login.authenticate_user(None, PASSWORD) is None
+        # The environment check never answers for database accounts.
+        config = await auth_login.get_login_config()
+        assert not await auth_login.check_credentials(config, USERNAME, PASSWORD)
+
+    @pytest.mark.asyncio
+    async def test_a_disabled_account_cannot_sign_in(self, login_db: Any) -> None:
+        admin = await auth_login.create_login(USERNAME, PASSWORD)
+        other, _ = await users.create_user("riley", "editor", password=OTHER_PASSWORD)
+        await users.update_user(other.id, disabled=True)
+
+        with pytest.raises(AuthenticationError, match="disabled"):
+            await auth_login.authenticate_user("riley", OTHER_PASSWORD)
+        # A wrong password says nothing about the account being disabled.
+        assert await auth_login.authenticate_user("riley", PASSWORD) is None
+        # The last enabled admin cannot be disabled or demoted.
+        with pytest.raises(ConflictError):
+            await users.update_user(admin.id, disabled=True)
+        with pytest.raises(ConflictError):
+            await users.update_user(admin.id, role="viewer")
 
     @pytest.mark.asyncio
     async def test_changing_needs_the_current_password(self, login_db: Any) -> None:
-        await auth_login.create_login(USERNAME, PASSWORD)
-        before = await auth_login.get_login_config()
-        token, _ = await auth_sessions.create_session(before.session_secret)
+        user = await auth_login.create_login(USERNAME, PASSWORD)
+        secret = (await auth_login.get_login_config()).session_secret
+        token, _ = await auth_sessions.create_session(secret, user_id=user.id)
 
         with pytest.raises(AuthenticationError):
-            await auth_login.change_login(OTHER_PASSWORD, new_password=OTHER_PASSWORD)
+            await auth_login.change_login(
+                user.id, OTHER_PASSWORD, new_password=OTHER_PASSWORD
+            )
         with pytest.raises(InvalidInputError):
-            await auth_login.change_login(PASSWORD)  # nothing to change
+            await auth_login.change_login(user.id, PASSWORD)  # nothing to change
         with pytest.raises(InvalidInputError):
-            await auth_login.change_login(PASSWORD, new_password="short")
-        assert await auth_sessions.validate_session(token, before.session_secret)
+            await auth_login.change_login(user.id, PASSWORD, new_password="short")
+        assert await auth_sessions.validate_session(token, secret)
 
-        await auth_login.change_login(PASSWORD, new_password=OTHER_PASSWORD)
+        await auth_login.change_login(user.id, PASSWORD, new_password=OTHER_PASSWORD)
 
-        after = await auth_login.get_login_config()
-        assert after.username == USERNAME
-        assert await auth_login.check_credentials(after, USERNAME, OTHER_PASSWORD)
-        assert not await auth_login.check_credentials(after, USERNAME, PASSWORD)
-        # Everyone was signed out: the old session is gone under either key.
+        assert await auth_login.authenticate_user(USERNAME, OTHER_PASSWORD)
+        assert await auth_login.authenticate_user(USERNAME, PASSWORD) is None
+        # The account was signed out everywhere.
         assert await login_db.query("SELECT * FROM auth_session") == []
-        assert not await auth_sessions.validate_session(token, after.session_secret)
+        assert not await auth_sessions.validate_session(token, secret)
 
     @pytest.mark.asyncio
     async def test_changing_only_the_username(self, login_db: Any) -> None:
-        await auth_login.create_login(USERNAME, PASSWORD)
-        before = await auth_login.get_login_config()
+        user = await auth_login.create_login(USERNAME, PASSWORD)
 
-        await auth_login.change_login(PASSWORD, new_username="Riley")
+        await auth_login.change_login(user.id, PASSWORD, new_username="Riley")
 
-        after = await auth_login.get_login_config()
-        assert after.username == "Riley"
-        assert after.session_secret != before.session_secret
-        assert await auth_login.check_credentials(after, "riley", PASSWORD)
-        assert not await auth_login.check_credentials(after, USERNAME, PASSWORD)
+        assert await auth_login.authenticate_user("riley", PASSWORD)
+        assert await auth_login.authenticate_user(USERNAME, PASSWORD) is None
+
+    @pytest.mark.asyncio
+    async def test_a_password_change_signs_out_only_that_account(
+        self, login_db: Any
+    ) -> None:
+        admin = await auth_login.create_login(USERNAME, PASSWORD)
+        other, _ = await users.create_user("riley", "editor", password=OTHER_PASSWORD)
+        secret = (await auth_login.get_login_config()).session_secret
+        mine, _ = await auth_sessions.create_session(secret, user_id=admin.id)
+        theirs, _ = await auth_sessions.create_session(secret, user_id=other.id)
+
+        await auth_login.change_login(
+            admin.id, PASSWORD, new_password="a third good passphrase"
+        )
+
+        assert not await auth_sessions.validate_session(mine, secret)
+        assert await auth_sessions.validate_session(theirs, secret)
 
     @pytest.mark.asyncio
     async def test_terminal_reset_and_removal(self, login_db: Any) -> None:
         await auth_login.create_login(USERNAME, PASSWORD)
 
-        await auth_login.set_login("Riley", OTHER_PASSWORD)  # no current password
-        config = await auth_login.get_login_config()
-        assert await auth_login.check_credentials(config, "Riley", OTHER_PASSWORD)
-        assert len(await login_db.query("SELECT * FROM auth_login")) == 1
+        await auth_login.set_login(USERNAME, OTHER_PASSWORD)  # no current password
+        assert await auth_login.authenticate_user(USERNAME, OTHER_PASSWORD)
+        await auth_login.set_login("Riley", OTHER_PASSWORD)  # a second admin
+        riley = await users.find_by_username("riley")
+        assert riley and riley.role == "admin"
+        assert len(await login_db.query("SELECT * FROM user")) == 2
 
         assert await auth_login.remove_login() is True
         assert not (await auth_login.get_login_config()).enabled
@@ -321,13 +301,14 @@ class TestStore:
         assert not (await auth_login.get_login_config()).enabled
         # Written behind this process's back, as the terminal command does.
         await login_db.query(
-            "CREATE auth_login:main SET username = $u, password_hash = $h",
+            "CREATE user:outside SET username = $u, username_key = 'morgan', "
+            "display_name = '', role = 'admin', password_hash = $h",
             {"u": USERNAME, "h": auth_login.hash_password(PASSWORD)},
         )
         assert not (await auth_login.get_login_config()).enabled  # cached
         assert (await auth_login.get_login_config(fresh=True)).enabled
 
-        await login_db.query("DELETE auth_login:main")
+        await login_db.query("DELETE user")
         assert (await auth_login.get_login_config()).enabled  # cached
         monkeypatch.setattr(auth_login, "LOGIN_CACHE_SECONDS", 0.0)
         assert not (await auth_login.get_login_config()).enabled
@@ -338,51 +319,138 @@ class TestStore:
     ) -> None:
         await auth_login.create_login(USERNAME, PASSWORD)
         async with auth_login.hold_login():
-            await login_db.query("REMOVE TABLE auth_login")
+            await login_db.query("DELETE user")
             held = await auth_login.get_login_config(fresh=True)
             assert held.source == auth_login.SOURCE_DATABASE
-            assert held.username == USERNAME
         assert not (await auth_login.get_login_config()).enabled
 
 
-class TestRestoreKeepsTheLogin:
+class TestMigration43:
+    """The single stored login becomes the first admin, sign-in unchanged."""
+
     @pytest.mark.asyncio
-    async def test_the_current_login_replaces_the_one_in_the_backup(
+    async def test_the_stored_login_becomes_the_admin(self) -> None:
+        from surrealdb import AsyncSurreal
+
+        from open_notebook.database.async_migrate import AsyncMigrationManager
+
+        manager = AsyncMigrationManager()
+        stored = auth_login.hash_password(PASSWORD)
+        db: Any
+        async with AsyncSurreal("mem://") as db:
+            await db.use("m43", "test")
+            for migration in manager.up_migrations[:42]:
+                await db.query(migration.sql)
+            await db.query(
+                "CREATE auth_login:main SET username = $u, password_hash = $h",
+                {"u": USERNAME, "h": stored},
+            )
+            await db.query(
+                "CREATE auth_passkey:one SET credential_id = 'c', public_key = 'k', "
+                "name = 'Laptop', rp_id = 'localhost', origin = 'http://localhost'"
+            )
+            await db.query("CREATE auth_recovery_code:abc")
+            await db.query("CREATE notebook:n1 SET name = 'Old', description = ''")
+            for migration in manager.up_migrations[42:]:
+                await db.query(migration.sql)
+
+            user = (await db.query("SELECT * FROM user"))[0]
+            assert str(user["id"]) == "user:admin"
+            assert user["username"] == USERNAME
+            assert user["username_key"] == "morgan"
+            assert user["role"] == "admin"
+            assert user["password_hash"] == stored  # the same password signs in
+            passkey = (await db.query("SELECT * FROM auth_passkey"))[0]
+            assert str(passkey["user"]) == "user:admin"
+            code = (await db.query("SELECT * FROM auth_recovery_code"))[0]
+            assert str(code["user"]) == "user:admin"
+            notebook = (await db.query("SELECT * FROM notebook"))[0]
+            assert str(notebook["owner"]) == "user:admin"
+            assert await db.query("SELECT * FROM auth_login") == []
+
+            # And back down: the admin is the single login again.
+            for migration in reversed(manager.down_migrations[42:45]):
+                await db.query(migration.sql)
+            login = (await db.query("SELECT * FROM auth_login"))[0]
+            assert login["username"] == USERNAME
+            assert login["password_hash"] == stored
+
+    @pytest.mark.asyncio
+    async def test_without_a_login_no_account_is_made(self) -> None:
+        from surrealdb import AsyncSurreal
+
+        from open_notebook.database.async_migrate import AsyncMigrationManager
+
+        db: Any
+        async with AsyncSurreal("mem://") as db:
+            await db.use("m43b", "test")
+            for migration in AsyncMigrationManager().up_migrations:
+                await db.query(migration.sql)
+            assert await db.query("SELECT * FROM user") == []
+
+
+class TestRestoreKeepsTheAccounts:
+    @pytest.mark.asyncio
+    async def test_the_current_accounts_replace_the_ones_in_the_backup(
         self, login_db: Any
     ) -> None:
         await auth_login.create_login(USERNAME, PASSWORD)
         before = await backup_service._current_login()
-        assert before and before["username"] == USERNAME
+        assert before and before["identity"][0][1] == USERNAME
 
-        # What a restore leaves behind: the login of whoever made the backup.
+        # What a restore leaves behind: the accounts of whoever made the backup.
+        await login_db.query("DELETE user")
         await auth_login.set_login("Riley", OTHER_PASSWORD)
         assert await backup_service._keep_login(before) is True
 
-        config = await auth_login.get_login_config(fresh=True)
-        assert await auth_login.check_credentials(config, USERNAME, PASSWORD)
-        assert not await auth_login.check_credentials(config, "Riley", OTHER_PASSWORD)
+        users.forget_cached_user()
+        assert await auth_login.authenticate_user(USERNAME, PASSWORD)
+        assert await auth_login.authenticate_user("Riley", OTHER_PASSWORD) is None
 
     @pytest.mark.asyncio
-    async def test_a_backup_without_a_login_does_not_switch_it_off(
+    async def test_the_restored_data_goes_to_an_existing_user(
+        self, login_db: Any
+    ) -> None:
+        admin = await auth_login.create_login(USERNAME, PASSWORD)
+        before = await backup_service._current_login()
+
+        # The backup's notebook belongs to a user this installation lacks,
+        # and is shared with one.
+        await login_db.query("DELETE user")
+        await login_db.query(
+            "CREATE notebook:restored SET name = 'Theirs', description = '', "
+            "owner = user:stranger"
+        )
+        await login_db.query(
+            "CREATE notebook_share SET notebook = notebook:restored, "
+            "user = user:stranger, role = 'editor'"
+        )
+        await backup_service._keep_login(before)
+
+        notebook = (await login_db.query("SELECT owner FROM notebook:restored"))[0]
+        assert str(notebook["owner"]) == admin.id
+        assert await login_db.query("SELECT * FROM notebook_share") == []
+
+    @pytest.mark.asyncio
+    async def test_a_backup_without_accounts_does_not_switch_them_off(
         self, login_db: Any
     ) -> None:
         await auth_login.create_login(USERNAME, PASSWORD)
         before = await backup_service._current_login()
-        await login_db.query("DELETE auth_login")
+        await login_db.query("DELETE user")
 
         assert await backup_service._keep_login(before) is False
-        config = await auth_login.get_login_config(fresh=True)
-        assert await auth_login.check_credentials(config, USERNAME, PASSWORD)
+        assert await auth_login.authenticate_user(USERNAME, PASSWORD)
 
     @pytest.mark.asyncio
-    async def test_an_installation_without_a_login_takes_the_backups(
+    async def test_an_installation_without_accounts_takes_the_backups(
         self, login_db: Any
     ) -> None:
         assert await backup_service._current_login() is None
         await auth_login.set_login(USERNAME, PASSWORD)  # came with the backup
 
         assert await backup_service._keep_login(None) is False
-        assert (await auth_login.get_login_config(fresh=True)).username == USERNAME
+        assert (await auth_login.get_login_config(fresh=True)).enabled
 
 
 class TestEndpoints:
@@ -399,6 +467,7 @@ class TestEndpoints:
             account = (await client.get("/api/auth/account")).json()
             assert account["source"] == "none"
             assert account["can_change"] is False
+            assert account["role"] == "admin"
             assert account["setup_code_path"] == auth_login.setup_code_path()
             # The path is shown; the code never is.
             assert _setup_code() not in str(account)
@@ -438,6 +507,8 @@ class TestEndpoints:
                 "auth_enabled": True,
                 "username_required": True,
                 "setup_available": False,
+                "sso_available": False,
+                "sso_name": None,
                 "message": "Authentication is required",
             }
 
@@ -497,10 +568,28 @@ class TestEndpoints:
             ).status_code == 401
 
     @pytest.mark.asyncio
-    async def test_account_shows_the_username_and_never_the_hash(
-        self, login_db: Any
+    async def test_sign_ins_are_audited_without_secrets(
+        self, login_db: Any, _isolated_accounts: list
     ) -> None:
         await auth_login.create_login(USERNAME, PASSWORD)
+        async with _client(_app()) as client:
+            await client.post(
+                "/api/auth/login", json={"username": USERNAME, "password": "wrong one!"}
+            )
+            await client.post(
+                "/api/auth/login", json={"username": USERNAME, "password": PASSWORD}
+            )
+        kinds = [(e["event"], e["outcome"]) for e in _isolated_accounts]
+        assert ("auth.sign_in_failed", "failure") in kinds
+        assert ("auth.sign_in", "success") in kinds
+        assert PASSWORD not in str(_isolated_accounts)
+        assert "wrong one!" not in str(_isolated_accounts)
+
+    @pytest.mark.asyncio
+    async def test_account_shows_the_user_and_never_the_hash(
+        self, login_db: Any
+    ) -> None:
+        admin = await auth_login.create_login(USERNAME, PASSWORD)
         async with _client(_app()) as client:
             assert (await client.get("/api/auth/account")).status_code == 401
             login = await client.post(
@@ -516,6 +605,12 @@ class TestEndpoints:
             "setup_available": False,
             "setup_code_path": None,
             "password_min_length": auth_login.MIN_PASSWORD_LENGTH,
+            "user_id": admin.id,
+            "display_name": USERNAME,
+            "email": None,
+            "role": "admin",
+            "has_password": True,
+            "totp_enabled": False,
         }
         assert "scrypt" not in account.text
 
@@ -576,6 +671,65 @@ class TestEndpoints:
             ).status_code == 200
 
     @pytest.mark.asyncio
+    async def test_sessions_are_listed_and_ended_per_account(
+        self, login_db: Any
+    ) -> None:
+        await auth_login.create_login(USERNAME, PASSWORD)
+        await users.create_user("riley", "viewer", password=OTHER_PASSWORD)
+        async with _client(_app()) as client:
+            mine = (
+                await client.post(
+                    "/api/auth/login", json={"username": USERNAME, "password": PASSWORD}
+                )
+            ).json()["token"]
+            other_mine = (
+                await client.post(
+                    "/api/auth/login", json={"username": USERNAME, "password": PASSWORD}
+                )
+            ).json()["token"]
+            theirs = (
+                await client.post(
+                    "/api/auth/login",
+                    json={"username": "riley", "password": OTHER_PASSWORD},
+                )
+            ).json()["token"]
+
+            listed = (
+                await client.get("/api/auth/sessions", headers=_bearer(mine))
+            ).json()["sessions"]
+            assert len(listed) == 2
+            assert sum(1 for s in listed if s["current"]) == 1
+            other_id = next(s["id"] for s in listed if not s["current"])
+
+            ended = await client.post(
+                f"/api/auth/sessions/{other_id}/revoke", headers=_bearer(mine)
+            )
+            assert ended.status_code == 200
+            assert (
+                await client.get("/api/protected", headers=_bearer(other_mine))
+            ).status_code == 401
+
+            # Another account's session cannot be ended from here.
+            their_id = (
+                await client.get("/api/auth/sessions", headers=_bearer(theirs))
+            ).json()["sessions"][0]["id"]
+            refused = await client.post(
+                f"/api/auth/sessions/{their_id}/revoke", headers=_bearer(mine)
+            )
+            assert refused.status_code == 404
+
+            everywhere = await client.post(
+                "/api/auth/sessions/revoke-all", headers=_bearer(mine)
+            )
+            assert everywhere.json() == {"revoked": 1}
+            assert (
+                await client.get("/api/protected", headers=_bearer(mine))
+            ).status_code == 401
+            assert (
+                await client.get("/api/protected", headers=_bearer(theirs))
+            ).status_code == 200
+
+    @pytest.mark.asyncio
     async def test_a_configured_password_cannot_be_managed_in_the_app(
         self, login_db: Any, monkeypatch: pytest.MonkeyPatch
     ) -> None:
@@ -595,6 +749,7 @@ class TestEndpoints:
             account = (await client.get("/api/auth/account", headers=headers)).json()
             assert account["source"] == "environment"
             assert account["can_change"] is False
+            assert account["role"] == "admin"
 
             change = await client.put(
                 "/api/auth/account",
@@ -605,7 +760,7 @@ class TestEndpoints:
                 },
             )
             assert change.status_code == 409
-        assert await login_db.query("SELECT * FROM auth_login") == []
+        assert await login_db.query("SELECT * FROM user") == []
 
     @pytest.mark.asyncio
     async def test_a_database_outage_never_opens_the_app(
@@ -620,3 +775,6 @@ class TestEndpoints:
             response = await client.get("/api/protected")
         assert response.status_code == 503
         assert response.json() == {"detail": "Login configuration unavailable"}
+
+
+assert auth_router.router is not None

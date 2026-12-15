@@ -34,6 +34,7 @@ from api.cors import (
 from api.local_preset import start_local_preset
 from api.metrics import install_metrics
 from api.middleware import MaxBodySizeMiddleware, get_max_upload_size_bytes
+from api.routers import access_keys as access_keys_router
 from api.routers import (
     artifacts,
     auth,
@@ -65,12 +66,17 @@ from api.routers import (
     transformations,
     usage,
 )
+from api.routers import audit as audit_router
 from api.routers import backup as backup_router
 from api.routers import commands as commands_router
 from api.routers import health as health_router
 from api.routers import library_chat as library_chat_router
+from api.routers import oidc as oidc_router
 from api.routers import organization as organization_router
 from api.routers import portability as portability_router
+from api.routers import shared as shared_router
+from api.routers import sharing as sharing_router
+from api.routers import users as users_router
 from open_notebook.database.async_migrate import AsyncMigrationManager
 from open_notebook.exceptions import (
     AuthenticationError,
@@ -81,6 +87,7 @@ from open_notebook.exceptions import (
     NetworkError,
     NotFoundError,
     OpenNotebookError,
+    PermissionDeniedError,
     RateLimitError,
     UnsupportedTypeException,
 )
@@ -395,6 +402,12 @@ app.add_middleware(
         # step handed out, and a passkey answer or an unused recovery code.
         "/api/auth/login/passkey",
         "/api/auth/login/recovery",
+        "/api/auth/login/totp",
+        # Choosing a password with a one-time code from an admin (ADR-028).
+        "/api/auth/setup-account",
+        # Single sign-on: guarded by the provider and a one-time state.
+        "/api/auth/oidc/start",
+        "/api/auth/oidc/callback",
         # Creating the first login: guarded by the one-time setup code, and
         # refused once a login exists.
         "/api/auth/setup",
@@ -402,7 +415,9 @@ app.add_middleware(
     ],
     # Private podcast feeds: a podcast app can't send the password, so these
     # routes are authenticated by the feed token in their path instead.
-    excluded_path_patterns=podcast_feeds.PUBLIC_FEED_PATH_PATTERNS,
+    # Read-only share links (ADR-029): the token in the path is the permission.
+    excluded_path_patterns=podcast_feeds.PUBLIC_FEED_PATH_PATTERNS
+    + shared_router.SHARED_PATH_PATTERNS,
 )
 
 # Reject oversized request bodies before they reach auth or routing - added
@@ -488,6 +503,15 @@ async def conflict_error_handler(request: Request, exc: ConflictError):
 async def authentication_error_handler(request: Request, exc: AuthenticationError):
     return JSONResponse(
         status_code=401,
+        content={"detail": str(exc)},
+        headers=_cors_headers(request),
+    )
+
+
+@app.exception_handler(PermissionDeniedError)
+async def permission_denied_error_handler(request: Request, exc: PermissionDeniedError):
+    return JSONResponse(
+        status_code=403,
         content={"detail": str(exc)},
         headers=_cors_headers(request),
     )
@@ -594,6 +618,12 @@ app.include_router(backup_router.router, prefix="/api", tags=["backup"])
 app.include_router(library_chat_router.router, prefix="/api", tags=["library-chat"])
 app.include_router(organization_router.router, prefix="/api", tags=["organization"])
 app.include_router(portability_router.router, prefix="/api", tags=["portability"])
+app.include_router(oidc_router.router, prefix="/api", tags=["auth"])
+app.include_router(users_router.router, prefix="/api", tags=["users"])
+app.include_router(access_keys_router.router, prefix="/api", tags=["access-keys"])
+app.include_router(sharing_router.router, prefix="/api", tags=["sharing"])
+app.include_router(shared_router.router, prefix="/api", tags=["shared"])
+app.include_router(audit_router.router, prefix="/api", tags=["audit"])
 
 
 @app.get("/")

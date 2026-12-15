@@ -6,23 +6,48 @@ to be verified once the answer exists, so verification never delays a stream.
 
 from typing import Any, Dict, List, Optional
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field
 
+from api.permissions import (
+    NB_VIEWER,
+    Principal,
+    accessible_notebook_ids,
+    caller,
+    get_principal,
+    require_admin,
+    require_note_role,
+    require_notebook_role,
+    require_source_role,
+)
+from api.principal import KIND_ACCESS_KEY, KIND_USER
+from api.routers._chat_shared import (
+    chat_session_owners,
+    require_context_items,
+)
 from open_notebook.citations import (
     Passage,
     PassageLedger,
     VerificationResult,
     ledger_from_context,
 )
-from open_notebook.citations.service import run_verification, store_verification
+from open_notebook.citations.service import (
+    fetch_records,
+    run_verification,
+    store_verification,
+)
+from open_notebook.citations.text import find_markers, mask_code
 from open_notebook.domain.citation import (
     CitationSettings,
     CitationVerification,
     answer_hash,
 )
 from open_notebook.domain.notebook import Notebook
-from open_notebook.exceptions import InvalidInputError
+from open_notebook.exceptions import (
+    InvalidInputError,
+    NotFoundError,
+    PermissionDeniedError,
+)
 from open_notebook.utils.context_builder import (
     build_notebook_context,
     build_source_context,
@@ -110,7 +135,74 @@ def _session_key(session_id: str) -> str:
     return session_id if ":" in session_id else f"chat_session:{session_id}"
 
 
-async def _build_ledger(request: CitationVerifyRequest) -> PassageLedger:
+async def _require_session(principal: Principal, session_id: str) -> str:
+    """The chat session a verification belongs to must be the caller's."""
+    key = _session_key(session_id)
+    if principal.kind not in (KIND_USER, KIND_ACCESS_KEY):
+        return key
+    owners = await chat_session_owners([key])
+    if key not in owners:
+        raise NotFoundError("Chat session not found")
+    owner = owners[key]
+    if owner != principal.user_id and not (
+        owner is None and principal.sees_all_notebooks
+    ):
+        raise NotFoundError("Chat session not found")
+    return key
+
+
+async def _readable(principal: Principal, ref_id: str, row: Dict[str, Any]) -> bool:
+    try:
+        if ref_id.startswith("note:"):
+            await require_note_role(principal, ref_id, NB_VIEWER)
+        elif ref_id.startswith("source_insight:"):
+            if not row.get("source"):
+                return False
+            await require_source_role(principal, str(row["source"]), NB_VIEWER)
+        else:
+            await require_source_role(principal, ref_id, NB_VIEWER)
+    except (NotFoundError, PermissionDeniedError):
+        return False
+    return True
+
+
+async def _add_readable_cited_records(
+    principal: Principal, answer: str, ledger: PassageLedger
+) -> None:
+    """
+    ``add_cited_records`` for this caller: a cited id that was not supplied is
+    loaded only when the caller may read it, so an answer cannot be used to
+    pull the text of someone else's source or note.
+    """
+    missing = [
+        m.ref_id for m in find_markers(mask_code(answer)) if m.ref_id not in ledger
+    ]
+    if not missing:
+        return
+    for ref_id, row in (await fetch_records(missing)).items():
+        if not await _readable(principal, ref_id, row):
+            continue
+        text = row.get("text")
+        ledger.add(
+            ref_id,
+            text
+            if isinstance(text, str) and text.strip()
+            else (row.get("title") or ref_id),
+            title=row.get("title"),
+            parent_id=str(row["source"]) if row.get("source") else None,
+            supplied=False,
+        )
+
+
+async def _build_ledger(
+    request: CitationVerifyRequest, principal: Optional[Principal] = None
+) -> PassageLedger:
+    principal = caller(principal)
+    if request.notebook_id:
+        await require_notebook_role(principal, request.notebook_id, NB_VIEWER)
+        await require_context_items(principal, request.context_config)
+    if request.source_id:
+        await require_source_role(principal, request.source_id, NB_VIEWER)
     ledger = ledger_from_context(request.context)
     if (
         request.session_id
@@ -118,6 +210,9 @@ async def _build_ledger(request: CitationVerifyRequest) -> PassageLedger:
         and not request.notebook_id
         and not request.source_id
         and not request.passages
+        # Retrieval again over the chat's scope would reach every notebook of
+        # a tag or the library: only for callers who can read all of them.
+        and await accessible_notebook_ids(principal) is None
     ):
         # A library chat retrieves its context per question; with only the
         # session to go on, rebuild what this answer was given.
@@ -178,7 +273,9 @@ def _settings_response(settings: CitationSettings) -> CitationSettingsResponse:
 
 
 @router.post("/citations/verify", response_model=CitationVerifyResponse)
-async def verify_citations(request: CitationVerifyRequest):
+async def verify_citations(
+    request: CitationVerifyRequest, principal: Principal = Depends(get_principal)
+):
     """Verify the citations of one answer against the context it was given.
 
     Supply the context in any of four ways (they are merged): the `context`
@@ -188,14 +285,26 @@ async def verify_citations(request: CitationVerifyRequest):
     nothing at all, cited records are loaded from the database and the result
     marks them as not having been in context.
     """
-    ledger = await _build_ledger(request)
+    principal = caller(principal)
+    session_key = (
+        await _require_session(principal, request.session_id)
+        if request.session_id
+        else None
+    )
+    ledger = await _build_ledger(request, principal)
+    await _add_readable_cited_records(principal, request.answer, ledger)
     result = await run_verification(
-        request.answer, ledger, llm_entailment=request.llm_entailment
+        request.answer,
+        ledger,
+        llm_entailment=request.llm_entailment,
+        resolve_missing=False,
     )
     stored = False
-    if request.session_id:
+    if session_key:
+        if not principal.can_write:
+            raise PermissionDeniedError("This access key can only read.")
         await store_verification(
-            _session_key(request.session_id), request.answer, result, request.message_id
+            session_key, request.answer, result, request.message_id
         )
         stored = True
     return CitationVerifyResponse(
@@ -206,11 +315,14 @@ async def verify_citations(request: CitationVerifyRequest):
 
 
 @router.post("/citations/verifications/lookup", response_model=CitationLookupResponse)
-async def lookup_verifications(request: CitationLookupRequest):
+async def lookup_verifications(
+    request: CitationLookupRequest, principal: Principal = Depends(get_principal)
+):
     """Stored results for a session's answers, in the order given (null when
     an answer has not been verified)."""
+    key = await _require_session(caller(principal), request.session_id)
     hashes = [answer_hash(answer) for answer in request.answers]
-    found = await CitationVerification.find(_session_key(request.session_id), hashes)
+    found = await CitationVerification.find(key, hashes)
     return CitationLookupResponse(
         results=[
             VerificationResult(**found[digest].result) if digest in found else None
@@ -222,8 +334,10 @@ async def lookup_verifications(request: CitationLookupRequest):
 @router.get("/citations/verifications", response_model=List[StoredVerificationResponse])
 async def list_verifications(
     session_id: str = Query(..., description="Chat session id"),
+    principal: Principal = Depends(get_principal),
 ):
-    records = await CitationVerification.for_session(_session_key(session_id))
+    key = await _require_session(caller(principal), session_id)
+    records = await CitationVerification.for_session(key)
     return [
         StoredVerificationResponse(
             id=record.id or "",
@@ -239,8 +353,13 @@ async def list_verifications(
 @router.delete("/citations/verifications")
 async def delete_verifications(
     session_id: str = Query(..., description="Chat session id"),
+    principal: Principal = Depends(get_principal),
 ):
-    await CitationVerification.delete_for_session(_session_key(session_id))
+    principal = caller(principal)
+    key = await _require_session(principal, session_id)
+    if not principal.can_write:
+        raise PermissionDeniedError("This access key can only read.")
+    await CitationVerification.delete_for_session(key)
     return {"success": True}
 
 
@@ -250,7 +369,10 @@ async def get_citation_settings():
 
 
 @router.put("/citations/settings", response_model=CitationSettingsResponse)
-async def update_citation_settings(update: CitationSettingsUpdate):
+async def update_citation_settings(
+    update: CitationSettingsUpdate, principal: Principal = Depends(require_admin)
+):
+    """Instance-wide settings: admins only."""
     settings = await CitationSettings.get_instance()
     changes = update.model_dump(exclude_unset=True)
     if "entailment_model" in changes and changes["entailment_model"] == "":

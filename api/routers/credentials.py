@@ -20,10 +20,11 @@ NEVER returns actual API key values - only metadata.
 
 from typing import List, Optional
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from loguru import logger
 from pydantic import SecretStr
 
+from api import audit
 from api.credentials_service import (
     credential_to_response,
     discover_with_config,
@@ -59,6 +60,7 @@ from api.models import (
     RegisterModelsResponse,
     UpdateCredentialRequest,
 )
+from api.principal import require_interactive_admin
 from open_notebook.database.repository import ensure_record_id, repo_delete, repo_query
 from open_notebook.domain.credential import Credential
 from open_notebook.exceptions import (
@@ -67,7 +69,26 @@ from open_notebook.exceptions import (
     OpenNotebookError,
 )
 
-router = APIRouter(prefix="/credentials", tags=["credentials"])
+# Provider keys are instance-wide: admins only, signed in to the app (an
+# access key never reaches /api/credentials, api/auth.py). ADR-028.
+router = APIRouter(
+    prefix="/credentials",
+    tags=["credentials"],
+    dependencies=[Depends(require_interactive_admin)],
+)
+
+
+async def _audit_change(
+    request: Request, action: str, target: Optional[str], provider: Optional[str]
+) -> None:
+    """Audit a change to the stored provider keys. Never the key itself."""
+    await audit.record(
+        "credential.changed",
+        request=request,
+        target=target,
+        detail={"action": action, "provider": provider},
+    )
+
 
 # Fields that decide where the stored API key is sent.
 _ADDRESS_FIELDS = (
@@ -201,7 +222,7 @@ async def list_credentials_by_provider(provider: str):
 
 
 @router.post("", response_model=CredentialResponse, status_code=201)
-async def create_credential(request: CreateCredentialRequest):
+async def create_credential(request: CreateCredentialRequest, http_request: Request):
     """Create a new credential."""
     try:
         require_encryption_key()
@@ -244,6 +265,7 @@ async def create_credential(request: CreateCredentialRequest):
             num_ctx=request.num_ctx,
         )
         await cred.save()
+        await _audit_change(http_request, "created", cred.id, cred.provider)
         return credential_to_response(cred, 0)
 
     except HTTPException:
@@ -272,7 +294,9 @@ async def get_credential(credential_id: str):
 
 
 @router.put("/{credential_id}", response_model=CredentialResponse)
-async def update_credential(credential_id: str, request: UpdateCredentialRequest):
+async def update_credential(
+    credential_id: str, request: UpdateCredentialRequest, http_request: Request
+):
     """Update an existing credential."""
     try:
         require_encryption_key()
@@ -343,6 +367,12 @@ async def update_credential(credential_id: str, request: UpdateCredentialRequest
             raise _handle_value_error(e)
 
         await cred.save()
+        await _audit_change(
+            http_request,
+            "updated",
+            cred.id,
+            cred.provider,
+        )
         models = await cred.get_linked_models()
         return credential_to_response(cred, len(models))
 
@@ -360,6 +390,7 @@ async def update_credential(credential_id: str, request: UpdateCredentialRequest
 @router.delete("/{credential_id}", response_model=CredentialDeleteResponse)
 async def delete_credential(
     credential_id: str,
+    http_request: Request,
     migrate_to: Optional[str] = Query(
         None, description="Migrate linked models to this credential ID"
     ),
@@ -416,6 +447,7 @@ async def delete_credential(
 
             # Delete the credential itself
             await repo_delete(credential_id)
+            await _audit_change(http_request, "deleted", credential_id, None)
 
             return CredentialDeleteResponse(
                 message="Credential deleted successfully",
@@ -441,6 +473,7 @@ async def delete_credential(
 
         # Delete the credential
         await cred.delete()
+        await _audit_change(http_request, "deleted", credential_id, cred.provider)
 
         return CredentialDeleteResponse(
             message="Credential deleted successfully",
@@ -524,10 +557,12 @@ async def register_models_for_credential(
 
 
 @router.post("/migrate-from-provider-config")
-async def migrate_from_provider_config():
+async def migrate_from_provider_config(http_request: Request):
     """Migrate existing ProviderConfig data to individual credential records."""
     try:
-        return await svc_migrate_from_provider_config()
+        result = await svc_migrate_from_provider_config()
+        await _audit_change(http_request, "migrated_from_provider_config", None, None)
+        return result
     except ValueError as e:
         raise _handle_value_error(e)
     except HTTPException:
@@ -544,7 +579,7 @@ async def migrate_from_provider_config():
 
 
 @router.post("/migrate-encryption")
-async def migrate_encryption():
+async def migrate_encryption(http_request: Request):
     """Re-encrypt stored API keys into the versioned PBKDF2 format.
 
     Inherits the global password auth with no exemption: when
@@ -554,7 +589,9 @@ async def migrate_encryption():
     on a shared network.
     """
     try:
-        return await svc_migrate_encryption_scheme()
+        result = await svc_migrate_encryption_scheme()
+        await _audit_change(http_request, "re_encrypted", None, None)
+        return result
     except ValueError as e:
         raise _handle_value_error(e)
     except HTTPException:
@@ -569,10 +606,12 @@ async def migrate_encryption():
 
 
 @router.post("/migrate-from-env")
-async def migrate_from_env():
+async def migrate_from_env(http_request: Request):
     """Migrate API keys from environment variables to credential records."""
     try:
-        return await svc_migrate_from_env()
+        result = await svc_migrate_from_env()
+        await _audit_change(http_request, "migrated_from_env", None, None)
+        return result
     except ValueError as e:
         raise _handle_value_error(e)
     except HTTPException:

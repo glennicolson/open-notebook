@@ -90,3 +90,37 @@ def _no_stored_login(monkeypatch, tmp_path):
     auth_login.invalidate_login_cache()
     yield
     auth_login.invalidate_login_cache()
+
+
+@pytest.fixture(autouse=True)
+def _isolated_accounts(monkeypatch):
+    """
+    Keep the accounts system (ADR-028..030) off the database and fresh for
+    every test: the failed-login lockout counts in memory only, audit events
+    are collected in a list (yielded), and the API rate limit, user cache and
+    access-key cache start empty.
+    """
+    try:
+        from api import access_keys, audit, users
+        from api.api_rate_limit import api_rate_limiter, share_link_rate_limiter
+        from api.login_rate_limit import login_rate_limiter
+    except Exception:
+        yield []
+        return
+
+    events: list = []
+    monkeypatch.setattr(login_rate_limiter, "persist", False)
+    login_rate_limiter.reset()
+    audit.set_sink(events.append)
+    api_rate_limiter.reset()
+    share_link_rate_limiter.reset()
+    users.forget_cached_user()
+    access_keys.forget_cached_keys()
+    try:
+        yield events
+    finally:
+        audit.set_sink(None)
+        login_rate_limiter.reset()
+        api_rate_limiter.reset()
+        users.forget_cached_user()
+        access_keys.forget_cached_keys()

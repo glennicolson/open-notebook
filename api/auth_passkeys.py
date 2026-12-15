@@ -21,7 +21,9 @@ and the server checks the answer against the origin stored with the passkey,
 never against a header of the request that carries the answer. That is what
 makes a passkey useless to a look-alike site.
 
-Still one shared login: every passkey opens the same instance.
+Each passkey, recovery code and challenge belongs to one user (migration 43,
+ADR-028). An authenticator app (api/totp.py) is the other kind of second
+step; the recovery codes stand in for either.
 """
 
 import hashlib
@@ -53,7 +55,7 @@ from webauthn.helpers.structs import (
 )
 
 from api import auth_login
-from open_notebook.database.repository import repo_query
+from open_notebook.database.repository import ensure_record_id, repo_query
 from open_notebook.exceptions import (
     AuthenticationError,
     ConflictError,
@@ -61,9 +63,19 @@ from open_notebook.exceptions import (
 )
 
 RP_NAME = "Open Notebook"
-# The same for every passkey of the instance: there is one login, and a
-# WebAuthn user handle must not carry anything personal.
+# Passkeys registered before accounts existed used this handle. A WebAuthn
+# user handle must not carry anything personal, so a user's handle is a hash
+# of the record id (user_handle()).
 USER_HANDLE = b"open-notebook-login"
+
+
+def user_handle(user_id: str) -> bytes:
+    return hashlib.sha256(("open-notebook-user\x00" + user_id).encode()).digest()[:32]
+
+
+def _user(user_id: Optional[str]) -> Any:
+    return ensure_record_id(user_id) if user_id else None
+
 
 CHALLENGE_TTL_SECONDS = 300
 CHALLENGE_TOKEN_PREFIX = "onc_"
@@ -90,6 +102,7 @@ EXPIRED = "This step has expired. Start again."
 @dataclass(frozen=True)
 class Passkey:
     id: str
+    user_id: Optional[str]
     credential_id: str
     public_key: str
     sign_count: int
@@ -111,6 +124,8 @@ class SecondStep:
     passkey_options: Optional[Dict[str, Any]]
     # Where the passkeys do work, for the sign-in page to say so.
     passkey_origins: List[str]
+    # The user has an authenticator app: a six-digit code can answer.
+    totp: bool = False
 
 
 # --- the address a ceremony happens at ------------------------------------------
@@ -173,6 +188,7 @@ def _passkey_from_row(row: Dict[str, Any]) -> Passkey:
     transports = row.get("transports") or []
     return Passkey(
         id=raw_id.split(":", 1)[1] if ":" in raw_id else raw_id,
+        user_id=str(row["user"]) if row.get("user") else None,
         credential_id=str(row.get("credential_id", "")),
         public_key=str(row.get("public_key", "")),
         sign_count=int(row.get("sign_count") or 0),
@@ -189,16 +205,39 @@ def _passkey_from_row(row: Dict[str, Any]) -> Passkey:
     )
 
 
-async def list_passkeys() -> List[Passkey]:
-    rows = await repo_query("SELECT * FROM auth_passkey ORDER BY created ASC")
+async def list_passkeys(user_id: Optional[str] = None) -> List[Passkey]:
+    """The passkeys of one user, or of everyone when ``user_id`` is None."""
+    if user_id is None:
+        rows = await repo_query("SELECT * FROM auth_passkey ORDER BY created ASC")
+    else:
+        rows = await repo_query(
+            "SELECT * FROM auth_passkey WHERE user = $user ORDER BY created ASC",
+            {"user": _user(user_id)},
+        )
     return [_passkey_from_row(row) for row in rows if isinstance(row, dict)]
 
 
-async def recovery_codes_left() -> int:
-    rows = await repo_query("SELECT count() AS n FROM auth_recovery_code GROUP ALL")
+async def recovery_codes_left(user_id: str) -> int:
+    rows = await repo_query(
+        "SELECT count() AS n FROM auth_recovery_code WHERE user = $user GROUP ALL",
+        {"user": _user(user_id)},
+    )
     first = rows[0] if rows else None
     count = first.get("n", 0) if isinstance(first, dict) else 0
     return count if isinstance(count, int) else 0
+
+
+async def has_second_step(user_id: str) -> bool:
+    """Whether signing in as this user takes a passkey or an app code."""
+    params = {"user": _user(user_id)}
+    totp = await repo_query("SELECT VALUE totp_enabled FROM $user", params)
+    if totp and totp[0] is True:
+        return True
+    rows = await repo_query(
+        "SELECT count() AS n FROM auth_passkey WHERE user = $user GROUP ALL", params
+    )
+    first = rows[0] if rows else None
+    return isinstance(first, dict) and bool(first.get("n"))
 
 
 def _descriptor(passkey: Passkey) -> PublicKeyCredentialDescriptor:
@@ -215,7 +254,11 @@ def _descriptor(passkey: Passkey) -> PublicKeyCredentialDescriptor:
 
 
 async def _new_challenge(
-    purpose: str, origin: str, rp_id: str, challenge: bytes
+    purpose: str,
+    origin: str,
+    rp_id: str,
+    challenge: bytes,
+    user_id: Optional[str] = None,
 ) -> str:
     token = CHALLENGE_TOKEN_PREFIX + secrets.token_urlsafe(32)
     try:
@@ -226,7 +269,7 @@ async def _new_challenge(
         logger.warning(f"Could not purge expired sign-in challenges: {e}")
     await repo_query(
         "CREATE type::thing('auth_challenge', $id) SET purpose = $purpose, "
-        "challenge = $challenge, origin = $origin, rp_id = $rp_id, "
+        "challenge = $challenge, origin = $origin, rp_id = $rp_id, user = $user, "
         "expires_at = time::now() + <duration>$ttl RETURN NONE",
         {
             "id": _record_key(token),
@@ -235,6 +278,7 @@ async def _new_challenge(
             "origin": origin,
             "rp_id": rp_id,
             "ttl": f"{CHALLENGE_TTL_SECONDS}s",
+            "user": _user(user_id),
         },
     )
     return token
@@ -270,6 +314,13 @@ async def _peek_challenge(token: str, purpose: str) -> Dict[str, Any]:
     return row
 
 
+def challenge_user(row: Dict[str, Any]) -> str:
+    user = row.get("user")
+    if not user:
+        raise AuthenticationError(EXPIRED)
+    return str(user)
+
+
 async def _count_challenge_failure(token: str) -> None:
     await repo_query(
         "UPDATE type::thing('auth_challenge', $id) SET failures += 1 RETURN NONE",
@@ -302,46 +353,59 @@ def _new_recovery_code() -> str:
     return "-".join(groups)
 
 
-async def _replace_recovery_codes() -> List[str]:
+async def replace_recovery_codes(user_id: str) -> List[str]:
     codes = [_new_recovery_code() for _ in range(RECOVERY_CODE_COUNT)]
-    await repo_query("DELETE auth_recovery_code RETURN NONE")
+    await repo_query(
+        "DELETE auth_recovery_code WHERE user = $user RETURN NONE",
+        {"user": _user(user_id)},
+    )
     for code in codes:
         await repo_query(
-            "CREATE type::thing('auth_recovery_code', $id) RETURN NONE",
-            {"id": _recovery_key(code)},
+            "CREATE type::thing('auth_recovery_code', $id) SET user = $user RETURN NONE",
+            {"id": _recovery_key(code), "user": _user(user_id)},
         )
     return codes
 
 
-async def regenerate_recovery_codes() -> List[str]:
-    """New codes; the old ones stop working. Needs at least one passkey."""
-    if not await list_passkeys():
+async def regenerate_recovery_codes(user_id: str) -> List[str]:
+    """New codes; the old ones stop working. Needs a second step."""
+    if not await has_second_step(user_id):
         raise InvalidInputError(
-            "Recovery codes belong to passkeys. Add a passkey first."
+            "Recovery codes belong to a second step. Add a passkey or an "
+            "authenticator app first."
         )
-    codes = await _replace_recovery_codes()
+    codes = await replace_recovery_codes(user_id)
     logger.info("The recovery codes were replaced.")
     return codes
+
+
+async def second_step_removed(user_id: str) -> None:
+    """After a second step went away: without any left, so do the codes."""
+    if not await has_second_step(user_id):
+        await repo_query(
+            "DELETE auth_recovery_code WHERE user = $user RETURN NONE",
+            {"user": _user(user_id)},
+        )
 
 
 # --- adding a passkey -----------------------------------------------------------
 
 
 async def begin_registration(
-    username: str, origin_header: Optional[str]
+    user_id: str, username: str, origin_header: Optional[str]
 ) -> Tuple[str, Dict[str, Any]]:
     """
     First half of adding a passkey: the options for the browser and the token
     it sends back with the result. The caller has checked the password.
     """
     origin, rp_id = ceremony_origin(origin_header)
-    existing = await list_passkeys()
+    existing = await list_passkeys(user_id)
     if len(existing) >= MAX_PASSKEYS:
         raise InvalidInputError(f"At most {MAX_PASSKEYS} passkeys can be registered.")
     options = generate_registration_options(
         rp_id=rp_id,
         rp_name=RP_NAME,
-        user_id=USER_HANDLE,
+        user_id=user_handle(user_id),
         user_name=username,
         user_display_name=username,
         authenticator_selection=AuthenticatorSelectionCriteria(
@@ -353,7 +417,9 @@ async def begin_registration(
         # Stops the same authenticator from being registered twice.
         exclude_credentials=[_descriptor(p) for p in existing if p.rp_id == rp_id],
     )
-    token = await _new_challenge(PURPOSE_REGISTER, origin, rp_id, options.challenge)
+    token = await _new_challenge(
+        PURPOSE_REGISTER, origin, rp_id, options.challenge, user_id
+    )
     return token, options_to_json_dict(options)
 
 
@@ -374,6 +440,7 @@ async def finish_registration(
     """
     label = clean_name(name)
     row = await _take_challenge(token, PURPOSE_REGISTER)
+    user_id = challenge_user(row)
     try:
         verified = verify_registration_response(
             credential=credential,
@@ -390,12 +457,13 @@ async def finish_registration(
     sent = response.get("transports") if isinstance(response, dict) else None
     transports = [t for t in (sent or []) if t in _KNOWN_TRANSPORTS]
 
-    first = not await list_passkeys()
+    first = not await has_second_step(user_id)
     try:
         rows = await repo_query(
             "CREATE type::thing('auth_passkey', $id) SET credential_id = $credential_id, "
             "public_key = $public_key, sign_count = $sign_count, name = $name, "
-            "rp_id = $rp_id, origin = $origin, transports = $transports RETURN AFTER",
+            "rp_id = $rp_id, origin = $origin, transports = $transports, "
+            "user = $user RETURN AFTER",
             {
                 "id": _record_key(credential_id),
                 "credential_id": credential_id,
@@ -405,6 +473,7 @@ async def finish_registration(
                 "rp_id": row["rp_id"],
                 "origin": row["origin"],
                 "transports": transports,
+                "user": _user(user_id),
             },
         )
     except Exception as e:
@@ -412,9 +481,9 @@ async def finish_registration(
         raise ConflictError("This passkey is already registered.")
     codes: Optional[List[str]] = None
     if first:
-        codes = await _replace_recovery_codes()
+        codes = await replace_recovery_codes(user_id)
         # Sessions opened with the password alone end here.
-        await auth_login._forget_sessions()
+        await auth_login.auth_sessions.revoke_user_sessions(user_id)
         logger.info("A first passkey was added: signing in now takes a second step.")
     else:
         logger.info("A passkey was added.")
@@ -425,46 +494,69 @@ async def finish_registration(
 # --- removing -------------------------------------------------------------------
 
 
-async def remove_passkey(passkey_id: str) -> int:
+async def remove_passkey(user_id: str, passkey_id: str) -> int:
     """
-    Remove one passkey and sign everyone out (the device it lives on may be
-    the reason). Returns how many are left; with none, the second step is off
-    and the recovery codes go too.
+    Remove one of a user's passkeys and sign that user out everywhere (the
+    device it lives on may be the reason). Returns how many are left; with no
+    second step left, the recovery codes go too.
     """
     rows = await repo_query(
-        "DELETE type::thing('auth_passkey', $id) RETURN BEFORE", {"id": passkey_id}
+        "DELETE type::thing('auth_passkey', $id) WHERE user = $user RETURN BEFORE",
+        {"id": passkey_id, "user": _user(user_id)},
     )
     if not rows:
         raise InvalidInputError("That passkey does not exist any more.")
-    left = len(await list_passkeys())
+    left = len(await list_passkeys(user_id))
+    await second_step_removed(user_id)
     if left == 0:
-        await repo_query("DELETE auth_recovery_code RETURN NONE")
-        logger.info("The last passkey was removed: the second step is off.")
+        logger.info("The last passkey of an account was removed.")
     auth_login.invalidate_login_cache()
-    await auth_login._forget_sessions()
+    await auth_login.auth_sessions.revoke_user_sessions(user_id)
     return left
 
 
-async def remove_all() -> int:
-    """Switch the second step off (the terminal command, for a lost device)."""
-    removed = len(await list_passkeys())
-    await repo_query("DELETE auth_passkey RETURN NONE")
-    await repo_query("DELETE auth_recovery_code RETURN NONE")
-    await repo_query("DELETE auth_challenge RETURN NONE")
+async def remove_all(user_id: Optional[str] = None) -> int:
+    """
+    Switch the second step off: passkeys, authenticator app and recovery
+    codes, of one user or of everyone (the terminal command, for a lost
+    device).
+    """
+    removed = len(await list_passkeys(user_id))
+    if user_id is None:
+        await repo_query("DELETE auth_passkey RETURN NONE")
+        await repo_query("DELETE auth_recovery_code RETURN NONE")
+        await repo_query("DELETE auth_challenge RETURN NONE")
+        await repo_query(
+            "UPDATE user SET totp_enabled = false, totp_secret = NONE RETURN NONE"
+        )
+        await auth_login._forget_sessions()
+    else:
+        params = {"user": _user(user_id)}
+        await repo_query("DELETE auth_passkey WHERE user = $user RETURN NONE", params)
+        await repo_query(
+            "DELETE auth_recovery_code WHERE user = $user RETURN NONE", params
+        )
+        await repo_query(
+            "UPDATE $user SET totp_enabled = false, totp_secret = NONE RETURN NONE",
+            params,
+        )
+        await auth_login.auth_sessions.revoke_user_sessions(user_id)
     auth_login.invalidate_login_cache()
-    await auth_login._forget_sessions()
     return removed
 
 
 # --- the second step of a sign-in ----------------------------------------------
 
 
-async def begin_second_step(origin_header: Optional[str]) -> SecondStep:
+async def begin_second_step(
+    user_id: str, origin_header: Optional[str], totp: bool = False
+) -> SecondStep:
     """
-    Called once the password was right and the login has passkeys: what the
-    browser needs to ask one of them, and the token for its answer.
+    Called once the password was right and the account has a second step:
+    what the browser needs to ask a passkey, and the token for the answer
+    (a passkey's, an app code or a recovery code).
     """
-    passkeys = await list_passkeys()
+    passkeys = await list_passkeys(user_id)
     here = _origin_or_none(origin_header)
     usable = [p for p in passkeys if here is not None and p.origin == here[0]]
     options: Optional[Dict[str, Any]] = None
@@ -482,11 +574,13 @@ async def begin_second_step(origin_header: Optional[str]) -> SecondStep:
         here[0] if here else "",
         here[1] if here else "",
         challenge,
+        user_id,
     )
     return SecondStep(
         token=token,
         passkey_options=options,
         passkey_origins=sorted({p.origin for p in passkeys}),
+        totp=totp,
     )
 
 
@@ -503,8 +597,12 @@ async def finish_with_passkey(token: str, credential: Dict[str, Any]) -> Passkey
     passkey = _passkey_from_row(rows[0]) if rows and isinstance(rows[0], dict) else None
     # The answer is checked against what was stored when the passkey was
     # added. The challenge was made for one address; a passkey of another
-    # address cannot answer it.
-    if passkey is None or passkey.origin != row.get("origin"):
+    # address cannot answer it, nor can another user's passkey.
+    if (
+        passkey is None
+        or passkey.origin != row.get("origin")
+        or passkey.user_id != challenge_user(row)
+    ):
         raise AuthenticationError("The passkey was not accepted.")
     try:
         verified = verify_authentication_response(
@@ -526,19 +624,21 @@ async def finish_with_passkey(token: str, credential: Dict[str, Any]) -> Passkey
     return passkey
 
 
-async def finish_with_recovery_code(token: str, code: str) -> int:
+async def finish_with_recovery_code(token: str, code: str) -> str:
     """
-    Use a recovery code up. Returns how many are left. A wrong code leaves the
-    token usable a few more times, so a typo does not mean typing the
+    Use a recovery code up. Returns the user it signs in. A wrong code leaves
+    the token usable a few more times, so a typo does not mean typing the
     password again.
     """
-    await _peek_challenge(token, PURPOSE_SIGN_IN)
+    row = await _peek_challenge(token, PURPOSE_SIGN_IN)
+    user_id = challenge_user(row)
     normalized = _normalize_recovery_code(code)
     rows: List[Dict[str, Any]] = []
     if len(normalized) == _RECOVERY_GROUPS * _RECOVERY_GROUP_LENGTH:
         rows = await repo_query(
-            "DELETE type::thing('auth_recovery_code', $id) RETURN BEFORE",
-            {"id": _recovery_key(normalized)},
+            "DELETE type::thing('auth_recovery_code', $id) WHERE user = $user "
+            "RETURN BEFORE",
+            {"id": _recovery_key(normalized), "user": _user(user_id)},
         )
     if not rows:
         await _count_challenge_failure(token)
@@ -547,6 +647,22 @@ async def finish_with_recovery_code(token: str, code: str) -> int:
         "DELETE type::thing('auth_challenge', $id) RETURN NONE",
         {"id": _record_key(token)},
     )
-    left = await recovery_codes_left()
+    left = await recovery_codes_left(user_id)
     logger.info(f"A recovery code was used to sign in; {left} left.")
-    return left
+    return user_id
+
+
+async def take_sign_in_challenge(token: str) -> Dict[str, Any]:
+    """Peek at a sign-in challenge (for the app-code step, api/totp.py)."""
+    return await _peek_challenge(token, PURPOSE_SIGN_IN)
+
+
+async def end_sign_in_challenge(token: str) -> None:
+    await repo_query(
+        "DELETE type::thing('auth_challenge', $id) RETURN NONE",
+        {"id": _record_key(token)},
+    )
+
+
+async def count_sign_in_failure(token: str) -> None:
+    await _count_challenge_failure(token)

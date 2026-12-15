@@ -1,6 +1,266 @@
 {
   "components": {
     "schemas": {
+      "AccessKeyCreateRequest": {
+        "properties": {
+          "current_password": {
+            "anyOf": [
+              {
+                "maxLength": 1024,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Your password, asked again",
+            "title": "Current Password"
+          },
+          "expires_in_days": {
+            "anyOf": [
+              {
+                "maximum": 3650.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Days until the key stops working; null: never",
+            "title": "Expires In Days"
+          },
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "notebook_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Limit the key to these notebooks; null for all you can reach",
+            "title": "Notebook Ids"
+          },
+          "scopes": {
+            "items": {
+              "enum": [
+                "read",
+                "write",
+                "admin"
+              ],
+              "type": "string"
+            },
+            "title": "Scopes",
+            "type": "array"
+          },
+          "totp_code": {
+            "anyOf": [
+              {
+                "maxLength": 20,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "An app code instead, for accounts without a password",
+            "title": "Totp Code"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "AccessKeyCreateRequest",
+        "type": "object"
+      },
+      "AccessKeyCreatedResponse": {
+        "properties": {
+          "key": {
+            "$ref": "#/components/schemas/AccessKeyInfo"
+          },
+          "token": {
+            "description": "The access key. Shown once; store it now.",
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "token"
+        ],
+        "title": "AccessKeyCreatedResponse",
+        "type": "object"
+      },
+      "AccessKeyInfo": {
+        "properties": {
+          "created": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created"
+          },
+          "expired": {
+            "default": false,
+            "title": "Expired",
+            "type": "boolean"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
+          "hint": {
+            "description": "Last four characters of the key",
+            "title": "Hint",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "last_used": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Used"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "notebook_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The notebooks the key is limited to; null for all",
+            "title": "Notebook Ids"
+          },
+          "scopes": {
+            "items": {
+              "enum": [
+                "read",
+                "write",
+                "admin"
+              ],
+              "type": "string"
+            },
+            "title": "Scopes",
+            "type": "array"
+          },
+          "user_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Id"
+          },
+          "username": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Username"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "hint",
+          "scopes"
+        ],
+        "title": "AccessKeyInfo",
+        "type": "object"
+      },
+      "AccessKeyListResponse": {
+        "properties": {
+          "keys": {
+            "items": {
+              "$ref": "#/components/schemas/AccessKeyInfo"
+            },
+            "title": "Keys",
+            "type": "array"
+          }
+        },
+        "required": [
+          "keys"
+        ],
+        "title": "AccessKeyListResponse",
+        "type": "object"
+      },
+      "AccountSetupRequest": {
+        "properties": {
+          "password": {
+            "maxLength": 1024,
+            "minLength": 1,
+            "title": "Password",
+            "type": "string"
+          },
+          "setup_code": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Setup Code",
+            "type": "string"
+          },
+          "username": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Username",
+            "type": "string"
+          }
+        },
+        "required": [
+          "username",
+          "setup_code",
+          "password"
+        ],
+        "title": "AccountSetupRequest",
+        "type": "object"
+      },
       "AddCandidatesRequest": {
         "properties": {
           "urls": {
@@ -699,6 +959,160 @@
           }
         },
         "title": "AssetModel",
+        "type": "object"
+      },
+      "AuditEventEntry": {
+        "properties": {
+          "actor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actor"
+          },
+          "actor_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actor Name"
+          },
+          "at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "At"
+          },
+          "client": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client"
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail"
+          },
+          "event": {
+            "title": "Event",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "outcome": {
+            "title": "Outcome",
+            "type": "string"
+          },
+          "target": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target"
+          },
+          "via": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Via"
+          }
+        },
+        "required": [
+          "id",
+          "event",
+          "outcome"
+        ],
+        "title": "AuditEventEntry",
+        "type": "object"
+      },
+      "AuditEventListResponse": {
+        "properties": {
+          "event_types": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Event Types",
+            "type": "array"
+          },
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/AuditEventEntry"
+            },
+            "title": "Events",
+            "type": "array"
+          }
+        },
+        "required": [
+          "events",
+          "event_types"
+        ],
+        "title": "AuditEventListResponse",
+        "type": "object"
+      },
+      "AuditSettingsRequest": {
+        "properties": {
+          "retention_days": {
+            "maximum": 3650.0,
+            "minimum": 7.0,
+            "title": "Retention Days",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "retention_days"
+        ],
+        "title": "AuditSettingsRequest",
+        "type": "object"
+      },
+      "AuditSettingsResponse": {
+        "properties": {
+          "retention_days": {
+            "title": "Retention Days",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "retention_days"
+        ],
+        "title": "AuditSettingsResponse",
         "type": "object"
       },
       "AutoAssignResult": {
@@ -4417,9 +4831,54 @@
             "title": "Can Change",
             "type": "boolean"
           },
+          "display_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display Name"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "has_password": {
+            "default": false,
+            "description": "Whether the account has a password (single sign-on may not)",
+            "title": "Has Password",
+            "type": "boolean"
+          },
           "password_min_length": {
             "title": "Password Min Length",
             "type": "integer"
+          },
+          "role": {
+            "anyOf": [
+              {
+                "enum": [
+                  "admin",
+                  "editor",
+                  "viewer"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Role of the caller; admin without accounts",
+            "title": "Role"
           },
           "setup_available": {
             "description": "Whether POST /api/auth/setup can create a login now",
@@ -4447,6 +4906,24 @@
             ],
             "title": "Source",
             "type": "string"
+          },
+          "totp_enabled": {
+            "default": false,
+            "description": "Whether an authenticator app is the account's second step",
+            "title": "Totp Enabled",
+            "type": "boolean"
+          },
+          "user_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Record id of the signed-in user",
+            "title": "User Id"
           },
           "username": {
             "anyOf": [
@@ -5240,6 +5717,19 @@
         "title": "NotebookImportResponse",
         "type": "object"
       },
+      "NotebookOwnerRequest": {
+        "properties": {
+          "user_id": {
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id"
+        ],
+        "title": "NotebookOwnerRequest",
+        "type": "object"
+      },
       "NotebookResponse": {
         "properties": {
           "archived": {
@@ -5288,6 +5778,108 @@
         "title": "NotebookResponse",
         "type": "object"
       },
+      "NotebookShareEntry": {
+        "properties": {
+          "created": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created"
+          },
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "role": {
+            "enum": [
+              "viewer",
+              "editor"
+            ],
+            "title": "Role",
+            "type": "string"
+          },
+          "user_id": {
+            "title": "User Id",
+            "type": "string"
+          },
+          "username": {
+            "title": "Username",
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id",
+          "username",
+          "display_name",
+          "role"
+        ],
+        "title": "NotebookShareEntry",
+        "type": "object"
+      },
+      "NotebookShareRequest": {
+        "properties": {
+          "role": {
+            "enum": [
+              "viewer",
+              "editor"
+            ],
+            "title": "Role",
+            "type": "string"
+          },
+          "user_id": {
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id",
+          "role"
+        ],
+        "title": "NotebookShareRequest",
+        "type": "object"
+      },
+      "NotebookSharesResponse": {
+        "properties": {
+          "owner": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UserDirectoryEntry"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "shares": {
+            "items": {
+              "$ref": "#/components/schemas/NotebookShareEntry"
+            },
+            "title": "Shares",
+            "type": "array"
+          },
+          "your_role": {
+            "enum": [
+              "viewer",
+              "editor",
+              "owner"
+            ],
+            "title": "Your Role",
+            "type": "string"
+          }
+        },
+        "required": [
+          "your_role",
+          "shares"
+        ],
+        "title": "NotebookSharesResponse",
+        "type": "object"
+      },
       "NotebookUpdate": {
         "properties": {
           "archived": {
@@ -5328,6 +5920,205 @@
           }
         },
         "title": "NotebookUpdate",
+        "type": "object"
+      },
+      "OidcCallbackRequest": {
+        "properties": {
+          "code": {
+            "maxLength": 4096,
+            "minLength": 1,
+            "title": "Code",
+            "type": "string"
+          },
+          "state": {
+            "maxLength": 512,
+            "minLength": 1,
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "state"
+        ],
+        "title": "OidcCallbackRequest",
+        "type": "object"
+      },
+      "OidcConfigRequest": {
+        "properties": {
+          "allowed_domains": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Allowed Domains",
+            "type": "array"
+          },
+          "allowed_emails": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Allowed Emails",
+            "type": "array"
+          },
+          "auto_create": {
+            "default": false,
+            "title": "Auto Create",
+            "type": "boolean"
+          },
+          "client_id": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Client Id",
+            "type": "string"
+          },
+          "client_secret": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Omit to keep the stored one",
+            "title": "Client Secret"
+          },
+          "current_password": {
+            "anyOf": [
+              {
+                "maxLength": 1024,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Password"
+          },
+          "default_role": {
+            "default": "viewer",
+            "enum": [
+              "viewer",
+              "editor"
+            ],
+            "title": "Default Role",
+            "type": "string"
+          },
+          "display_name": {
+            "anyOf": [
+              {
+                "maxLength": 60,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display Name"
+          },
+          "enabled": {
+            "default": true,
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "issuer": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Issuer",
+            "type": "string"
+          }
+        },
+        "required": [
+          "issuer",
+          "client_id"
+        ],
+        "title": "OidcConfigRequest",
+        "type": "object"
+      },
+      "OidcConfigResponse": {
+        "properties": {
+          "allowed_domains": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Allowed Domains",
+            "type": "array"
+          },
+          "allowed_emails": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Allowed Emails",
+            "type": "array"
+          },
+          "auto_create": {
+            "default": false,
+            "title": "Auto Create",
+            "type": "boolean"
+          },
+          "client_id": {
+            "default": "",
+            "title": "Client Id",
+            "type": "string"
+          },
+          "configured": {
+            "title": "Configured",
+            "type": "boolean"
+          },
+          "default_role": {
+            "default": "viewer",
+            "enum": [
+              "viewer",
+              "editor"
+            ],
+            "title": "Default Role",
+            "type": "string"
+          },
+          "display_name": {
+            "default": "Single sign-on",
+            "title": "Display Name",
+            "type": "string"
+          },
+          "enabled": {
+            "default": false,
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "has_client_secret": {
+            "default": false,
+            "title": "Has Client Secret",
+            "type": "boolean"
+          },
+          "issuer": {
+            "default": "",
+            "title": "Issuer",
+            "type": "string"
+          },
+          "redirect_path": {
+            "default": "/auth/oidc/callback",
+            "description": "Register <the app's address> + this path at the provider",
+            "title": "Redirect Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "configured"
+        ],
+        "title": "OidcConfigResponse",
+        "type": "object"
+      },
+      "OidcStartResponse": {
+        "properties": {
+          "authorization_url": {
+            "title": "Authorization Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "authorization_url"
+        ],
+        "title": "OidcStartResponse",
         "type": "object"
       },
       "Passage": {
@@ -5564,6 +6355,12 @@
             "default": 0,
             "title": "Recovery Codes Left",
             "type": "integer"
+          },
+          "totp_enabled": {
+            "default": false,
+            "description": "Whether an authenticator app is also a second step",
+            "title": "Totp Enabled",
+            "type": "boolean"
           }
         },
         "required": [
@@ -6146,6 +6943,37 @@
           "hosts"
         ],
         "title": "PrivacySummaryResponse",
+        "type": "object"
+      },
+      "ProfileUpdateRequest": {
+        "properties": {
+          "display_name": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display Name"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "maxLength": 254,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Empty text removes it; null keeps it",
+            "title": "Email"
+          }
+        },
+        "title": "ProfileUpdateRequest",
         "type": "object"
       },
       "ProviderAvailabilityResponse": {
@@ -7193,6 +8021,12 @@
             "description": "Send it back with the passkey answer or a recovery code",
             "title": "Token",
             "type": "string"
+          },
+          "totp": {
+            "default": false,
+            "description": "Whether a code from an authenticator app can answer (POST /api/auth/login/totp)",
+            "title": "Totp",
+            "type": "boolean"
           }
         },
         "required": [
@@ -7317,6 +8151,92 @@
           "status"
         ],
         "title": "SentenceVerdict",
+        "type": "object"
+      },
+      "SessionEntry": {
+        "properties": {
+          "client": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client"
+          },
+          "created": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created"
+          },
+          "current": {
+            "default": false,
+            "title": "Current",
+            "type": "boolean"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "last_used": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Used"
+          },
+          "method": {
+            "default": "password",
+            "title": "Method",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "title": "SessionEntry",
+        "type": "object"
+      },
+      "SessionListResponse": {
+        "properties": {
+          "sessions": {
+            "items": {
+              "$ref": "#/components/schemas/SessionEntry"
+            },
+            "title": "Sessions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "sessions"
+        ],
+        "title": "SessionListResponse",
         "type": "object"
       },
       "SetTagsRequest": {
@@ -7594,6 +8514,272 @@
           }
         },
         "title": "SettingsUpdate",
+        "type": "object"
+      },
+      "SetupCodeRequest": {
+        "properties": {
+          "current_password": {
+            "anyOf": [
+              {
+                "maxLength": 1024,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Password"
+          }
+        },
+        "title": "SetupCodeRequest",
+        "type": "object"
+      },
+      "SetupCodeResponse": {
+        "properties": {
+          "setup_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "One-time code for the user to choose a password with. Shown once.",
+            "title": "Setup Code"
+          },
+          "setup_url_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Path of the page where the code is used",
+            "title": "Setup Url Path"
+          },
+          "user": {
+            "$ref": "#/components/schemas/UserInfo"
+          }
+        },
+        "required": [
+          "user"
+        ],
+        "title": "SetupCodeResponse",
+        "type": "object"
+      },
+      "ShareLinkCreateRequest": {
+        "properties": {
+          "expires_in_days": {
+            "anyOf": [
+              {
+                "maximum": 3650.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires In Days"
+          },
+          "kind": {
+            "default": "notebook",
+            "enum": [
+              "notebook",
+              "artifact",
+              "chat"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "target_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The artifact or chat session for kind artifact or chat",
+            "title": "Target Id"
+          }
+        },
+        "title": "ShareLinkCreateRequest",
+        "type": "object"
+      },
+      "ShareLinkCreatedResponse": {
+        "properties": {
+          "link": {
+            "$ref": "#/components/schemas/ShareLinkInfo"
+          },
+          "token": {
+            "description": "Shown once",
+            "title": "Token",
+            "type": "string"
+          },
+          "url_path": {
+            "description": "Path of the read-only page, e.g. /shared/<token>",
+            "title": "Url Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "link",
+          "token",
+          "url_path"
+        ],
+        "title": "ShareLinkCreatedResponse",
+        "type": "object"
+      },
+      "ShareLinkInfo": {
+        "properties": {
+          "created": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created"
+          },
+          "created_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By"
+          },
+          "expired": {
+            "default": false,
+            "title": "Expired",
+            "type": "boolean"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
+          "hint": {
+            "title": "Hint",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "notebook",
+              "artifact",
+              "chat"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "default": "",
+            "title": "Label",
+            "type": "string"
+          },
+          "last_used": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Used"
+          },
+          "notebook_id": {
+            "title": "Notebook Id",
+            "type": "string"
+          },
+          "target_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Id"
+          },
+          "views": {
+            "default": 0,
+            "title": "Views",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "notebook_id",
+          "kind",
+          "hint"
+        ],
+        "title": "ShareLinkInfo",
+        "type": "object"
+      },
+      "ShareLinkListResponse": {
+        "properties": {
+          "links": {
+            "items": {
+              "$ref": "#/components/schemas/ShareLinkInfo"
+            },
+            "title": "Links",
+            "type": "array"
+          }
+        },
+        "required": [
+          "links"
+        ],
+        "title": "ShareLinkListResponse",
+        "type": "object"
+      },
+      "SignedOutResponse": {
+        "properties": {
+          "revoked": {
+            "title": "Revoked",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "revoked"
+        ],
+        "title": "SignedOutResponse",
         "type": "object"
       },
       "SourceChatSessionResponse": {
@@ -8605,6 +9791,121 @@
           "name"
         ],
         "title": "TagResponse",
+        "type": "object"
+      },
+      "TotpEnableRequest": {
+        "properties": {
+          "code": {
+            "maxLength": 20,
+            "title": "Code",
+            "type": "string"
+          },
+          "setup_token": {
+            "maxLength": 200,
+            "title": "Setup Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "setup_token",
+          "code"
+        ],
+        "title": "TotpEnableRequest",
+        "type": "object"
+      },
+      "TotpEnabledResponse": {
+        "properties": {
+          "recovery_codes": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Shown once, when this is the account's first second step",
+            "title": "Recovery Codes"
+          },
+          "session": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LoginResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "title": "TotpEnabledResponse",
+        "type": "object"
+      },
+      "TotpSetupRequest": {
+        "properties": {
+          "current_password": {
+            "maxLength": 1024,
+            "title": "Current Password",
+            "type": "string"
+          }
+        },
+        "required": [
+          "current_password"
+        ],
+        "title": "TotpSetupRequest",
+        "type": "object"
+      },
+      "TotpSetupResponse": {
+        "properties": {
+          "otpauth_uri": {
+            "title": "Otpauth Uri",
+            "type": "string"
+          },
+          "qr_svg": {
+            "description": "SVG of a QR code of otpauth_uri",
+            "title": "Qr Svg",
+            "type": "string"
+          },
+          "secret": {
+            "description": "Base32 secret, for typing into the app",
+            "title": "Secret",
+            "type": "string"
+          },
+          "setup_token": {
+            "title": "Setup Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "setup_token",
+          "secret",
+          "otpauth_uri",
+          "qr_svg"
+        ],
+        "title": "TotpSetupResponse",
+        "type": "object"
+      },
+      "TotpSignInRequest": {
+        "properties": {
+          "code": {
+            "maxLength": 20,
+            "title": "Code",
+            "type": "string"
+          },
+          "second_step_token": {
+            "maxLength": 200,
+            "title": "Second Step Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "second_step_token",
+          "code"
+        ],
+        "title": "TotpSignInRequest",
         "type": "object"
       },
       "TransformationCreate": {
@@ -9622,6 +10923,328 @@
         "title": "UsageTotals",
         "type": "object"
       },
+      "UserCreateRequest": {
+        "properties": {
+          "current_password": {
+            "anyOf": [
+              {
+                "maxLength": 1024,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Your password, asked again to create an admin",
+            "title": "Current Password"
+          },
+          "display_name": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display Name"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "maxLength": 254,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "role": {
+            "default": "viewer",
+            "enum": [
+              "admin",
+              "editor",
+              "viewer"
+            ],
+            "title": "Role",
+            "type": "string"
+          },
+          "username": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Username",
+            "type": "string"
+          }
+        },
+        "required": [
+          "username"
+        ],
+        "title": "UserCreateRequest",
+        "type": "object"
+      },
+      "UserDeleteRequest": {
+        "properties": {
+          "current_password": {
+            "anyOf": [
+              {
+                "maxLength": 1024,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Password"
+          },
+          "reassign_to": {
+            "description": "User who takes over the notebooks, sources and notes",
+            "title": "Reassign To",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reassign_to"
+        ],
+        "title": "UserDeleteRequest",
+        "type": "object"
+      },
+      "UserDirectoryEntry": {
+        "properties": {
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "username": {
+            "title": "Username",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "username",
+          "display_name"
+        ],
+        "title": "UserDirectoryEntry",
+        "type": "object"
+      },
+      "UserDirectoryResponse": {
+        "properties": {
+          "users": {
+            "items": {
+              "$ref": "#/components/schemas/UserDirectoryEntry"
+            },
+            "title": "Users",
+            "type": "array"
+          }
+        },
+        "required": [
+          "users"
+        ],
+        "title": "UserDirectoryResponse",
+        "type": "object"
+      },
+      "UserInfo": {
+        "properties": {
+          "created": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created"
+          },
+          "disabled": {
+            "title": "Disabled",
+            "type": "boolean"
+          },
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "has_password": {
+            "title": "Has Password",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "last_login": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Login"
+          },
+          "role": {
+            "enum": [
+              "admin",
+              "editor",
+              "viewer"
+            ],
+            "title": "Role",
+            "type": "string"
+          },
+          "second_step": {
+            "default": false,
+            "description": "Signing in takes a passkey or an app code",
+            "title": "Second Step",
+            "type": "boolean"
+          },
+          "setup_code_expires": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Setup Code Expires"
+          },
+          "setup_pending": {
+            "description": "A one-time setup code is waiting to be used",
+            "title": "Setup Pending",
+            "type": "boolean"
+          },
+          "sso": {
+            "default": false,
+            "description": "Linked to the single sign-on provider",
+            "title": "Sso",
+            "type": "boolean"
+          },
+          "username": {
+            "title": "Username",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "username",
+          "display_name",
+          "role",
+          "disabled",
+          "has_password",
+          "setup_pending"
+        ],
+        "title": "UserInfo",
+        "type": "object"
+      },
+      "UserListResponse": {
+        "properties": {
+          "users": {
+            "items": {
+              "$ref": "#/components/schemas/UserInfo"
+            },
+            "title": "Users",
+            "type": "array"
+          }
+        },
+        "required": [
+          "users"
+        ],
+        "title": "UserListResponse",
+        "type": "object"
+      },
+      "UserUpdateRequest": {
+        "properties": {
+          "current_password": {
+            "anyOf": [
+              {
+                "maxLength": 1024,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Your password, asked again to make someone an admin",
+            "title": "Current Password"
+          },
+          "disabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Disabled"
+          },
+          "display_name": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display Name"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "maxLength": 254,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Empty text removes it",
+            "title": "Email"
+          },
+          "role": {
+            "anyOf": [
+              {
+                "enum": [
+                  "admin",
+                  "editor",
+                  "viewer"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Role"
+          }
+        },
+        "title": "UserUpdateRequest",
+        "type": "object"
+      },
       "ValidationError": {
         "properties": {
           "ctx": {
@@ -10277,6 +11900,137 @@
         "summary": "Root"
       }
     },
+    "/api/access-keys": {
+      "get": {
+        "operationId": "list_keys_api_access_keys_get",
+        "parameters": [
+          {
+            "description": "Admins: every account's keys",
+            "in": "query",
+            "name": "everyone",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Admins: every account's keys",
+              "title": "Everyone",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccessKeyListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Keys",
+        "tags": [
+          "access-keys",
+          "access-keys"
+        ]
+      },
+      "post": {
+        "description": "Create an access key for your account. It can do at most what your role\nallows, limited further by its scopes and, optionally, to some notebooks.",
+        "operationId": "create_key_api_access_keys_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccessKeyCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccessKeyCreatedResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Key",
+        "tags": [
+          "access-keys",
+          "access-keys"
+        ]
+      }
+    },
+    "/api/access-keys/{key_id}": {
+      "delete": {
+        "description": "Revoke a key: it stops working at once.",
+        "operationId": "revoke_key_api_access_keys__key_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key_id",
+            "required": true,
+            "schema": {
+              "title": "Key Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccessKeyInfo"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Revoke Key",
+        "tags": [
+          "access-keys",
+          "access-keys"
+        ]
+      }
+    },
     "/api/artifact-types": {
       "get": {
         "operationId": "list_artifact_types_api_artifact_types_get",
@@ -10567,7 +12321,7 @@
         ]
       },
       "post": {
-        "description": "Queue an artifact for generation in the background.",
+        "description": "Queue an artifact for generation in the background (editors of the notebook).",
         "operationId": "generate_artifact_api_artifacts_post",
         "requestBody": {
           "content": {
@@ -10787,9 +12541,330 @@
         ]
       }
     },
+    "/api/audit": {
+      "get": {
+        "operationId": "list_audit_events_api_audit_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "event",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 60,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Event"
+            }
+          },
+          {
+            "in": "query",
+            "name": "actor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Actor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "outcome",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^(success|failure)$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Outcome"
+            }
+          },
+          {
+            "in": "query",
+            "name": "since",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Since"
+            }
+          },
+          {
+            "in": "query",
+            "name": "until",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Until"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 100,
+              "maximum": 1000,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditEventListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Audit Events",
+        "tags": [
+          "audit",
+          "audit"
+        ]
+      }
+    },
+    "/api/audit/export.csv": {
+      "get": {
+        "operationId": "export_audit_events_api_audit_export_csv_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "event",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 60,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Event"
+            }
+          },
+          {
+            "in": "query",
+            "name": "actor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Actor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "outcome",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^(success|failure)$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Outcome"
+            }
+          },
+          {
+            "in": "query",
+            "name": "since",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Since"
+            }
+          },
+          {
+            "in": "query",
+            "name": "until",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Until"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Export Audit Events",
+        "tags": [
+          "audit",
+          "audit"
+        ]
+      }
+    },
+    "/api/audit/settings": {
+      "get": {
+        "operationId": "get_audit_settings_api_audit_settings_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditSettingsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Audit Settings",
+        "tags": [
+          "audit",
+          "audit"
+        ]
+      },
+      "put": {
+        "operationId": "update_audit_settings_api_audit_settings_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AuditSettingsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditSettingsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Audit Settings",
+        "tags": [
+          "audit",
+          "audit"
+        ]
+      }
+    },
     "/api/auth/account": {
       "get": {
-        "description": "Where the login comes from, for the Settings page. Never the password.",
+        "description": "The signed-in account and where the login comes from. Never a password.",
         "operationId": "get_login_account_api_auth_account_get",
         "responses": {
           "200": {
@@ -10810,7 +12885,7 @@
         ]
       },
       "put": {
-        "description": "Change the username, the password or both. Asks for the current password\nagain, signs every session out and answers with a new session for this\nclient.",
+        "description": "Change one's username, password or both. Asks for the current password\nagain, signs the account out everywhere and answers with a new session\nfor this client.",
         "operationId": "change_login_account_api_auth_account_put",
         "requestBody": {
           "content": {
@@ -10853,7 +12928,7 @@
     },
     "/api/auth/login": {
       "post": {
-        "description": "Exchange the password for a session token. When the login has a username\n(``username_required`` in GET /api/auth/status) it must be sent too.\n\nA login with passkeys answers with ``second_step`` instead of a token:\nfinish at POST /api/auth/login/passkey or /api/auth/login/recovery.\n\nThe token is random, stored server-side as a hash and expires after\nOPEN_NOTEBOOK_SESSION_TTL_HOURS without use. Send it as\n``Authorization: Bearer <token>``. Repeated wrong attempts from one\nclient are answered with 429 and a Retry-After header.",
+        "description": "Exchange a username and password for a session token (the environment\nlogin without a username takes the password alone; see\n``username_required`` in GET /api/auth/status).\n\nAn account with a second step answers with ``second_step`` instead of a\ntoken: finish at POST /api/auth/login/passkey, /login/totp or\n/login/recovery.\n\nThe token is random, stored server-side as a hash and expires after\nOPEN_NOTEBOOK_SESSION_TTL_HOURS without use. Send it as\n``Authorization: Bearer <token>``. Repeated wrong attempts from one\nclient are answered with 429 and a Retry-After header.",
         "operationId": "login_api_auth_login_post",
         "requestBody": {
           "content": {
@@ -10939,7 +13014,7 @@
     },
     "/api/auth/login/recovery": {
       "post": {
-        "description": "Second step of a sign-in without a passkey: one unused recovery code.\nEach code works once.",
+        "description": "Second step of a sign-in without a passkey or the app: one unused\nrecovery code. Each code works once.",
         "operationId": "login_with_recovery_code_api_auth_login_recovery_post",
         "requestBody": {
           "content": {
@@ -10980,6 +13055,49 @@
         ]
       }
     },
+    "/api/auth/login/totp": {
+      "post": {
+        "description": "Second step of a sign-in: a six-digit code from the authenticator app.",
+        "operationId": "login_with_totp_api_auth_login_totp_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TotpSignInRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Login With Totp",
+        "tags": [
+          "auth",
+          "auth"
+        ]
+      }
+    },
     "/api/auth/logout": {
       "post": {
         "description": "Revoke the session token this request was sent with.\n\nA request authenticated with the raw password (deprecated) has no session\nto revoke and gets ``revoked: false``.",
@@ -11003,9 +13121,180 @@
         ]
       }
     },
+    "/api/auth/oidc/callback": {
+      "post": {
+        "operationId": "oidc_callback_api_auth_oidc_callback_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OidcCallbackRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginStartResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Oidc Callback",
+        "tags": [
+          "auth",
+          "auth"
+        ]
+      }
+    },
+    "/api/auth/oidc/config": {
+      "delete": {
+        "operationId": "delete_oidc_config_api_auth_oidc_config_delete",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OidcConfigResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Delete Oidc Config",
+        "tags": [
+          "auth",
+          "auth"
+        ]
+      },
+      "get": {
+        "operationId": "get_oidc_config_api_auth_oidc_config_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OidcConfigResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Oidc Config",
+        "tags": [
+          "auth",
+          "auth"
+        ]
+      },
+      "put": {
+        "description": "Set up the provider. Asks for the admin's password again.",
+        "operationId": "set_oidc_config_api_auth_oidc_config_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OidcConfigRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OidcConfigResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Oidc Config",
+        "tags": [
+          "auth",
+          "auth"
+        ]
+      }
+    },
+    "/api/auth/oidc/start": {
+      "post": {
+        "operationId": "oidc_start_api_auth_oidc_start_post",
+        "parameters": [
+          {
+            "description": "This app's /auth/oidc/callback address",
+            "in": "query",
+            "name": "redirect_uri",
+            "required": true,
+            "schema": {
+              "description": "This app's /auth/oidc/callback address",
+              "maxLength": 2000,
+              "title": "Redirect Uri",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OidcStartResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Oidc Start",
+        "tags": [
+          "auth",
+          "auth"
+        ]
+      }
+    },
     "/api/auth/passkeys": {
       "get": {
-        "description": "The login's passkeys and how many recovery codes are left.",
+        "description": "This account's passkeys, app and how many recovery codes are left.",
         "operationId": "list_passkeys_api_auth_passkeys_get",
         "responses": {
           "200": {
@@ -11026,7 +13315,7 @@
         ]
       },
       "post": {
-        "description": "Second half of adding a passkey. The first one switches the second step\non: every other session is signed out, this client gets a new one, and\nthe recovery codes are returned once.",
+        "description": "Second half of adding a passkey. The account's first second step switches\nit on: every other session of the account is signed out, this client gets\na new one, and the recovery codes are returned once.",
         "operationId": "add_passkey_api_auth_passkeys_post",
         "requestBody": {
           "content": {
@@ -11112,7 +13401,7 @@
     },
     "/api/auth/passkeys/{passkey_id}/remove": {
       "post": {
-        "description": "Remove a passkey. Signs every session out and answers with a new one for\nthis client. Removing the last one switches the second step off.",
+        "description": "Remove a passkey. Signs the account out everywhere and answers with a new\nsession for this client. Removing the last second step switches it off.",
         "operationId": "remove_passkey_api_auth_passkeys__passkey_id__remove_post",
         "parameters": [
           {
@@ -11164,6 +13453,49 @@
         ]
       }
     },
+    "/api/auth/profile": {
+      "put": {
+        "description": "Change one's display name and e-mail address.",
+        "operationId": "update_profile_api_auth_profile_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProfileUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginAccountResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Profile",
+        "tags": [
+          "auth",
+          "auth"
+        ]
+      }
+    },
     "/api/auth/recovery-codes": {
       "post": {
         "description": "Replace the recovery codes. The old ones stop working.",
@@ -11207,9 +13539,32 @@
         ]
       }
     },
+    "/api/auth/sessions": {
+      "get": {
+        "description": "This account's live sessions (browsers and clients signed in).",
+        "operationId": "list_sessions_api_auth_sessions_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Sessions",
+        "tags": [
+          "auth",
+          "auth"
+        ]
+      }
+    },
     "/api/auth/sessions/revoke-all": {
       "post": {
-        "description": "Sign out everywhere: end every session, this one included. For a browser\nthat was lost or left signed in somewhere; signing in again needs the\npassword (and the passkey, if there is one).",
+        "description": "Sign out everywhere: end every session of this account, this one\nincluded. For a browser that was lost or left signed in somewhere;\nsigning in again needs the password (and the second step, if any).",
         "operationId": "revoke_all_api_auth_sessions_revoke_all_post",
         "responses": {
           "200": {
@@ -11230,9 +13585,53 @@
         ]
       }
     },
+    "/api/auth/sessions/{session_id}/revoke": {
+      "post": {
+        "description": "End one of this account's sessions.",
+        "operationId": "revoke_one_session_api_auth_sessions__session_id__revoke_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RevokeAllSessionsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Revoke One Session",
+        "tags": [
+          "auth",
+          "auth"
+        ]
+      }
+    },
     "/api/auth/setup": {
       "post": {
-        "description": "Create the instance's login and sign in with it.\n\nWorks once, while no login exists, and needs the one-time setup code the\nAPI wrote to ``login-setup-code`` in its data folder: until a login exists\nthe instance is open, so creating one must take more than reaching the\npage. The password is stored only as a salted scrypt hash.",
+        "description": "Create the first account, an admin, and sign in with it.\n\nWorks once, while no account exists, and needs the one-time setup code\nthe API wrote to ``login-setup-code`` in its data folder: until a login\nexists the instance is open, so creating one must take more than reaching\nthe page. The password is stored only as a salted scrypt hash. Notebooks\nmade so far become this admin's.",
         "operationId": "setup_login_api_auth_setup_post",
         "requestBody": {
           "content": {
@@ -11273,9 +13672,52 @@
         ]
       }
     },
+    "/api/auth/setup-account": {
+      "post": {
+        "description": "Choose a password with the one-time setup code an admin handed over (a\nnew account, or a reset of a forgotten password), and sign in.",
+        "operationId": "setup_account_api_auth_setup_account_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccountSetupRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginStartResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Setup Account",
+        "tags": [
+          "auth",
+          "auth"
+        ]
+      }
+    },
     "/api/auth/status": {
       "get": {
-        "description": "Whether a login is required, for the sign-in page. Public: it says what\nthe form must ask for and nothing about the login itself.",
+        "description": "Whether a login is required, for the sign-in page. Public: it says what\nthe form must ask for and nothing about the accounts themselves.",
         "operationId": "get_auth_status_api_auth_status_get",
         "responses": {
           "200": {
@@ -11288,6 +13730,135 @@
           }
         },
         "summary": "Get Auth Status",
+        "tags": [
+          "auth",
+          "auth"
+        ]
+      }
+    },
+    "/api/auth/totp/disable": {
+      "post": {
+        "description": "Remove the authenticator app. Signs the account out everywhere and\nanswers with a new session for this client.",
+        "operationId": "totp_disable_api_auth_totp_disable_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CurrentPasswordRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Totp Disable",
+        "tags": [
+          "auth",
+          "auth"
+        ]
+      }
+    },
+    "/api/auth/totp/enable": {
+      "post": {
+        "description": "Switch the app on with a code it shows. The first second step returns\nthe recovery codes (once) and a new session for this client.",
+        "operationId": "totp_enable_api_auth_totp_enable_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TotpEnableRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TotpEnabledResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Totp Enable",
+        "tags": [
+          "auth",
+          "auth"
+        ]
+      }
+    },
+    "/api/auth/totp/setup": {
+      "post": {
+        "description": "First half of adding an authenticator app: the secret and a QR code to\nscan. Nothing changes until POST /api/auth/totp/enable confirms a code.",
+        "operationId": "totp_setup_api_auth_totp_setup_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TotpSetupRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TotpSetupResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Totp Setup",
         "tags": [
           "auth",
           "auth"
@@ -11600,7 +14171,7 @@
     },
     "/api/chat/sessions": {
       "get": {
-        "description": "Get all chat sessions for a notebook.",
+        "description": "Get the caller's chat sessions for a notebook (chats are personal).",
         "operationId": "get_sessions_api_chat_sessions_get",
         "parameters": [
           {
@@ -11647,7 +14218,7 @@
         ]
       },
       "post": {
-        "description": "Create a new chat session.",
+        "description": "Create a new chat session (chatting reads the notebook; the chat is yours).",
         "operationId": "create_session_api_chat_sessions_post",
         "requestBody": {
           "content": {
@@ -11843,6 +14414,7 @@
         ]
       },
       "put": {
+        "description": "Instance-wide settings: admins only.",
         "operationId": "update_citation_settings_api_citations_settings_put",
         "requestBody": {
           "content": {
@@ -12056,6 +14628,7 @@
     },
     "/api/collections": {
       "get": {
+        "description": "Collections, each listing only the notebooks the caller can read.",
         "operationId": "get_collections_api_collections_get",
         "responses": {
           "200": {
@@ -12339,7 +14912,7 @@
         ]
       },
       "get": {
-        "description": "Get the status of a specific command job",
+        "description": "Get the status of a specific command job.\n\nAnyone signed in may poll a job whose id they were handed (the page waits\non the jobs it started); only an admin sees its ``result``, which can\ncarry content from any notebook.",
         "operationId": "get_command_job_status_api_commands_jobs__job_id__get",
         "parameters": [
           {
@@ -13146,6 +15719,7 @@
         ]
       },
       "put": {
+        "description": "Instance-wide search settings: admins only.",
         "operationId": "update_discovery_settings_api_discovery_settings_put",
         "requestBody": {
           "content": {
@@ -13187,7 +15761,7 @@
     },
     "/api/embed": {
       "post": {
-        "description": "Embed content for vector search.",
+        "description": "Embed content for vector search. Needs editor on the item.",
         "operationId": "embed_content_api_embed_post",
         "requestBody": {
           "content": {
@@ -13824,7 +16398,7 @@
     },
     "/api/library-chat/sessions": {
       "get": {
-        "description": "List library chat sessions, most recently used first.",
+        "description": "List the caller's library chat sessions, most recently used first.",
         "operationId": "get_library_sessions_api_library_chat_sessions_get",
         "responses": {
           "200": {
@@ -14513,7 +17087,7 @@
     },
     "/api/notebooks": {
       "get": {
-        "description": "Get all notebooks with optional filtering and ordering.",
+        "description": "Get the notebooks the caller can read, with optional filtering and ordering.",
         "operationId": "get_notebooks_api_notebooks_get",
         "parameters": [
           {
@@ -14579,7 +17153,7 @@
         ]
       },
       "post": {
-        "description": "Create a new notebook.",
+        "description": "Create a new notebook, owned by the caller.",
         "operationId": "create_notebook_api_notebooks_post",
         "requestBody": {
           "content": {
@@ -15085,7 +17659,7 @@
     },
     "/api/notebooks/{notebook_id}/export": {
       "get": {
-        "description": "Download one notebook as a zip bundle (JSON + original files + Markdown).",
+        "description": "Download one notebook as a zip bundle (JSON + original files + Markdown).\n\nAnyone who can read the notebook can export it.",
         "operationId": "export_notebook_bundle_api_notebooks__notebook_id__export_get",
         "parameters": [
           {
@@ -15126,7 +17700,7 @@
     },
     "/api/notebooks/{notebook_id}/merge": {
       "post": {
-        "description": "Move the sources, notes and chats of another notebook into this one.\n\nOne transaction: a failure leaves both notebooks exactly as they were.",
+        "description": "Move the sources, notes and chats of another notebook into this one.\n\nOne transaction: a failure leaves both notebooks exactly as they were.\nNeeds editor on this notebook and ownership of the one emptied.",
         "operationId": "merge_notebook_api_notebooks__notebook_id__merge_post",
         "parameters": [
           {
@@ -15174,6 +17748,303 @@
         "summary": "Merge Notebook",
         "tags": [
           "organization"
+        ]
+      }
+    },
+    "/api/notebooks/{notebook_id}/owner": {
+      "put": {
+        "description": "Give the notebook to another user. The previous owner keeps editing it\n(an editor share) unless they are an admin.",
+        "operationId": "transfer_notebook_api_notebooks__notebook_id__owner_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "notebook_id",
+            "required": true,
+            "schema": {
+              "title": "Notebook Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NotebookOwnerRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotebookSharesResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Transfer Notebook",
+        "tags": [
+          "sharing",
+          "sharing"
+        ]
+      }
+    },
+    "/api/notebooks/{notebook_id}/share-links": {
+      "get": {
+        "operationId": "list_share_links_api_notebooks__notebook_id__share_links_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "notebook_id",
+            "required": true,
+            "schema": {
+              "title": "Notebook Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShareLinkListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Share Links",
+        "tags": [
+          "sharing",
+          "sharing"
+        ]
+      },
+      "post": {
+        "description": "A read-only link anyone who has it can open without signing in: the\nnotebook (notes, source list, Studio artifacts), one artifact, or a\nsnapshot of one chat as it is now.",
+        "operationId": "create_share_link_api_notebooks__notebook_id__share_links_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "notebook_id",
+            "required": true,
+            "schema": {
+              "title": "Notebook Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShareLinkCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShareLinkCreatedResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Share Link",
+        "tags": [
+          "sharing",
+          "sharing"
+        ]
+      }
+    },
+    "/api/notebooks/{notebook_id}/shares": {
+      "get": {
+        "operationId": "list_shares_api_notebooks__notebook_id__shares_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "notebook_id",
+            "required": true,
+            "schema": {
+              "title": "Notebook Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotebookSharesResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Shares",
+        "tags": [
+          "sharing",
+          "sharing"
+        ]
+      },
+      "put": {
+        "description": "Share with a user as viewer or editor, or change their role.",
+        "operationId": "share_notebook_api_notebooks__notebook_id__shares_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "notebook_id",
+            "required": true,
+            "schema": {
+              "title": "Notebook Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NotebookShareRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotebookSharesResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Share Notebook",
+        "tags": [
+          "sharing",
+          "sharing"
+        ]
+      }
+    },
+    "/api/notebooks/{notebook_id}/shares/{user_id}": {
+      "delete": {
+        "description": "Stop sharing with a user. Anyone may take themselves off a notebook.",
+        "operationId": "unshare_notebook_api_notebooks__notebook_id__shares__user_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "notebook_id",
+            "required": true,
+            "schema": {
+              "title": "Notebook Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "title": "User Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotebookSharesResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Unshare Notebook",
+        "tags": [
+          "sharing",
+          "sharing"
         ]
       }
     },
@@ -15227,7 +18098,7 @@
         ]
       },
       "post": {
-        "description": "Add an existing source to a notebook (create the reference).",
+        "description": "Add an existing source to a notebook (create the reference).\n\nNeeds editor on the notebook and read access to the source: linking must\nnot be a way to reach someone else's source.",
         "operationId": "add_source_to_notebook_api_notebooks__notebook_id__sources__source_id__post",
         "parameters": [
           {
@@ -15373,7 +18244,7 @@
     },
     "/api/notes": {
       "get": {
-        "description": "Get all notes with optional notebook filtering.",
+        "description": "Get the notes the caller can read, optionally of one notebook.",
         "operationId": "get_notes_api_notes_get",
         "parameters": [
           {
@@ -15427,7 +18298,7 @@
         ]
       },
       "post": {
-        "description": "Create a new note.",
+        "description": "Create a new note, owned by the caller.",
         "operationId": "create_note_api_notes_post",
         "requestBody": {
           "content": {
@@ -15602,7 +18473,7 @@
     },
     "/api/podcasts/episodes": {
       "get": {
-        "description": "List all podcast episodes",
+        "description": "List the podcast episodes the caller can reach (through their notebook;\nepisodes without one: admins only).",
         "operationId": "list_podcast_episodes_api_podcasts_episodes_get",
         "responses": {
           "200": {
@@ -15792,7 +18663,7 @@
     },
     "/api/podcasts/feeds": {
       "get": {
-        "description": "List the feeds that exist. Never returns a token or a link.",
+        "description": "List the feeds the caller manages (admins: all of them; others: the\nfeeds of notebooks they own). Never returns a token or a link.",
         "operationId": "list_podcast_feeds_api_podcasts_feeds_get",
         "responses": {
           "200": {
@@ -16145,7 +19016,7 @@
     },
     "/api/privacy/settings": {
       "put": {
-        "description": "Change local-only mode, usage recording or retention.\n\nReturns 422 when the environment overrides the setting being changed.",
+        "description": "Change local-only mode, usage recording or retention (admins only).\n\nReturns 422 when the environment overrides the setting being changed.",
         "operationId": "update_privacy_settings_api_privacy_settings_put",
         "requestBody": {
           "content": {
@@ -16284,7 +19155,7 @@
     },
     "/api/recently-viewed": {
       "get": {
-        "description": "Get recently viewed notebooks and sources, newest first.",
+        "description": "Get recently viewed notebooks and sources the caller can read, newest first.",
         "operationId": "get_recently_viewed_api_recently_viewed_get",
         "parameters": [
           {
@@ -16377,7 +19248,7 @@
     },
     "/api/search": {
       "post": {
-        "description": "Search the knowledge base using text or vector search.",
+        "description": "Search the notebooks the caller can read, by text or by meaning.",
         "operationId": "search_knowledge_base_api_search_post",
         "requestBody": {
           "content": {
@@ -16521,7 +19392,7 @@
         ]
       },
       "put": {
-        "description": "Update application settings.",
+        "description": "Update application settings (admins only).",
         "operationId": "update_settings_api_settings_put",
         "requestBody": {
           "content": {
@@ -16561,9 +19432,94 @@
         ]
       }
     },
+    "/api/share-links/{link_id}": {
+      "delete": {
+        "operationId": "revoke_share_link_api_share_links__link_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "link_id",
+            "required": true,
+            "schema": {
+              "title": "Link Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShareLinkInfo"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Revoke Share Link",
+        "tags": [
+          "sharing",
+          "sharing"
+        ]
+      }
+    },
+    "/api/shared/{token}": {
+      "get": {
+        "description": "What the link shares, read only. Never credentials or other notebooks.",
+        "operationId": "get_shared_api_shared__token__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "title": "Token",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Shared",
+        "tags": [
+          "shared",
+          "shared"
+        ]
+      }
+    },
     "/api/sources": {
       "get": {
-        "description": "Get sources with pagination and sorting support.",
+        "description": "Get the sources the caller can read, with pagination and sorting.",
         "operationId": "get_sources_api_sources_get",
         "parameters": [
           {
@@ -16668,7 +19624,7 @@
         ]
       },
       "post": {
-        "description": "Create a new source with support for both JSON and multipart form data.",
+        "description": "Create a new source with support for both JSON and multipart form data.\n\nNeeds editor on every notebook it goes into; a source in no notebook needs\nan account that may create (editor or admin). The caller owns it.",
         "operationId": "create_source_api_sources_post",
         "requestBody": {
           "content": {
@@ -16794,7 +19750,7 @@
     },
     "/api/sources/{source_id}": {
       "delete": {
-        "description": "Delete a source.",
+        "description": "Delete a source. Needs editor on every notebook it is in (or owning it).",
         "operationId": "delete_source_api_sources__source_id__delete",
         "parameters": [
           {
@@ -16927,7 +19883,7 @@
     },
     "/api/sources/{source_id}/chat/sessions": {
       "get": {
-        "description": "Get all chat sessions for a source.",
+        "description": "Get the caller's chat sessions for a source (chats are personal).",
         "operationId": "get_source_chat_sessions_api_sources__source_id__chat_sessions_get",
         "parameters": [
           {
@@ -16974,7 +19930,7 @@
         ]
       },
       "post": {
-        "description": "Create a new chat session for a source.",
+        "description": "Create a new chat session for a source (chatting reads it; the chat is yours).",
         "operationId": "create_source_chat_session_api_sources__source_id__chat_sessions_post",
         "parameters": [
           {
@@ -17985,7 +20941,7 @@
     },
     "/api/study/cards/{card_id}/review": {
       "post": {
-        "description": "Grade a card; FSRS schedules when it comes back.",
+        "description": "Grade a card; FSRS schedules when it comes back (a change: editors).",
         "operationId": "review_card_api_study_cards__card_id__review_post",
         "parameters": [
           {
@@ -18449,7 +21405,7 @@
     },
     "/api/tags/assignments": {
       "get": {
-        "description": "Map of item id to tag names, for filtering lists.",
+        "description": "Map of item id to tag names, for filtering lists (readable items only).",
         "operationId": "get_tag_assignments_api_tags_assignments_get",
         "parameters": [
           {
@@ -19211,6 +22167,298 @@
         "summary": "Get Usage Summary",
         "tags": [
           "usage"
+        ]
+      }
+    },
+    "/api/users": {
+      "get": {
+        "operationId": "list_users_api_users_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Users",
+        "tags": [
+          "users",
+          "users"
+        ]
+      },
+      "post": {
+        "description": "Create an account. Answers with a one-time setup code (shown once, valid\nfor a week) that the person uses at /setup-account to choose a password.",
+        "operationId": "create_user_api_users_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UserCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetupCodeResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create User",
+        "tags": [
+          "users",
+          "users"
+        ]
+      }
+    },
+    "/api/users/directory": {
+      "get": {
+        "description": "Who a notebook can be shared with: enabled accounts, names only.",
+        "operationId": "user_directory_api_users_directory_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserDirectoryResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "User Directory",
+        "tags": [
+          "users",
+          "users"
+        ]
+      }
+    },
+    "/api/users/{user_id}": {
+      "patch": {
+        "description": "Change an account. Disabling it signs it out everywhere.",
+        "operationId": "update_user_api_users__user_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "title": "User Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UserUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserInfo"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update User",
+        "tags": [
+          "users",
+          "users"
+        ]
+      }
+    },
+    "/api/users/{user_id}/delete": {
+      "post": {
+        "description": "Delete the account. Its notebooks, sources, notes and chats go to\n``reassign_to``; its sessions, passkeys, access keys and shares go away.",
+        "operationId": "delete_user_api_users__user_id__delete_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "title": "User Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UserDeleteRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignedOutResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete User",
+        "tags": [
+          "users",
+          "users"
+        ]
+      }
+    },
+    "/api/users/{user_id}/setup-code": {
+      "post": {
+        "description": "A new one-time setup code for the account. Its password stops working at\nonce and it is signed out everywhere; the person chooses a new password\nwith the code. Its passkeys and app stay.",
+        "operationId": "reset_user_api_users__user_id__setup_code_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "title": "User Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetupCodeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetupCodeResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Reset User",
+        "tags": [
+          "users",
+          "users"
+        ]
+      }
+    },
+    "/api/users/{user_id}/sign-out": {
+      "post": {
+        "description": "End every session of the account (its access keys keep working).",
+        "operationId": "sign_out_user_api_users__user_id__sign_out_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "title": "User Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignedOutResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Sign Out User",
+        "tags": [
+          "users",
+          "users"
         ]
       }
     },

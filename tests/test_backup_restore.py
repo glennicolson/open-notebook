@@ -876,8 +876,43 @@ def _login(monkeypatch, source: str):
     async def check_credentials(cfg, username, password):
         return password == "right password"
 
+    async def verify_user_password(user_id, password):
+        return user_id == "user:owner" and password == "right password"
+
+    async def require_user(user_id):
+        from api.users import User
+
+        return User(
+            id=user_id,
+            username="owner",
+            display_name="",
+            role="admin",
+            disabled=False,
+            password_hash="x",
+        )
+
     monkeypatch.setattr(auth_router, "get_login_config", get_login_config)
     monkeypatch.setattr(auth_router.auth_login, "check_credentials", check_credentials)
+    monkeypatch.setattr(
+        auth_router.auth_login, "verify_user_password", verify_user_password
+    )
+    monkeypatch.setattr(auth_router.users, "require_user", require_user)
+
+
+def _signed_in_request():
+    """A request signed in as the database account ``user:owner``."""
+    from fastapi import Request
+
+    from api.principal import KIND_USER, ROLE_ADMIN, Principal, set_principal
+
+    request = Request({"type": "http", "client": ("198.51.100.7", 1), "headers": []})
+    set_principal(
+        request,
+        Principal(
+            kind=KIND_USER, role=ROLE_ADMIN, user_id="user:owner", username="owner"
+        ),
+    )
+    return request
 
 
 @pytest.mark.asyncio
@@ -890,7 +925,8 @@ async def test_the_current_password_is_required_while_a_login_is_set(
     from api.routers.auth import confirm_current_password
 
     _login(monkeypatch, source)
-    request = Request({"type": "http", "client": ("198.51.100.7", 1), "headers": []})
+    request = _signed_in_request()
+    assert isinstance(request, Request)
 
     # 400, not 401: the page signs out on a 401, and the session is fine.
     with pytest.raises(InvalidInputError, match="Enter the current password"):

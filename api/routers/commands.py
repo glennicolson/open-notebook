@@ -1,11 +1,12 @@
 from typing import Any, Dict, List, Optional
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from loguru import logger
 from pydantic import BaseModel
 from surreal_commands import registry
 
 from api.command_service import CommandService
+from api.principal import Principal, get_principal, require_admin
 from open_notebook.exceptions import OpenNotebookError
 
 router = APIRouter()
@@ -22,11 +23,22 @@ class CommandJobStatusResponse(BaseModel):
 
 
 @router.get("/commands/jobs/{job_id}", response_model=CommandJobStatusResponse)
-async def get_command_job_status(job_id: str):
-    """Get the status of a specific command job"""
+async def get_command_job_status(
+    job_id: str, principal: Principal = Depends(get_principal)
+):
+    """
+    Get the status of a specific command job.
+
+    Anyone signed in may poll a job whose id they were handed (the page waits
+    on the jobs it started); only an admin sees its ``result``, which can
+    carry content from any notebook.
+    """
     try:
         status_data = await CommandService.get_command_status(job_id)
-        return CommandJobStatusResponse(**status_data)
+        response = CommandJobStatusResponse(**status_data)
+        if isinstance(principal, Principal) and not principal.is_admin:
+            response.result = None
+        return response
 
     except HTTPException:
         raise
@@ -37,7 +49,11 @@ async def get_command_job_status(job_id: str):
         raise HTTPException(status_code=500, detail="Failed to fetch job status")
 
 
-@router.get("/commands/jobs", response_model=List[Dict[str, Any]])
+@router.get(
+    "/commands/jobs",
+    response_model=List[Dict[str, Any]],
+    dependencies=[Depends(require_admin)],
+)
 async def list_command_jobs(
     command_filter: Optional[str] = Query(None, description="Filter by command name"),
     status_filter: Optional[str] = Query(None, description="Filter by status"),
@@ -59,7 +75,7 @@ async def list_command_jobs(
         raise HTTPException(status_code=500, detail="Failed to list command jobs")
 
 
-@router.delete("/commands/jobs/{job_id}")
+@router.delete("/commands/jobs/{job_id}", dependencies=[Depends(require_admin)])
 async def cancel_command_job(job_id: str):
     """Cancel a running command job"""
     try:
@@ -75,7 +91,7 @@ async def cancel_command_job(job_id: str):
         raise HTTPException(status_code=500, detail="Failed to cancel command job")
 
 
-@router.get("/commands/registry/debug")
+@router.get("/commands/registry/debug", dependencies=[Depends(require_admin)])
 async def debug_registry():
     """Debug endpoint to see what commands are registered"""
     try:

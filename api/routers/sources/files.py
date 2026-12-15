@@ -12,10 +12,16 @@ from pathlib import Path
 from typing import Optional
 
 from content_core import check_file_support
-from fastapi import APIRouter, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, HTTPException, UploadFile
 from fastapi.responses import FileResponse, Response
 from loguru import logger
 
+from api.permissions import (
+    NB_VIEWER,
+    Principal,
+    get_principal,
+    require_source_role,
+)
 from open_notebook.config import UPLOADS_FOLDER
 from open_notebook.domain.notebook import Source
 from open_notebook.exceptions import OpenNotebookError, UnsupportedTypeException
@@ -181,9 +187,12 @@ def _is_source_file_available(source: Source) -> Optional[bool]:
 
 
 @router.head("/sources/{source_id}/download")
-async def check_source_file(source_id: str):
+async def check_source_file(
+    source_id: str, principal: Principal = Depends(get_principal)
+):
     """Check if a source has a downloadable file."""
     try:
+        await require_source_role(principal, source_id, NB_VIEWER)
         await _resolve_source_file(source_id)
         return Response(status_code=200)
     except HTTPException:
@@ -196,9 +205,12 @@ async def check_source_file(source_id: str):
 
 
 @router.get("/sources/{source_id}/download")
-async def download_source_file(source_id: str):
+async def download_source_file(
+    source_id: str, principal: Principal = Depends(get_principal)
+):
     """Download the original file associated with an uploaded source."""
     try:
+        await require_source_role(principal, source_id, NB_VIEWER)
         resolved_path, filename = await _resolve_source_file(source_id)
         return FileResponse(
             path=resolved_path,

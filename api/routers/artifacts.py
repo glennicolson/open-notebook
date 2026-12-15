@@ -3,11 +3,20 @@
 import json
 from typing import Any, Dict, List, Literal, Optional
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Depends, Query
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
 from api.command_service import CommandService
+from api.permissions import (
+    NB_EDITOR,
+    NB_VIEWER,
+    Principal,
+    get_principal,
+    require_admin,
+    require_artifact_role,
+    require_notebook_role,
+)
 from open_notebook.ai.models import Model
 from open_notebook.artifacts.export import export_artifact, export_formats
 from open_notebook.artifacts.validation import (
@@ -207,8 +216,11 @@ async def list_artifact_types():
     return [_type_response(t) for t in await ArtifactType.get_all(order_by="title asc")]
 
 
+# Artifact types are instance-wide: everyone reads them, admins change them.
 @router.post(
-    "/artifact-types/restore-defaults", response_model=List[ArtifactTypeResponse]
+    "/artifact-types/restore-defaults",
+    response_model=List[ArtifactTypeResponse],
+    dependencies=[Depends(require_admin)],
 )
 async def restore_default_artifact_types():
     """Bring back built-in types that were deleted. Existing types are untouched."""
@@ -216,7 +228,12 @@ async def restore_default_artifact_types():
     return [_type_response(t) for t in await ArtifactType.get_all(order_by="title asc")]
 
 
-@router.post("/artifact-types", response_model=ArtifactTypeResponse, status_code=201)
+@router.post(
+    "/artifact-types",
+    response_model=ArtifactTypeResponse,
+    status_code=201,
+    dependencies=[Depends(require_admin)],
+)
 async def create_artifact_type(body: ArtifactTypeBody):
     await ensure_builtin_types()
     check_type_definition(body.output_format, body.renderer, body.json_schema)
@@ -236,7 +253,11 @@ async def get_artifact_type(type_id: str):
     return _type_response(await _resolve_type(type_id))
 
 
-@router.put("/artifact-types/{type_id}", response_model=ArtifactTypeResponse)
+@router.put(
+    "/artifact-types/{type_id}",
+    response_model=ArtifactTypeResponse,
+    dependencies=[Depends(require_admin)],
+)
 async def update_artifact_type(type_id: str, body: ArtifactTypeUpdate):
     artifact_type = await _resolve_type(type_id)
     changes = body.model_dump(exclude_unset=True)
@@ -260,7 +281,7 @@ async def update_artifact_type(type_id: str, body: ArtifactTypeUpdate):
     return _type_response(artifact_type)
 
 
-@router.delete("/artifact-types/{type_id}")
+@router.delete("/artifact-types/{type_id}", dependencies=[Depends(require_admin)])
 async def delete_artifact_type(type_id: str):
     """Delete a type. Artifacts already generated from it are kept."""
     artifact_type = await _resolve_type(type_id)
@@ -272,8 +293,11 @@ async def delete_artifact_type(type_id: str):
 
 
 @router.get("/artifacts", response_model=List[ArtifactResponse])
-async def list_artifacts(notebook_id: str = Query(...)):
+async def list_artifacts(
+    notebook_id: str = Query(...), principal: Principal = Depends(get_principal)
+):
     """A notebook's artifacts, newest first, without their content."""
+    await require_notebook_role(principal, notebook_id, NB_VIEWER)
     return [
         _artifact_response(artifact, include_content=False)
         for artifact in await GeneratedArtifact.for_notebook(notebook_id)
@@ -281,8 +305,11 @@ async def list_artifacts(notebook_id: str = Query(...)):
 
 
 @router.post("/artifacts", response_model=ArtifactResponse, status_code=202)
-async def generate_artifact(body: ArtifactGenerateRequest):
-    """Queue an artifact for generation in the background."""
+async def generate_artifact(
+    body: ArtifactGenerateRequest, principal: Principal = Depends(get_principal)
+):
+    """Queue an artifact for generation in the background (editors of the notebook)."""
+    await require_notebook_role(principal, body.notebook_id, NB_EDITOR)
     notebook = await Notebook.get(body.notebook_id)
     artifact_type = await _resolve_type(body.type_id)
     await _check_model(body.model_id)
@@ -321,7 +348,8 @@ async def generate_artifact(body: ArtifactGenerateRequest):
 
 
 @router.get("/artifacts/{artifact_id}", response_model=ArtifactResponse)
-async def get_artifact(artifact_id: str):
+async def get_artifact(artifact_id: str, principal: Principal = Depends(get_principal)):
+    await require_artifact_role(principal, artifact_id, NB_VIEWER)
     return _artifact_response(await GeneratedArtifact.get(artifact_id))
 
 
@@ -330,8 +358,11 @@ async def get_artifact(artifact_id: str):
     response_model=ArtifactResponse,
     status_code=202,
 )
-async def regenerate_artifact(artifact_id: str):
+async def regenerate_artifact(
+    artifact_id: str, principal: Principal = Depends(get_principal)
+):
     """Generate the artifact again from the same sources and request."""
+    await require_artifact_role(principal, artifact_id, NB_EDITOR)
     artifact = await GeneratedArtifact.get(artifact_id)
     if artifact.status in ("queued", "running"):
         raise InvalidInputError("This artifact is already being generated")
@@ -339,7 +370,10 @@ async def regenerate_artifact(artifact_id: str):
 
 
 @router.delete("/artifacts/{artifact_id}")
-async def delete_artifact(artifact_id: str):
+async def delete_artifact(
+    artifact_id: str, principal: Principal = Depends(get_principal)
+):
+    await require_artifact_role(principal, artifact_id, NB_EDITOR)
     artifact = await GeneratedArtifact.get(artifact_id)
     await artifact.delete()
     return {"message": "Artifact deleted"}
@@ -349,7 +383,9 @@ async def delete_artifact(artifact_id: str):
 async def export_artifact_file(
     artifact_id: str,
     format: Literal["markdown", "html", "csv", "json", "pptx"] = Query("markdown"),
+    principal: Principal = Depends(get_principal),
 ):
+    await require_artifact_role(principal, artifact_id, NB_VIEWER)
     artifact = await GeneratedArtifact.get(artifact_id)
     body, media_type, filename = export_artifact(artifact, format)
     return Response(

@@ -12,6 +12,15 @@ from surreal_commands import execute_command_sync
 from api.command_service import CommandService
 from api.credentials_service import validate_url
 from api.models import SourceCreate, SourceResponse
+from api.permissions import (
+    NB_EDITOR,
+    Principal,
+    caller,
+    get_principal,
+    require_can_create,
+    require_notebook_role,
+    set_owner,
+)
 from api.routers.sources._shared import _source_to_response, _truncate_error
 from api.routers.sources.files import (
     _assert_file_supported,
@@ -171,6 +180,7 @@ async def _create_source_async_path(
     content_state: dict[str, Any],
     transformation_ids: List[str],
     file_path: Optional[str],
+    principal: Optional[Principal] = None,
 ) -> SourceResponse:
     """ASYNC PATH: Create source record first, then queue command."""
     logger.info("Using async processing path")
@@ -190,6 +200,8 @@ async def _create_source_async_path(
         asset=source_asset,
     )
     await source.save()
+    if principal is not None and source.id:
+        await set_owner(source.id, principal)
 
     # Add source to notebooks immediately so it appears in the UI
     # The source_graph will skip adding duplicates
@@ -251,6 +263,7 @@ async def _create_source_sync_path(
     source_data: SourceCreate,
     content_state: dict[str, Any],
     transformation_ids: List[str],
+    principal: Optional[Principal] = None,
 ) -> SourceResponse:
     """SYNC PATH: Execute synchronously using execute_command_sync."""
     logger.info("Using sync processing path")
@@ -265,6 +278,8 @@ async def _create_source_sync_path(
             topics=[],
         )
         await source.save()
+        if principal is not None and source.id:
+            await set_owner(source.id, principal)
 
         # Add source to notebooks immediately so it appears in the UI
         # The source_graph will skip adding duplicates
@@ -322,14 +337,25 @@ async def create_source(
     form_data: tuple[SourceCreate, Optional[UploadFile]] = Depends(
         parse_source_form_data
     ),
+    principal: Principal = Depends(get_principal),
 ):
-    """Create a new source with support for both JSON and multipart form data."""
+    """Create a new source with support for both JSON and multipart form data.
+
+    Needs editor on every notebook it goes into; a source in no notebook needs
+    an account that may create (editor or admin). The caller owns it.
+    """
     source_data, upload_file = form_data
+    principal = caller(principal)
 
     # Initialize file_path before try block so exception handlers can reference it
     file_path = None
 
     try:
+        if source_data.notebooks:
+            for notebook_id in source_data.notebooks:
+                await require_notebook_role(principal, notebook_id, NB_EDITOR)
+        else:
+            await require_can_create(principal)
         # Verify all specified notebooks exist (backward compatibility support)
         for notebook_id in source_data.notebooks or []:
             notebook = await Notebook.get(notebook_id)
@@ -364,10 +390,10 @@ async def create_source(
         # Branch based on processing mode
         if source_data.async_processing:
             return await _create_source_async_path(
-                source_data, content_state, transformation_ids, file_path
+                source_data, content_state, transformation_ids, file_path, principal
             )
         return await _create_source_sync_path(
-            source_data, content_state, transformation_ids
+            source_data, content_state, transformation_ids, principal
         )
 
     except HTTPException:
@@ -390,8 +416,10 @@ async def create_source(
 
 
 @router.post("/sources/json", response_model=SourceResponse)
-async def create_source_json(source_data: SourceCreate):
+async def create_source_json(
+    source_data: SourceCreate, principal: Principal = Depends(get_principal)
+):
     """Create a new source using JSON payload (legacy endpoint for backward compatibility)."""
     # Convert to form data format and call main endpoint
     form_data = (source_data, None)
-    return await create_source(form_data)
+    return await create_source(form_data, principal)

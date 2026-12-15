@@ -1,9 +1,10 @@
 from typing import Dict, List, Literal, Optional
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from loguru import logger
 from pydantic import BaseModel, Field, ValidationError
 
+from api.permissions import require_admin
 from open_notebook.database.repository import repo_query
 from open_notebook.exceptions import (
     InvalidInputError,
@@ -174,7 +175,11 @@ class EpisodeProfileCreate(BaseModel):
     )
 
 
-@router.post("/episode-profiles", response_model=EpisodeProfileResponse)
+@router.post(
+    "/episode-profiles",
+    response_model=EpisodeProfileResponse,
+    dependencies=[Depends(require_admin)],
+)
 async def create_episode_profile(profile_data: EpisodeProfileCreate):
     """Create a new episode profile"""
     try:
@@ -213,7 +218,11 @@ async def create_episode_profile(profile_data: EpisodeProfileCreate):
         raise HTTPException(status_code=500, detail="Failed to create episode profile")
 
 
-@router.put("/episode-profiles/{profile_id}", response_model=EpisodeProfileResponse)
+@router.put(
+    "/episode-profiles/{profile_id}",
+    response_model=EpisodeProfileResponse,
+    dependencies=[Depends(require_admin)],
+)
 async def update_episode_profile(profile_id: str, profile_data: EpisodeProfileCreate):
     """Update an existing episode profile"""
     try:
@@ -254,7 +263,7 @@ async def update_episode_profile(profile_id: str, profile_data: EpisodeProfileCr
         raise HTTPException(status_code=500, detail="Failed to update episode profile")
 
 
-@router.delete("/episode-profiles/{profile_id}")
+@router.delete("/episode-profiles/{profile_id}", dependencies=[Depends(require_admin)])
 async def delete_episode_profile(profile_id: str):
     """Delete an episode profile"""
     try:
@@ -279,7 +288,9 @@ async def delete_episode_profile(profile_id: str):
 
 
 @router.post(
-    "/episode-profiles/{profile_id}/duplicate", response_model=EpisodeProfileResponse
+    "/episode-profiles/{profile_id}/duplicate",
+    response_model=EpisodeProfileResponse,
+    dependencies=[Depends(require_admin)],
 )
 async def duplicate_episode_profile(profile_id: str):
     """Duplicate an episode profile"""
