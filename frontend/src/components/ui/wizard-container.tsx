@@ -23,7 +23,7 @@ function StepIndicator({ currentStep, steps, onStepClick }: {
   onStepClick?: (step: number) => void
 }) {
   return (
-    <div className="flex items-center justify-between px-6 py-4 border-b border-border bg-muted">
+    <div className="flex items-center justify-between px-4 py-4 sm:px-6 border-b border-border bg-muted">
       {steps.map((step, index) => {
         const isCompleted = currentStep > step.number
         const isCurrent = currentStep === step.number
@@ -37,7 +37,7 @@ function StepIndicator({ currentStep, steps, onStepClick }: {
             >
               <div
                 className={cn(
-                  'flex items-center justify-center w-8 h-8 rounded-full border-2 text-sm font-medium transition-colors',
+                  'flex items-center justify-center w-8 h-8 shrink-0 rounded-full border-2 text-sm font-medium transition-colors',
                   isCompleted 
                     ? 'bg-primary border-primary text-primary-foreground' 
                     : isCurrent 
@@ -47,7 +47,7 @@ function StepIndicator({ currentStep, steps, onStepClick }: {
               >
                 {isCompleted ? "✓" : step.number}
               </div>
-              <div className="ml-3 min-w-0">
+              <div className="ml-2 min-w-0 sm:ml-3">
                 <p className={cn(
                   'text-sm font-medium',
                   isCurrent ? 'text-foreground' : 'text-muted-foreground'
@@ -55,8 +55,9 @@ function StepIndicator({ currentStep, steps, onStepClick }: {
                   {step.title}
                 </p>
                 <p className={cn(
-                  'text-xs',
-                  isCurrent ? 'text-muted-foreground' : 'text-muted-foreground/80'
+                  // No room for three descriptions on a phone.
+                  'hidden text-xs sm:block',
+                  'text-muted-foreground'
                 )}>
                   {step.description}
                 </p>
@@ -65,7 +66,7 @@ function StepIndicator({ currentStep, steps, onStepClick }: {
             {index < steps.length - 1 && (
               <div 
                 className={cn(
-                  'flex-1 border-t-2 mx-4 transition-colors',
+                  'flex-1 border-t-2 mx-2 sm:mx-4 transition-colors',
                   isCompleted ? 'border-primary' : 'border-border/60'
                 )} 
               />

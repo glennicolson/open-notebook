@@ -37,15 +37,15 @@ export function TransformationCard({ transformation, onPlayground, onEdit }: Tra
       <Collapsible open={isExpanded} onOpenChange={setIsExpanded}>
         <Card>
           <CardHeader>
-            <div className="flex items-start justify-between gap-4">
-              <CollapsibleTrigger className="flex-1 text-left">
-                <div className={cn('flex items-center gap-3', isExpanded ? 'mb-2' : '')}>
+            <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+              <CollapsibleTrigger className="min-w-0 flex-[1_1_16rem] text-left">
+                <div className={cn('flex flex-wrap items-center gap-x-3 gap-y-1 sm:flex-nowrap', isExpanded ? 'mb-2' : '')}>
                   {isExpanded ? (
-                    <ChevronDown className="h-5 w-5" />
+                    <ChevronDown className="h-5 w-5 shrink-0" />
                   ) : (
-                    <ChevronRight className="h-5 w-5" />
+                    <ChevronRight className="h-5 w-5 shrink-0" />
                   )}
-                  <div className="flex flex-col">
+                  <div className="flex min-w-0 flex-1 basis-40 flex-col">
                     <span className="font-semibold">{transformation.name}</span>
                     {!isExpanded && transformation.description && (
                       <span className="text-sm text-muted-foreground">{transformation.description}</span>
@@ -58,7 +58,7 @@ export function TransformationCard({ transformation, onPlayground, onEdit }: Tra
                 </div>
               </CollapsibleTrigger>
 
-              <div className="flex items-center gap-2">
+              <div className="ml-auto flex items-center gap-2">
                 {onPlayground && (
                   <Button variant="outline" size="sm" onClick={onPlayground}>
                     <Wand2 className="h-4 w-4 mr-2" />

@@ -80,6 +80,7 @@ export function ContextToggle<TMode extends ContextMode = ContextMode>({
               className
             )}
             onClick={handleClick}
+            aria-label={config.label}
           >
             <Icon className={cn('h-4 w-4', config.color)} />
           </Button>

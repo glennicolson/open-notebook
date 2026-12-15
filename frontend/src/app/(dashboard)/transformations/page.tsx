@@ -30,7 +30,7 @@ export default function TransformationsPage() {
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-4">
               <h1 className="font-display text-2xl font-bold tracking-tight">{t('transformations.title')}</h1>
-              <Button variant="outline" size="sm" onClick={() => refetch()}>
+              <Button variant="outline" size="sm" aria-label={t('common.refresh')} title={t('common.refresh')} onClick={() => refetch()}>
                 <RefreshCw className="h-4 w-4" />
             </Button>
           </div>

@@ -196,6 +196,7 @@ export const accounts = {
   sharedExpires: "可访问至 {{date}}",
   sharedNotes: "笔记",
   sharedSources: "来源",
+  sharedNotShown: "此输出只能在应用中打开。",
   sharedQuestion: "问题",
   sharedAnswer: "回答",
   sharedFooter: "通过 Open Notebook 共享",

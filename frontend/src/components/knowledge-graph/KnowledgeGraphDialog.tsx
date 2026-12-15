@@ -56,9 +56,9 @@ export function KnowledgeGraphButton({ notebookId }: { notebookId: string }) {
   const [open, setOpen] = useState(false)
   return (
     <>
-      <Button variant="outline" size="sm" onClick={() => setOpen(true)}>
-        <Network className="h-4 w-4 mr-2" />
-        {t('chatFeatures.graph.openButton')}
+      <Button variant="outline" size="sm" title={t('chatFeatures.graph.openButton')} onClick={() => setOpen(true)}>
+        <Network className="h-4 w-4 sm:mr-2" />
+        <span className="sr-only sm:not-sr-only">{t('chatFeatures.graph.openButton')}</span>
       </Button>
       <KnowledgeGraphDialog notebookId={notebookId} open={open} onOpenChange={setOpen} />
     </>

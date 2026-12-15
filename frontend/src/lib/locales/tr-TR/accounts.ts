@@ -196,6 +196,7 @@ export const accounts = {
   sharedExpires: "{{date}} tarihine kadar erişilebilir",
   sharedNotes: "Notlar",
   sharedSources: "Kaynaklar",
+  sharedNotShown: "Bu çıktı yalnızca uygulamada açılabilir.",
   sharedQuestion: "Soru",
   sharedAnswer: "Yanıt",
   sharedFooter: "Open Notebook üzerinden paylaşıldı",

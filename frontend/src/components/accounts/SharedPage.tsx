@@ -4,6 +4,7 @@ import type { ComponentProps } from 'react'
 import { isAxiosError } from 'axios'
 import { ExternalLink, FileText, Link2Off } from 'lucide-react'
 import { ArtifactView } from '@/components/artifacts/renderers/registry'
+import { asArray, asString } from '@/components/artifacts/renderers/types'
 import { LoadingSpinner } from '@/components/common/LoadingSpinner'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -25,15 +26,78 @@ function SafeLink({ href, children }: ComponentProps<'a'>) {
 }
 const SAFE_COMPONENTS = { a: SafeLink }
 
+// Citations name records of the app, e.g. `[source:abc, note:def]`. Readers of
+// a shared page can't open them, so the ids are noise (and not theirs to see).
+const CITATIONS = /\s*\[+(?:\s*\**(?:source_insight|source|note):[\w:-]+\**\s*,?)+\s*\]+/g
+const withoutCitations = (text: string) => text.replace(CITATIONS, '')
+
 function Markdown({ children }: { children: string }) {
-  return <MarkdownRenderer components={SAFE_COMPONENTS}>{children}</MarkdownRenderer>
+  return <MarkdownRenderer components={SAFE_COMPONENTS}>{withoutCitations(children)}</MarkdownRenderer>
+}
+
+/** Artifact data for the public: no citations, and no links to passages. */
+function publicData(value: unknown): unknown {
+  if (typeof value === 'string') return withoutCitations(value)
+  if (Array.isArray(value)) return value.map(publicData)
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(
+      Object.entries(value)
+        .filter(([key]) => key !== 'source_id')
+        .map(([key, entry]) => [key, publicData(entry)])
+    )
+  }
+  return value
+}
+
+function parseData(content: unknown): Record<string, unknown> | null {
+  let value = content
+  if (typeof value === 'string') {
+    try {
+      value = JSON.parse(value)
+    } catch {
+      return null
+    }
+  }
+  return value && typeof value === 'object' && !Array.isArray(value)
+    ? (publicData(value) as Record<string, unknown>)
+    : null
+}
+
+// Renderers that need nothing but the artifact's content. The others load its
+// files or grade answers, which takes an account.
+const PUBLIC_RENDERERS = new Set(['markdown', 'mermaid', 'timeline', 'slides', 'table', 'flashcards'])
+
+/** One artifact, as far as it can be shown without an account. */
+function SharedArtifact({ item, notebookName }: { item: SharedView['artifacts'][number]; notebookName: string }) {
+  const { t } = useTranslation()
+  const artifact = asArtifact(item, notebookName)
+  if (artifact.renderer === 'quiz' && artifact.data) {
+    const questions = asArray(artifact.data.questions)
+    return (
+      <ol className="list-decimal space-y-4 pl-5 text-sm">
+        {questions.map((question, index) => (
+          <li key={index}>
+            <p className="font-medium">{asString(question.question)}</p>
+            <ul className="mt-1 list-disc space-y-0.5 pl-5 text-muted-foreground">
+              {asArray<unknown>(question.options).map((option, n) => (
+                <li key={n}>{asString(option)}</li>
+              ))}
+            </ul>
+          </li>
+        ))}
+      </ol>
+    )
+  }
+  if (!PUBLIC_RENDERERS.has(artifact.renderer) || (artifact.output_format === 'json' && !artifact.data)) {
+    return <p className="text-sm text-muted-foreground">{t('accounts.sharedNotShown')}</p>
+  }
+  return <ArtifactView artifact={artifact} />
 }
 
 /** A shared artifact drawn with the app's own (display-only) renderers. */
 function asArtifact(item: SharedView['artifacts'][number], notebookName: string): Artifact {
-  const format: ArtifactOutputFormat =
-    item.format === 'mermaid' || item.format === 'json' ? item.format : 'markdown'
-  const data = item.content && typeof item.content === 'object' ? (item.content as Record<string, unknown>) : null
+  const format = (item.format ?? 'markdown') as ArtifactOutputFormat
+  const data = format === 'json' ? parseData(item.content) : null
   return {
     id: item.id,
     notebook_id: '',
@@ -42,8 +106,8 @@ function asArtifact(item: SharedView['artifacts'][number], notebookName: string)
     title: item.title ?? notebookName,
     status: 'completed',
     output_format: format,
-    renderer: format,
-    content: typeof item.content === 'string' ? item.content : null,
+    renderer: item.renderer ?? format,
+    content: !data && typeof item.content === 'string' ? withoutCitations(item.content) : null,
     data,
     source_ids: [],
     export_formats: [],
@@ -126,7 +190,7 @@ export function SharedPage({ token }: { token: string }) {
               {item.type_name && <CardDescription>{item.type_name}</CardDescription>}
             </CardHeader>
             <CardContent>
-              <ArtifactView artifact={asArtifact(item, data.notebook_name)} />
+              <SharedArtifact item={item} notebookName={data.notebook_name} />
             </CardContent>
           </Card>
         ))}

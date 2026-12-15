@@ -466,6 +466,8 @@ export default function SourcesPage() {
                       variant="ghost"
                       size="icon"
                       onClick={(e) => handleDeleteClick(e, source)}
+                      aria-label={t('common.delete')}
+                      title={t('common.delete')}
                       className="text-destructive hover:text-destructive"
                     >
                       <Trash2 className="h-4 w-4" />

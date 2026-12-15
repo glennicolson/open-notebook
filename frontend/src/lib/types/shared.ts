@@ -16,6 +16,7 @@ export interface SharedView {
     title?: string | null
     type_name?: string | null
     format?: string | null
+    renderer?: string | null
     content?: unknown
     created?: string | null
   }>

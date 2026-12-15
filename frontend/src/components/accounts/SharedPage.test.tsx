@@ -11,8 +11,8 @@ vi.mock('@/lib/api/sharing', () => ({
 }))
 
 vi.mock('@/components/artifacts/renderers/registry', () => ({
-  ArtifactView: ({ artifact }: { artifact: { renderer: string; content: string | null } }) => (
-    <div data-testid="artifact" data-renderer={artifact.renderer}>
+  ArtifactView: ({ artifact }: { artifact: { renderer: string; content: string | null; data: unknown } }) => (
+    <div data-testid="artifact" data-renderer={artifact.renderer} data-data={JSON.stringify(artifact.data)}>
       {artifact.content}
     </div>
   ),
@@ -89,6 +89,29 @@ describe('SharedPage', () => {
     expect(source).toHaveAttribute('rel', 'noopener noreferrer nofollow')
     // A source address that is not http(s) is shown as text only.
     expect(screen.getByText('Local file').closest('a')).toBeNull()
+  })
+
+  // Tables were shown as raw JSON, and answers with the ids of their sources.
+  it('draws artifacts as in the app, without citations', async () => {
+    const table = { title: 'T', columns: ['A'], rows: [['x [source:abc]']], source_id: 'source:abc' }
+    vi.mocked(sharingApi.shared).mockResolvedValue({
+      ...view,
+      notes: [{ id: 'note:1', title: 'N', content: 'Lit in 1874 [source:abc123, note:d4]. Then [[source:e5]]!' }],
+      artifacts: [
+        { id: 'a:1', title: 'Table', format: 'json', renderer: 'table', content: JSON.stringify(table) },
+        { id: 'a:2', title: 'Quiz', format: 'json', renderer: 'quiz', content: JSON.stringify({ questions: [{ question: 'When?', options: ['1874'], answer: 'secret' }] }) },
+        { id: 'a:3', title: 'Film', format: 'json', renderer: 'video', content: '{}' },
+      ],
+    })
+    renderPage()
+
+    const artifact = await screen.findByTestId('artifact')
+    expect(artifact).toHaveAttribute('data-renderer', 'table')
+    expect(JSON.parse(artifact.getAttribute('data-data')!)).toEqual({ title: 'T', columns: ['A'], rows: [['x']] })
+    expect(screen.getByText('When?')).toBeInTheDocument()
+    expect(screen.getByText('accounts.sharedNotShown')).toBeInTheDocument()
+    expect(screen.getByText('Lit in 1874. Then!')).toBeInTheDocument()
+    expect(document.body.textContent).not.toMatch(/source:|secret/)
   })
 
   it('renders a shared chat', async () => {

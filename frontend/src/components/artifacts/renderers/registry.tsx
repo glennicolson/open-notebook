@@ -64,7 +64,8 @@ function FlashcardsArtifact({ artifact }: ArtifactRendererProps) {
   const cards = asArray(artifact.data?.cards)
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-muted px-4 py-3">
+      {/* A shared page has no notebook to study in. */}
+      {artifact.notebook_id && <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-muted px-4 py-3">
         <p className="text-sm text-muted-foreground">{t('study.cardsInDeckHint')}</p>
         <Button asChild size="sm">
           <Link href={`/study?notebook=${encodeURIComponent(artifact.notebook_id)}`}>
@@ -72,7 +73,7 @@ function FlashcardsArtifact({ artifact }: ArtifactRendererProps) {
             {t('study.studyNow')}
           </Link>
         </Button>
-      </div>
+      </div>}
       <ul className="grid gap-3 sm:grid-cols-2">
         {cards.map((card, index) => (
           <li key={index} className="rounded-lg border border-border px-4 py-3">

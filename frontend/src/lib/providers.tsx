@@ -48,7 +48,7 @@ const TYPE_COLORS: Record<ModelType, string> = {
   reranker: 'bg-mauve-tint text-mauve',
 }
 
-export const TYPE_COLOR_INACTIVE = 'bg-muted text-muted-foreground opacity-50'
+export const TYPE_COLOR_INACTIVE = 'border-dashed border-border bg-transparent font-normal text-muted-foreground'
 
 const TYPE_COLOR_FALLBACK = 'bg-muted text-muted-foreground'
 

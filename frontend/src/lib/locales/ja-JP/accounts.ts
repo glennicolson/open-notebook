@@ -196,6 +196,7 @@ export const accounts = {
   sharedExpires: "{{date}} まで閲覧できます",
   sharedNotes: "ノート",
   sharedSources: "ソース",
+  sharedNotShown: "この出力はアプリ内でのみ開けます。",
   sharedQuestion: "質問",
   sharedAnswer: "回答",
   sharedFooter: "Open Notebook から共有",

@@ -65,7 +65,7 @@ function FolderRow({
         <Link href={folderHref(folder.id)} className="flex min-w-0 flex-1 items-center gap-2 py-1">
           <FolderIcon className="h-3.5 w-3.5 shrink-0 opacity-70" aria-hidden />
           <span className="truncate">{folder.name}</span>
-          <span className="ml-auto text-[10px] text-sidebar-foreground/40">
+          <span className="ml-auto text-[10px] text-sidebar-foreground/70">
             {folder.notebook_ids.length || ''}
           </span>
         </Link>
@@ -139,7 +139,7 @@ export function SidebarFolders({ collapsed }: { collapsed: boolean }) {
           overTarget === null && 'ring-1 ring-inset ring-fern'
         )}
       >
-        <h3 className="mb-1.5 text-[10.5px] font-bold uppercase tracking-[0.14em] text-sidebar-foreground/40">
+        <h3 className="mb-1.5 text-[10.5px] font-bold uppercase tracking-[0.14em] text-sidebar-foreground/70">
           {t('collab.gallery.folders')}
         </h3>
         {canWrite && (
@@ -175,7 +175,7 @@ export function SidebarFolders({ collapsed }: { collapsed: boolean }) {
         </form>
       )}
       {tree.length === 0 && !adding ? (
-        <p className="px-3 text-[11px] text-sidebar-foreground/50">{t('collab.gallery.noFolders')}</p>
+        <p className="px-3 text-[11px] text-sidebar-foreground/70">{t('collab.gallery.noFolders')}</p>
       ) : (
         <ul>
           {tree.map((node) => (
@@ -192,7 +192,7 @@ export function SidebarFolders({ collapsed }: { collapsed: boolean }) {
         </ul>
       )}
       {tree.length > 0 && canWrite && (
-        <p className="px-3 text-[10px] text-sidebar-foreground/40">{t('collab.gallery.dragHint')}</p>
+        <p className="px-3 text-[10px] text-sidebar-foreground/70">{t('collab.gallery.dragHint')}</p>
       )}
     </div>
   )

@@ -196,6 +196,7 @@ export const accounts = {
   sharedExpires: "Verfügbar bis {{date}}",
   sharedNotes: "Notizen",
   sharedSources: "Quellen",
+  sharedNotShown: "Dieses Ergebnis lässt sich nur in der App öffnen.",
   sharedQuestion: "Frage",
   sharedAnswer: "Antwort",
   sharedFooter: "Geteilt aus Open Notebook",
