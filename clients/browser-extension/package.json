@@ -1,0 +1,24 @@
+{
+  "name": "open-notebook-browser-extension",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Browser extension (Chrome/Edge/Firefox, Manifest V3) for Open Notebook: capture pages and selections, ask your notebooks with citations.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "zip": "node scripts/build.mjs && node scripts/zip.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "devDependencies": {
+    "@types/chrome": "^0.3.10",
+    "esbuild": "^0.28.2",
+    "fflate": "^0.8.4",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}

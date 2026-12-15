@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'"
+    />
+    <title>Open Notebook – Settings</title>
+    <link rel="stylesheet" href="common.css" />
+    <link rel="stylesheet" href="setup.css" />
+  </head>
+  <body class="setup">
+    <main>
+      <h1>Open Notebook</h1>
+      <p class="muted" id="intro">Connect the app to your Open Notebook server.</p>
+
+      <form id="form" autocomplete="off" novalidate>
+        <fieldset>
+          <legend>Server</legend>
+          <label for="server">Server URL</label>
+          <input id="server" type="url" placeholder="http://localhost:8502 or https://notebook.example.com" required spellcheck="false" />
+          <p class="help">The address of the Open Notebook web app (the API on port 5055 also works).</p>
+
+          <label for="key">Access key <span class="muted">(optional)</span></label>
+          <input id="key" type="password" placeholder="onk_…" spellcheck="false" autocomplete="off" />
+          <p class="help" id="key-help">Create one in the web app under Settings › Access keys.</p>
+          <label class="check" id="remove-key-row" hidden>
+            <input id="remove-key" type="checkbox" /> Remove the saved access key
+          </label>
+          <div id="key-warning" class="status" data-tone="warn" hidden></div>
+          <div id="http-warning" class="status" data-tone="warn" hidden></div>
+
+          <div class="row">
+            <button type="button" id="test">Test connection</button>
+            <div id="test-status" class="status inline" role="status" hidden></div>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Quick ask</legend>
+          <label for="hotkey">Global shortcut</label>
+          <div class="row">
+            <input id="hotkey" type="text" class="grow" spellcheck="false" />
+            <button type="button" id="hotkey-reset">Default</button>
+          </div>
+          <p class="help">Click the field and press the shortcut, or type it (for example CommandOrControl+Shift+Space).</p>
+
+          <label for="citation-target">Open citations in</label>
+          <select id="citation-target">
+            <option value="browser">Default web browser</option>
+            <option value="window">This app's main window</option>
+          </select>
+        </fieldset>
+
+        <fieldset>
+          <legend>Notifications</legend>
+          <label class="check"><input id="notify" type="checkbox" /> Notify me when podcasts, sources and studio artifacts finish</label>
+        </fieldset>
+
+        <div id="save-status" class="status" role="status" hidden></div>
+        <div class="row end">
+          <button type="button" id="close">Close</button>
+          <button type="submit" id="save" class="primary">Save</button>
+        </div>
+        <p class="help small" id="settings-path"></p>
+      </form>
+    </main>
+    <script src="setup.js"></script>
+  </body>
+</html>

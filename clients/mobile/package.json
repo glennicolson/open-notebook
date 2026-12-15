@@ -1,0 +1,34 @@
+{
+  "name": "open-notebook-mobile",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Open Notebook for iOS and Android: a Capacitor wrapper around the self-hosted web app, with share extensions that capture links and text.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build-web.mjs",
+    "sync": "npm run build && cap sync",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run",
+    "native:apply": "node scripts/apply-native.mjs",
+    "ios:share-ext": "node scripts/add-ios-share-extension.mjs",
+    "ios:open": "cap open ios",
+    "ios:build-sim": "xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath ios/DerivedData CODE_SIGNING_ALLOWED=NO build",
+    "android:open": "cap open android",
+    "android:build": "cd android && ./gradlew assembleDebug"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.2.0",
+    "@capacitor/app": "^9.0.2",
+    "@capacitor/core": "^9.2.0",
+    "@capacitor/ios": "^9.2.0",
+    "@capacitor/preferences": "^9.0.2"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.2.0",
+    "esbuild": "^0.28.2",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2",
+    "xcode": "^4.0.0"
+  }
+}

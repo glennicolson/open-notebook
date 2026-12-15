@@ -1,0 +1,43 @@
+# Dependencies
+node_modules/
+
+# Web shell build output (Capacitor copies it into the native projects on `cap sync`)
+www/dist/
+
+# iOS build output and per-user Xcode state
+ios/DerivedData/
+ios/App/build/
+ios/build/
+ios/App/App/public/
+ios/App/App/capacitor.config.json
+ios/App/App/config.xml
+ios/App/Pods/
+Pods/
+xcuserdata/
+*.xcuserstate
+*.xcscmblueprint
+DerivedData/
+
+# Android build output and local state
+android/.gradle/
+android/build/
+android/app/build/
+android/capacitor-cordova-android-plugins/build/
+android/app/src/main/assets/public/
+android/app/src/main/assets/capacitor.config.json
+android/app/src/main/assets/capacitor.plugins.json
+android/local.properties
+android/.idea/
+android/.kotlin/
+*.iml
+*.apk
+*.aab
+*.keystore
+*.jks
+
+# Misc
+.DS_Store
+*.zip
+*.ipa
+*.log
+coverage/

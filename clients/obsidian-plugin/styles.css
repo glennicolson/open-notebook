@@ -1,0 +1,75 @@
+/* Open Notebook plugin */
+
+.open-notebook-chat {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-4-2);
+  padding: var(--size-4-3);
+}
+
+.open-notebook-scope-row {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-2);
+}
+
+.open-notebook-scope-row select {
+  flex: 1;
+  min-width: 0;
+}
+
+.open-notebook-question {
+  width: 100%;
+  resize: vertical;
+  min-height: 5em;
+  font-family: inherit;
+}
+
+.open-notebook-button-row,
+.open-notebook-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--size-4-2);
+}
+
+.open-notebook-status {
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+
+.open-notebook-status.open-notebook-error {
+  color: var(--text-error);
+}
+
+.open-notebook-answer {
+  user-select: text;
+}
+
+.open-notebook-answer:empty {
+  display: none;
+}
+
+.open-notebook-sources ol {
+  padding-inline-start: 1.6em;
+  margin: 0;
+}
+
+.open-notebook-sources li {
+  margin-bottom: var(--size-2-2);
+  user-select: text;
+}
+
+.open-notebook-source-notebooks,
+.open-notebook-suggest-meta {
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+
+.open-notebook-badge {
+  margin-inline-start: var(--size-4-2);
+  padding: 0 var(--size-4-1);
+  border-radius: var(--radius-s);
+  background-color: var(--background-modifier-hover);
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}

@@ -1,0 +1,8 @@
+node_modules/
+dist/
+*.zip
+*.xpi
+*.crx
+*.pem
+coverage/
+.DS_Store

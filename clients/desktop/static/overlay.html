@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'"
+    />
+    <title>Open Notebook – Quick ask</title>
+    <link rel="stylesheet" href="common.css" />
+    <link rel="stylesheet" href="overlay.css" />
+  </head>
+  <body class="overlay">
+    <header class="bar">
+      <nav class="tabs" role="tablist">
+        <button type="button" role="tab" id="tab-ask" aria-controls="panel-ask" aria-selected="true">Ask</button>
+        <button type="button" role="tab" id="tab-capture" aria-controls="panel-capture" aria-selected="false">Capture clipboard</button>
+      </nav>
+      <div class="bar-actions">
+        <button type="button" id="btn-settings" class="icon" title="Settings">⚙</button>
+        <button type="button" id="btn-close" class="icon" title="Hide (Esc)">✕</button>
+      </div>
+    </header>
+
+    <section id="not-configured" class="panel" hidden>
+      <p>No Open Notebook server is configured yet.</p>
+      <button type="button" id="btn-configure" class="primary">Open Settings…</button>
+    </section>
+
+    <section id="panel-ask" class="panel" role="tabpanel" aria-labelledby="tab-ask">
+      <form id="ask-form" class="ask-form" autocomplete="off">
+        <textarea id="question" rows="2" maxlength="4000" placeholder="Ask your notebooks…" aria-label="Question"></textarea>
+        <div class="row">
+          <label class="grow">
+            <span class="sr-only">Scope</span>
+            <select id="ask-scope" aria-label="Scope">
+              <option value="">Whole library</option>
+            </select>
+          </label>
+          <button type="submit" id="ask-btn" class="primary">Ask</button>
+        </div>
+      </form>
+      <div id="ask-status" class="status" role="status" hidden></div>
+      <article id="answer" class="answer" aria-live="polite"></article>
+    </section>
+
+    <section id="panel-capture" class="panel" role="tabpanel" aria-labelledby="tab-capture" hidden>
+      <div class="row">
+        <span id="clip-kind" class="badge">Clipboard</span>
+        <span class="grow"></span>
+        <button type="button" id="clip-refresh">Read clipboard again</button>
+      </div>
+      <textarea id="clip-content" rows="6" aria-label="Clipboard content" readonly></textarea>
+      <input id="clip-title" type="text" maxlength="200" placeholder="Title (optional)" aria-label="Title" />
+      <div class="row">
+        <label class="grow">
+          <span class="sr-only">Notebook</span>
+          <select id="capture-notebook" aria-label="Notebook"></select>
+        </label>
+        <button type="button" id="capture-btn" class="primary">Add to notebook</button>
+      </div>
+      <div id="capture-status" class="status" role="status" hidden></div>
+    </section>
+
+    <footer class="hint" id="hint">Esc hides · Enter asks · Shift+Enter new line</footer>
+    <script src="overlay.js"></script>
+  </body>
+</html>

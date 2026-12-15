@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Open Notebook</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body class="popup">
+    <header class="bar">
+      <img src="icons/icon-32.png" alt="" width="20" height="20" />
+      <strong data-i18n="extName">Open Notebook</strong>
+      <span class="spacer"></span>
+      <button id="settings" class="link-button" type="button" data-i18n="settings">Settings</button>
+    </header>
+
+    <section id="setup" hidden>
+      <p data-i18n="notConfigured">Set the server URL and access key first.</p>
+      <button id="open-settings" type="button" class="primary" data-i18n="openSettings">Open settings</button>
+    </section>
+
+    <main id="main" hidden>
+      <label class="field">
+        <span data-i18n="notebook">Notebook</span>
+        <div class="row">
+          <select id="notebook" disabled><option data-i18n="loading">Loading…</option></select>
+          <button id="reload" type="button" class="icon-button" data-i18n-title="reload" title="Reload notebooks" aria-label="Reload notebooks">↻</button>
+        </div>
+      </label>
+
+      <div class="page-info">
+        <div id="page-title" class="page-title"></div>
+        <div id="page-url" class="page-url"></div>
+      </div>
+
+      <label class="field">
+        <span data-i18n="titleOptional">Title (optional)</span>
+        <input id="title" type="text" maxlength="300" autocomplete="off" />
+      </label>
+
+      <div class="actions">
+        <button id="save-page" type="button" class="primary" data-i18n="savePage">Save page</button>
+        <button id="save-selection" type="button" data-i18n="saveSelection">Save selection</button>
+      </div>
+
+      <blockquote id="selection-preview" class="selection-preview" hidden></blockquote>
+      <div id="status" class="status" role="status" aria-live="polite" hidden></div>
+    </main>
+
+    <footer class="bar footer">
+      <button id="open-chat" type="button" class="link-button" data-i18n="openChat">Ask your notebooks</button>
+    </footer>
+    <script src="popup.js"></script>
+  </body>
+</html>
