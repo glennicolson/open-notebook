@@ -36,10 +36,12 @@ The default follows what a tool can do:
 | Send email | Sends through your SMTP server | Ask |
 | Web search, Read web page, Browse | Contact other services | Ask |
 | Add to calendar (CalDAV) | Creates an event in your calendar server | Ask |
-| Run data analysis | Runs Python in the code sandbox, when one is installed | Ask |
+| Run data analysis | Runs Python the model writes in the [code sandbox](../5-CONFIGURATION/security.md#code-run-sandbox-data-analysis), on a small table it passes; charts it draws appear in the chat. Needs **Settings → Studio outputs → Run AI-written code** and the sandbox image | Ask |
 | MCP server tools, plugin tools | Whatever the server or plugin does | Ask (plugins may declare a read-only tool) |
 
-A tool that cannot run on this server (no code sandbox installed, browsing turned off) is shown as **Unavailable** with the reason, and is not offered to the model.
+A tool that cannot run on this server (code sandbox turned off, browsing turned off) is shown as **Unavailable** with the reason, and is not offered to the model.
+
+What tools produce shows up in the chat: a note the agent saved is a link that opens it in its notebook, a Studio artifact it started links to the notebook, and charts from **Run data analysis** are shown as images. Only one analysis runs at a time; while another is running, the tool reports that the sandbox is busy and the model can try again later.
 
 A conversation stops after a number of steps (8 by default, up to 20 per custom agent); the last step answers without tools.
 
@@ -74,7 +76,7 @@ In any text you can use `{{input}}` (what you type when running the flow), `{{la
 
 [MCP](https://modelcontextprotocol.io) servers add tools from other programs and services. In **Settings → MCP servers**, add one:
 
-- **HTTP** (streamable HTTP) or **SSE**: the server's address, plus any headers it needs (for example `Authorization: Bearer …`). Header values are stored encrypted and never shown again. Changing the address removes the stored headers unless you enter them again.
+- **HTTP** (streamable HTTP) or **SSE**: the server's address, plus any headers it needs (for example `Authorization: Bearer …`). Header values are stored encrypted and never shown again. To remove one saved header, click its bin icon (the arrow undoes it) and save. Changing the address removes every stored header you do not enter again in the same save.
 - **Local program (stdio)**: a program on the server, started for each call with the arguments you give and any environment variables you add. Off unless the operator allows programs by name in `OPEN_NOTEBOOK_MCP_STDIO_COMMANDS` (for example `npx,uvx`); see [Security](../5-CONFIGURATION/security.md#agents-tools-and-outgoing-requests).
 
 Then click **Refresh tools**. The server's tools are listed, all off; tick the ones agents may use. They appear in **Agent tools** as `Server name: tool` with the permission **Ask** until you change it.

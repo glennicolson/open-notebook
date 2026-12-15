@@ -287,7 +287,14 @@ async def create_note(ctx: ToolContext, args: Dict[str, Any]) -> str:
     note = Note(title=args["title"].strip(), content=args["content"], note_type="ai")
     await note.save()
     await note.add_to_notebook(notebook_id)
-    ctx.attachments.append({"kind": "note", "id": str(note.id), "title": note.title})
+    ctx.attachments.append(
+        {
+            "kind": "note",
+            "id": str(note.id),
+            "title": note.title,
+            "notebook_id": str(notebook_id),
+        }
+    )
     return f"Created note {note.id} in {notebook_id}."
 
 
@@ -313,7 +320,14 @@ async def create_artifact(ctx: ToolContext, args: Dict[str, Any]) -> str:
         )
     )
     artifact_id = getattr(response, "id", None)
-    ctx.attachments.append({"kind": "artifact", "id": str(artifact_id)})
+    ctx.attachments.append(
+        {
+            "kind": "artifact",
+            "id": str(artifact_id),
+            "title": getattr(response, "title", None) or args.get("title") or "",
+            "notebook_id": str(notebook_id),
+        }
+    )
     return (
         f"Started generating artifact {artifact_id} in {notebook_id}. It appears in "
         "the notebook's Studio when ready."
@@ -343,13 +357,10 @@ def register_analysis_runner(runner: Optional[AnalysisRunner]) -> None:
 def analysis_runner() -> Optional[AnalysisRunner]:
     if _analysis_runner is not None:
         return _analysis_runner
-    try:  # The outputs feature's sandbox, when it is installed.
-        from open_notebook.outputs import sandbox  # type: ignore[import-not-found]
+    # The Studio outputs code sandbox (open_notebook/sandbox/, ADR-033).
+    from open_notebook.sandbox.agent_analysis import agent_analysis_runner
 
-        runner = getattr(sandbox, "agent_analysis_runner", None)
-        return runner if callable(runner) else None
-    except Exception:
-        return None
+    return agent_analysis_runner
 
 
 async def run_data_analysis(ctx: ToolContext, args: Dict[str, Any]) -> str:
@@ -489,7 +500,12 @@ BUILTIN_TOOLS: List[AgentTool] = [
     AgentTool(
         "run_data_analysis",
         "Run data analysis",
-        "Run Python in the server's code sandbox to compute numbers or charts.",
+        "Run Python you write (in `code`) in the server's code sandbox, with no "
+        "network, to compute numbers or draw charts. Pass a small CSV or JSON "
+        "table in `data` and read it from input/data.csv or input/data.json. "
+        "Print results; save matplotlib charts as PNG files in the working "
+        "directory (they are shown to the person); set result_table = "
+        "[[header...], [row...]] for a table.",
         "external",
         run_data_analysis,
         AnalysisArgs,
@@ -593,8 +609,14 @@ async def all_tools() -> List[AgentTool]:
 
 async def unavailable_reason(tool: AgentTool) -> Optional[str]:
     """Why a tool cannot run on this server right now, or None."""
-    if tool.name == "run_data_analysis" and analysis_runner() is None:
-        return "No code sandbox is installed"
+    if tool.name == "run_data_analysis":
+        if analysis_runner() is None:
+            return "No code sandbox is installed"
+        if _analysis_runner is None:  # the built-in sandbox, not a plugin's
+            from open_notebook.artifacts.settings import load_output_settings
+
+            if not (await load_output_settings()).sandbox_enabled:
+                return "Turn on the code sandbox in Settings → Studio outputs"
     if tool.name == "browse":
         from open_notebook.agents import browse
         from open_notebook.agents.permissions import load_settings

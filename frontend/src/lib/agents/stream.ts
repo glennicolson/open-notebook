@@ -26,7 +26,9 @@ export type AgentAttachment =
   | { kind: 'ics'; filename: string; ics: string; uid?: string }
   | { kind: 'email_draft'; to: string[]; subject: string; body: string }
   | { kind: 'screenshot'; url: string; png_base64: string }
-  | { kind: 'note'; id: string; title: string }
+  | { kind: 'note'; id: string; title: string; notebook_id?: string }
+  | { kind: 'artifact'; id: string; title: string; notebook_id?: string }
+  | { kind: 'chart'; name: string; title: string; png_base64: string }
 
 export type ChatItem =
   | { kind: 'user'; text: string }
@@ -95,7 +97,13 @@ function toAttachment(event: AgentEvent): AgentAttachment | null {
     return { kind: 'screenshot', url: str(event.url), png_base64: event.png_base64 }
   }
   if (event.kind === 'note' && typeof event.id === 'string') {
-    return { kind: 'note', id: event.id, title: str(event.title) }
+    return { kind: 'note', id: event.id, title: str(event.title), notebook_id: str(event.notebook_id) || undefined }
+  }
+  if (event.kind === 'artifact' && typeof event.id === 'string') {
+    return { kind: 'artifact', id: event.id, title: str(event.title), notebook_id: str(event.notebook_id) || undefined }
+  }
+  if (event.kind === 'chart' && typeof event.png_base64 === 'string') {
+    return { kind: 'chart', name: str(event.name), title: str(event.title), png_base64: event.png_base64 }
   }
   return null
 }
