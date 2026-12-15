@@ -1,0 +1,11 @@
+node_modules/
+# Build output (attach main.js to a release instead of committing it)
+main.js
+*.js.map
+dist/
+build/
+*.zip
+.DS_Store
+# Local test vault data
+data.json
+coverage/

@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Home-screen shortcut (long-press the launcher icon) -->
+    <string name="shortcut_settings_short">Server settings</string>
+    <string name="shortcut_settings_long">Open Notebook server settings</string>
+
+    <!-- Share sheet -->
+    <string name="share_label">Add to Open Notebook</string>
+    <string name="share_not_configured">Open the Open Notebook app and connect it to your server first.</string>
+    <string name="share_nothing">There is nothing to add. Share a link or some text.</string>
+    <string name="share_loading_notebooks">Loading your notebooks…</string>
+    <string name="share_no_notebooks">You have no notebooks yet. Create one in Open Notebook first.</string>
+    <string name="share_title_link">Add link: %1$s</string>
+    <string name="share_title_text">Add text: %1$s</string>
+    <string name="share_adding">Adding to %1$s…</string>
+    <string name="share_added">Added to %1$s. Processing continues on your server.</string>
+    <string name="share_failed">Couldn\'t add it to Open Notebook.</string>
+    <string name="share_bad_response">The server\'s answer could not be read.</string>
+    <string name="share_unreachable">Could not reach your Open Notebook server.</string>
+    <string name="share_unauthorized">The access key is missing, invalid or revoked. Open the Open Notebook app and enter a key from Settings &gt; Access keys in the web app.</string>
+    <string name="share_rate_limited">Too many requests. Try again shortly.</string>
+    <string name="share_rate_limited_seconds">Too many requests. Try again in %1$s seconds.</string>
+    <string name="share_http_error">The server returned HTTP %1$d.</string>
+    <string name="share_http_error_detail">The server returned HTTP %1$d: %2$s</string>
+
+    <!-- Invisible host activity for the share dialogs -->
+    <style name="OpenNotebookShareTheme" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:backgroundDimEnabled">false</item>
+        <item name="android:windowAnimationStyle">@null</item>
+    </style>
+</resources>

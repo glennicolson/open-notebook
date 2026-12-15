@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Open Notebook</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <main class="shell">
+      <header class="brand">
+        <h1>Open Notebook</h1>
+        <p class="tagline">Your self-hosted research notebook</p>
+      </header>
+
+      <section id="connecting" class="panel" hidden>
+        <div class="spinner" aria-hidden="true"></div>
+        <p>Connecting to <strong id="connecting-host"></strong>…</p>
+        <button type="button" class="link" data-action="settings">Settings</button>
+      </section>
+
+      <section id="offline" class="panel" hidden>
+        <h2>Can't reach your server</h2>
+        <p id="offline-host" class="muted"></p>
+        <p id="offline-message"></p>
+        <div class="actions">
+          <button type="button" class="primary" data-action="retry">Try again</button>
+          <button type="button" data-action="settings">Settings</button>
+        </div>
+      </section>
+
+      <form id="setup" class="panel" hidden novalidate>
+        <h2>Connect to your server</h2>
+
+        <label for="server-url">Server address</label>
+        <input
+          id="server-url"
+          name="server-url"
+          type="url"
+          inputmode="url"
+          autocomplete="url"
+          autocapitalize="off"
+          autocorrect="off"
+          spellcheck="false"
+          placeholder="https://notebook.example.com"
+          required
+        />
+        <p class="hint">
+          The address of the Open Notebook web app. Use https:// for anything on the internet; http:// works
+          only for local addresses such as localhost or your private network.
+        </p>
+
+        <label for="access-key">Access key</label>
+        <input
+          id="access-key"
+          name="access-key"
+          type="password"
+          autocomplete="off"
+          autocapitalize="off"
+          autocorrect="off"
+          spellcheck="false"
+          placeholder="onk_…"
+        />
+        <p id="key-hint" class="hint">
+          Used by the share sheet to add links and text to your notebooks. Create one in the web app under
+          Settings &gt; Access keys. You still sign in to the web app itself as usual.
+        </p>
+
+        <div id="result" class="result" role="status" aria-live="polite" hidden></div>
+
+        <div class="actions">
+          <button type="button" id="test" data-action="test">Test connection</button>
+          <button type="submit" id="save" class="primary">Save and open</button>
+        </div>
+        <div class="actions secondary">
+          <button type="button" id="open-anyway" class="link" data-action="open-anyway" hidden>Save and open anyway</button>
+          <button type="button" id="back-to-server" class="link" data-action="back" hidden>Back to the app</button>
+          <button type="button" id="forget" class="link danger" data-action="forget" hidden>Forget this server</button>
+        </div>
+      </form>
+
+      <footer class="muted small">
+        To return here later: long-press the app icon and choose <em>Server settings</em>.
+      </footer>
+    </main>
+    <script src="app.js"></script>
+  </body>
+</html>

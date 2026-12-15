@@ -153,6 +153,8 @@ class AsyncMigrationManager:
             AsyncMigration.from_file("open_notebook/database/migrations/54.surrealql"),
             # voice batch: recordings and transcripts
             AsyncMigration.from_file("open_notebook/database/migrations/55.surrealql"),
+            # clients batch: client API, widgets, bundles
+            AsyncMigration.from_file("open_notebook/database/migrations/56.surrealql"),
         ]
         self.down_migrations = [
             AsyncMigration.from_file(
@@ -309,6 +311,10 @@ class AsyncMigrationManager:
             # voice batch: recordings and transcripts
             AsyncMigration.from_file(
                 "open_notebook/database/migrations/55_down.surrealql"
+            ),
+            # clients batch: client API, widgets, bundles
+            AsyncMigration.from_file(
+                "open_notebook/database/migrations/56_down.surrealql"
             ),
         ]
         self.runner = AsyncMigrationRunner(

@@ -24,6 +24,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from loguru import logger
 from starlette.exceptions import HTTPException as StarletteHTTPException
+from starlette.routing import Route
 
 from api.auth import PasswordAuthMiddleware
 from api.cors import (
@@ -32,6 +33,9 @@ from api.cors import (
     is_allowed_by_default_policy,
 )
 from api.local_preset import start_local_preset
+
+# Apps and integrations outside the web UI (ADR-041)
+from api.mcp_server import MCPEndpoint
 from api.metrics import install_metrics
 from api.middleware import MaxBodySizeMiddleware, get_max_upload_size_bytes
 from api.routers import agents as agents_router
@@ -67,6 +71,8 @@ from api.routers import (
     usage,
 )
 from api.routers import backup as backup_router
+from api.routers import bundles as bundles_router
+from api.routers import clients as clients_router
 from api.routers import commands as commands_router
 from api.routers import connectors as connectors_router
 from api.routers import health as health_router
@@ -79,6 +85,8 @@ from api.routers import outputs as outputs_router
 from api.routers import portability as portability_router
 from api.routers import research as research_router
 from api.routers import voice as voice_router
+from api.routers import telegram as telegram_router
+from api.routers import widgets as widgets_router
 from open_notebook.database.async_migrate import AsyncMigrationManager
 from open_notebook.exceptions import (
     AuthenticationError,
@@ -407,6 +415,9 @@ app.add_middleware(
         # refused once a login exists.
         "/api/auth/setup",
         "/api/config",
+        # Embeddable chat widget: authenticated by the widget key and the
+        # page's origin instead (api/routers/widgets.py, ADR-041).
+        *widgets_router.PUBLIC_WIDGET_PATHS,
     ],
     # Private podcast feeds: a podcast app can't send the password, so these
     # routes are authenticated by the feed token in their path instead.
@@ -444,6 +455,10 @@ app.add_middleware(
     allow_headers=["*"],
     expose_headers=CORS_EXPOSE_HEADERS,
 )
+
+# Outermost: the chat widget's public paths answer CORS for the websites the
+# widgets are embedded on; every other path is left to the policy above.
+app.add_middleware(widgets_router.WidgetCORSMiddleware)
 
 
 # Custom exception handler to ensure CORS headers are included in error responses
@@ -611,6 +626,16 @@ app.include_router(agents_router.router, prefix="/api", tags=["agents"])
 app.include_router(mcp_servers_router.router, prefix="/api", tags=["mcp-servers"])
 app.include_router(integrations_router.router, prefix="/api", tags=["integrations"])
 app.include_router(voice_router.router, prefix="/api", tags=["voice"])
+app.include_router(clients_router.router, prefix="/api", tags=["clients"])
+app.include_router(widgets_router.router, prefix="/api", tags=["widgets"])
+app.include_router(widgets_router.public_router, prefix="/api", tags=["widgets"])
+app.include_router(widgets_router.script_router, tags=["widgets"])
+app.include_router(bundles_router.router, prefix="/api", tags=["bundles"])
+app.include_router(telegram_router.router, prefix="/api", tags=["telegram"])
+# Built-in MCP server (Streamable HTTP), behind the same login as the API.
+app.router.routes.append(
+    Route("/mcp", endpoint=MCPEndpoint(), methods=["GET", "POST", "DELETE"])
+)
 
 
 @app.get("/")

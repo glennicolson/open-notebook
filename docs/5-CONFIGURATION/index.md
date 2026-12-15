@@ -99,7 +99,7 @@ Set `OPEN_NOTEBOOK_PASSWORD` for anything reachable beyond your own machine. Wit
 | [Email and Calendar](email-and-calendar.md) | SMTP for sending email, CalDAV and ICS files for calendar events |
 | [Reverse Proxy](reverse-proxy.md) | nginx, Caddy, Traefik, custom domains, HTTPS |
 | [Advanced](advanced.md) | Concurrency, timeouts, ports, logging, backups |
-| [MCP Integration](mcp-integration.md) | Using Open Notebook from MCP clients |
+| [MCP Integration](mcp-integration.md) | The built-in MCP server at `/mcp` for Claude Desktop, Claude Code, Cursor and other MCP clients |
 
 ---
 

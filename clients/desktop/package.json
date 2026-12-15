@@ -1,0 +1,61 @@
+{
+  "name": "open-notebook-desktop",
+  "productName": "Open Notebook",
+  "version": "0.1.0",
+  "description": "Desktop app for a self-hosted Open Notebook server: the web app in a native window, a quick-ask overlay, clipboard capture and job notifications.",
+  "license": "MIT",
+  "private": true,
+  "main": "dist/main.js",
+  "author": "Open Notebook contributors",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "dev": "npm run build && electron .",
+    "typecheck": "tsc -p tsconfig.node.json --noEmit && tsc -p tsconfig.web.json --noEmit",
+    "test": "vitest run",
+    "icon": "node scripts/make-icon.mjs",
+    "package": "node scripts/build.mjs --production && electron-builder --dir"
+  },
+  "build": {
+    "appId": "com.example.opennotebook.desktop",
+    "productName": "Open Notebook",
+    "directories": {
+      "output": "release",
+      "buildResources": "assets"
+    },
+    "files": [
+      "dist/**/*",
+      "assets/icon.png",
+      "package.json"
+    ],
+    "asar": true,
+    "npmRebuild": false,
+    "mac": {
+      "target": "dir",
+      "identity": null,
+      "category": "public.app-category.productivity",
+      "icon": "assets/icon.png"
+    },
+    "win": {
+      "target": "dir",
+      "icon": "assets/icon.png"
+    },
+    "linux": {
+      "target": "dir",
+      "icon": "assets/icon.png",
+      "category": "Office"
+    }
+  },
+  "devDependencies": {
+    "@types/node": "24.19.5",
+    "electron": "45.7.0",
+    "electron-builder": "26.18.0",
+    "esbuild": "0.28.2",
+    "typescript": "5.9.3",
+    "vitest": "5.1.2"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true,
+    "electron-winstaller": false,
+    "fsevents": false
+  }
+}

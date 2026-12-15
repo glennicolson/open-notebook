@@ -452,6 +452,30 @@ Agents, deep research, webhooks, email and calendar make Open Notebook act on it
 
 ---
 
+## Apps, widgets and bots
+
+These features let things outside the web app reach your library ([Apps and Integrations](../3-USER-GUIDE/apps-and-integrations.md), [ADR-041](../7-DEVELOPMENT/decisions/ADR-041-apps-widgets-and-bots.md)). Each is either behind the normal login or off until you turn it on.
+
+**MCP server (`/mcp`) and the app endpoints (`/api/clients/*`).** Behind the normal login, like the rest of the API: they need the bearer on every request when a login is set. Give each assistant or app its own access key so you can revoke it alone. The MCP tools can read your whole library, add sources and notes, and start Studio jobs that use your models; they cannot delete anything or change settings. The bearer itself, though, opens the whole API like a signed-in browser (scoped keys are up to the access-key feature), so keep it as secret as a password. URLs added through these endpoints pass the same address checks as the Add Source dialog.
+
+**Chat widgets (`/widget.js`, `/api/widgets/public/*`).** The only paths in this release reachable without the login, and only after you create a widget:
+
+| Protection | What it does |
+|---|---|
+| Widget key | Random `onw_` key; only its SHA-256 hash is stored. Shown once at creation; rotate or revoke at any time. The same "not available here" answer is given for every failure, so the API does not reveal whether a key exists |
+| Allowed origins | Up to 20 exact `scheme://host[:port]` origins per widget (no wildcards). A request whose `Origin` header is missing or not listed is refused, and the CORS answer names only the calling origin, never with credentials |
+| Scope | One notebook, answers only: the widget cannot add, change or delete anything, and does not save chats. Citations show titles only, no record ids or links into your install |
+| Limits | Per widget: 1–120 answers a minute (default 10) and 1–100,000 a day (default 500); per visitor address: 6 a minute. Questions are capped at 4,000 characters and 12 earlier turns, request bodies by the upload limit. Over a limit the API answers 429 with `Retry-After` |
+| Usage | Total and today's answers, and the last use, per widget in **Manage → Apps & integrations** |
+
+The key sits in the page source of the website that embeds it, so anyone can copy it; the origin check stops other websites' pages from using it, but not a script that fakes the `Origin` header. The rate and daily limits are what bound such use: set them to the number of model calls you are ready to pay for, and revoke a widget you no longer use. The per-minute counters are kept in memory per API process, so they reset when the API restarts and are counted separately by each worker process; the daily count is stored in the database. Exposing `/widget.js` and `/api/widgets/public/` to the internet means exposing the API: forward only those paths (and the web app, if you use it remotely) through your reverse proxy, over HTTPS.
+
+**Telegram bot.** Off by default, and a separate process (`make telegram-bot`) that only polls Telegram, so no port is opened. The bot token is stored encrypted with `OPEN_NOTEBOOK_ENCRYPTION_KEY` and never returned by the API (only its last four characters). Only listed Telegram user ids (up to 50) are answered or may add content; others are told their own id and nothing else. Files are capped at 20 MB and the upload limit, saved under the uploads folder with a generated name, and processed like uploads. Messages, answers and files pass through Telegram's servers, so don't use the bot for content that must stay on your network. While local-only mode is on, the bot stops polling.
+
+**Prompt library bundles.** Exports carry prompts and model names, never model ids, credentials or keys. Imports are size-limited (2 MB, 200 items per kind), validated item by item, never replace built-in artifact types, and imported transformations are never applied to new sources by default. A bundle's prompts are instructions to your models: read one from someone else before importing it.
+
+---
+
 ## Limitations
 
 | Area | Current behavior |
@@ -462,7 +486,7 @@ Agents, deep research, webhooks, email and calendar make Open Notebook act on it
 | Sessions | One shared login, so sessions are not tied to a person; no list of active sessions in the UI |
 | Second step | Passkeys only, for the stored login only, and only at `https` or `localhost` addresses; no authenticator-app codes |
 | Stored login | The hash is in the database and in backups: protect both, and choose a password that is not guessable offline |
-| Rate limiting, lockout | Failed logins only, per client address, in memory |
+| Rate limiting, lockout | Failed logins only, per client address, in memory; chat widgets have their own limits ([Apps, widgets and bots](#apps-widgets-and-bots)) |
 | Stolen session | Lasts at most 30 days. It cannot change the login or passkeys, restore a backup, or send a saved provider key to a new address without the password or the key itself; it can still read and change notebooks and use the stored credentials through the app |
 | Audit log | None |
 

@@ -76,6 +76,8 @@ dependencies = [
     "mcp>=1.30.0,<2",
     "beautifulsoup4>=4.12",
     # (voice also uses imageio-ffmpeg, declared above by the outputs batch)
+    # (the built-in MCP server at /mcp, api/mcp_server.py, ADR-041, uses the
+    # same mcp package declared above by the agents batch)
 ]
 
 [project.optional-dependencies]

@@ -1,72 +1,124 @@
 # Model Context Protocol (MCP) Integration
 
-Open Notebook can be seamlessly integrated into your AI workflows using the **Model Context Protocol (MCP)**, enabling direct access to your notebooks, sources, and chat functionality from AI assistants like Claude Desktop and VS Code extensions.
+The [Model Context Protocol](https://modelcontextprotocol.io) lets AI assistants such as Claude Desktop, Claude Code and Cursor use tools from other programs. Open Notebook has an MCP server built in, so an assistant can search your library, ask it questions with citations, read sources, add sources and notes, and start Studio artifacts.
 
-## What is MCP?
+There are two ways to connect:
 
-The [Model Context Protocol](https://modelcontextprotocol.io) is an open standard that allows AI applications to securely connect to external data sources and tools. With the Open Notebook MCP server, you can:
+| | Built-in server (`/mcp`) | External `open-notebook-mcp` |
+|---|---|---|
+| Install | Nothing: it is part of the API | `uvx open-notebook-mcp` on each computer |
+| Sign-in | An access key (or session token) as bearer | The password as bearer (deprecated) |
+| Works with a username or stored login | Yes | No |
+| Tools | Focused set, listed below | Most of the REST API |
 
-- 📚 **Access your notebooks** directly from Claude Desktop or VS Code
-- 🔍 **Search your research content** without leaving your AI assistant
-- 💬 **Create and manage chat sessions** with your research as context
-- 📝 **Generate notes** and insights on-the-fly
-- 🤖 **Automate workflows** using the full Open Notebook API
+The built-in server is the recommended one. The external server keeps working as before; see [the end of this page](#the-external-open-notebook-mcp-server).
 
-## Quick Setup
+## The built-in server
 
-### For Claude Desktop
+The MCP endpoint is `/mcp` on the API, speaking the **Streamable HTTP** transport (stateless, JSON responses). It is reachable both on the API port and through the web app, which forwards `/mcp` like it forwards `/api`:
 
-1. **Install the MCP server** (automatically from PyPI):
+- `http://localhost:5055/mcp` (API directly)
+- `http://localhost:8502/mcp` (through the web app, the usual Docker setup)
+- `https://notebook.example.com/mcp` (behind your HTTPS reverse proxy)
 
-   ```bash
-   # No manual installation needed! Claude Desktop will use uvx to run it automatically
-   ```
+**Apps & integrations → MCP & apps** in the web app shows the address for your install with ready-to-copy configuration.
 
-2. **Configure Claude Desktop**:
+### Signing in
 
-   **macOS**: Edit `~/Library/Application Support/Claude/claude_desktop_config.json`
+When a login is set, every request to `/mcp` needs `Authorization: Bearer <token>`, checked by the same middleware as the rest of the API. Use a personal **access key** (`onk_…`) created for the assistant, so you can revoke it without signing out anywhere else. Until access keys are available in your version, a session token from `POST /api/auth/login` works too, but it expires with the session (7 days by default). With no login set (local development only), no header is needed.
 
-   ```json
-   {
-     "mcpServers": {
-       "open-notebook": {
-         "command": "uvx",
-         "args": ["open-notebook-mcp"],
-         "env": {
-           "OPEN_NOTEBOOK_URL": "http://localhost:5055",
-           "OPEN_NOTEBOOK_PASSWORD": "your_password_here"
-         }
-       }
-     }
-   }
-   ```
+Never put your password in an MCP configuration file.
 
-   **Windows**: Edit `%APPDATA%\Claude\claude_desktop_config.json`
+### Claude Code
 
-   ```json
-   {
-     "mcpServers": {
-       "open-notebook": {
-         "command": "uvx",
-         "args": ["open-notebook-mcp"],
-         "env": {
-           "OPEN_NOTEBOOK_URL": "http://localhost:5055",
-           "OPEN_NOTEBOOK_PASSWORD": "your_password_here"
-         }
-       }
-     }
-   }
-   ```
+```bash
+claude mcp add --transport http open-notebook http://localhost:5055/mcp \
+  --header "Authorization: Bearer YOUR_ACCESS_KEY"
+```
 
-3. **Restart Claude Desktop** and start using your notebooks in conversations!
+Use `--scope user` to make it available in every project. Check it with `claude mcp list`.
 
-### For VS Code (Cline and other MCP-compatible extensions)
+### Claude Desktop
 
-Add to your VS Code settings or `.vscode/mcp.json`:
+Claude Desktop starts local MCP servers from its configuration file, so connect through the small `mcp-remote` bridge (needs Node.js):
+
+**macOS**: `~/Library/Application Support/Claude/claude_desktop_config.json`
+**Windows**: `%APPDATA%\Claude\claude_desktop_config.json`
 
 ```json
 {
-  "servers": {
+  "mcpServers": {
+    "open-notebook": {
+      "command": "npx",
+      "args": [
+        "-y", "mcp-remote", "http://localhost:5055/mcp",
+        "--header", "Authorization:${OPEN_NOTEBOOK_AUTH}"
+      ],
+      "env": { "OPEN_NOTEBOOK_AUTH": "Bearer YOUR_ACCESS_KEY" }
+    }
+  }
+}
+```
+
+The header value is passed through an environment variable because some systems split arguments on spaces. Restart Claude Desktop afterwards.
+
+### Cursor
+
+In `~/.cursor/mcp.json` (all projects) or `.cursor/mcp.json` (one project):
+
+```json
+{
+  "mcpServers": {
+    "open-notebook": {
+      "url": "http://localhost:5055/mcp",
+      "headers": { "Authorization": "Bearer YOUR_ACCESS_KEY" }
+    }
+  }
+}
+```
+
+### Other clients
+
+Any client that speaks Streamable HTTP and can send a header works: point it at the `/mcp` address and set the `Authorization` header. VS Code's `.vscode/mcp.json` takes `{"servers": {"open-notebook": {"type": "http", "url": "…/mcp", "headers": {…}}}}`.
+
+### Tools
+
+| Tool | What it does | Changes data |
+|---|---|---|
+| `list_notebooks` | Notebooks with ids, descriptions and source counts (archived ones on request) | No |
+| `search_notebooks` | Notebooks whose name or description matches | No |
+| `search_library` | Text or vector search over sources and notes, optionally limited to notebooks | No |
+| `ask_library` | One answer with citations from the whole library or chosen notebooks | No (uses your chat model) |
+| `get_source` | A source's text (up to a length you choose), link, notebooks and insights | No |
+| `add_source` | Adds a URL or a piece of text to a notebook; processing runs in the background | Yes |
+| `create_note` | Writes a note into a notebook | Yes |
+| `list_artifact_types` | The Studio artifact types you can generate | No |
+| `list_artifacts` / `get_artifact` | A notebook's Studio artifacts, and one artifact's content | No |
+| `create_artifact` | Starts generating a Studio artifact from a notebook's sources | Yes (background job) |
+| `podcast_status` | Recent podcast episodes and their status | No |
+
+Tools that only read are marked read-only to the client, so assistants that ask before acting only ask for the ones that change something. URLs passed to `add_source` go through the same address checks as the Add Source dialog. Local-only mode applies: when it is on, `ask_library` uses only local models or refuses.
+
+### Example requests
+
+- *"Search my notebooks for what I collected on coral bleaching and summarise it with sources."*
+- *"Add https://example.com/paper to my Reef research notebook."*
+- *"Save the plan we just agreed as a note in my Project notebook."*
+- *"Make a study guide from my Biology notebook and tell me when it is ready."*
+
+### Troubleshooting
+
+- **401 Unauthorized**: the bearer is missing, mistyped, revoked or (for a session token) expired.
+- **406 Not Acceptable**: the client did not send `Accept: application/json, text/event-stream`; use a client with Streamable HTTP support, or `mcp-remote`.
+- **Behind a reverse proxy**: forward `/mcp` to the web app or the API like `/api`; no websockets or long-lived streams are needed, because the server answers each request with JSON.
+
+## The external `open-notebook-mcp` server
+
+The community server [Epochal-dev/open-notebook-mcp](https://github.com/Epochal-dev/open-notebook-mcp) ([PyPI](https://pypi.org/project/open-notebook-mcp)) runs on your computer with `uvx` and calls the REST API. It covers more of the API (create and delete notebooks, chat sessions, model settings) and keeps working with this release:
+
+```json
+{
+  "mcpServers": {
     "open-notebook": {
       "command": "uvx",
       "args": ["open-notebook-mcp"],
@@ -79,115 +131,9 @@ Add to your VS Code settings or `.vscode/mcp.json`:
 }
 ```
 
-## Configuration
+It sends the password as the bearer token, which the API accepts only while `OPEN_NOTEBOOK_ALLOW_PASSWORD_BEARER` is `true` (the default; see [Security](security.md#how-the-api-checks-it)) and only for a password configured with `OPEN_NOTEBOOK_PASSWORD` without `OPEN_NOTEBOOK_USERNAME`. With a [username](security.md#adding-a-username) or a [stored login](security.md#the-stored-login) it cannot connect: use the built-in server instead.
 
-- **OPEN_NOTEBOOK_URL**: URL to your Open Notebook API (default: `http://localhost:5055`)
-- **OPEN_NOTEBOOK_PASSWORD**: Optional - only needed if you've enabled password protection. The MCP server sends it as the bearer token on each request, which the API accepts while `OPEN_NOTEBOOK_ALLOW_PASSWORD_BEARER` is `true` (the default; see [Security](security.md#how-the-api-checks-it)). Keep that setting on while you use the MCP server, and leave `OPEN_NOTEBOOK_USERNAME` unset: with a [username](security.md#adding-a-username) the bare password is refused, so the MCP server cannot connect. The same goes for a [stored login](security.md#the-stored-login): the MCP server needs a password configured with `OPEN_NOTEBOOK_PASSWORD`.
+## Related
 
-### For Remote Servers
-
-If your Open Notebook instance is running on a remote server, update the URL accordingly:
-
-```json
-"OPEN_NOTEBOOK_URL": "http://192.168.1.100:5055"
-```
-
-## What You Can Do
-
-Once connected, you can ask Claude or your AI assistant to:
-
-- _"Search my research notebooks for information about [topic]"_
-- _"Create a new note summarizing the key points from our conversation"_
-- _"List all my notebooks"_
-- _"Start a chat session about [specific source or topic]"_
-- _"What sources do I have in my [notebook name] notebook?"_
-- _"Add this PDF to my research notebook"_
-- _"Show me all notes in [notebook name]"_
-
-The MCP server provides full access to Open Notebook's capabilities, allowing you to manage your research seamlessly from within your AI assistant.
-
-## Available Tools
-
-The Open Notebook MCP server exposes these capabilities:
-
-### Notebooks
-
-- List notebooks
-- Get notebook details
-- Create new notebooks
-- Update notebook information
-- Delete notebooks
-
-### Sources
-
-- List sources in a notebook
-- Get source details
-- Add new sources (links, files, text)
-- Update source metadata
-- Delete sources
-
-### Notes
-
-- List notes in a notebook
-- Get note details
-- Create new notes
-- Update notes
-- Delete notes
-
-### Chat
-
-- Create chat sessions
-- Send messages to chat sessions
-- Get chat history
-- List chat sessions
-
-### Search
-
-- Vector search across content
-- Text search across content
-- Filter by notebook
-
-### Models
-
-- List configured AI models
-- Get model details
-- Create model configurations
-- Update model settings
-
-### Settings
-
-- Get application settings
-- Update settings
-
-## MCP Server Repository
-
-The Open Notebook MCP server is developed and maintained by the Epochal team:
-
-**🔗 GitHub**: [Epochal-dev/open-notebook-mcp](https://github.com/Epochal-dev/open-notebook-mcp)
-
-Contributions, issues, and feature requests are welcome!
-
-## Finding the Server
-
-The Open Notebook MCP server is published to the official MCP Registry:
-
-- **Registry**: Search for "open-notebook" at [registry.modelcontextprotocol.io](https://registry.modelcontextprotocol.io)
-- **PyPI**: [pypi.org/project/open-notebook-mcp](https://pypi.org/project/open-notebook-mcp)
-- **GitHub**: [Epochal-dev/open-notebook-mcp](https://github.com/Epochal-dev/open-notebook-mcp)
-
-## Troubleshooting
-
-### Connection Errors
-
-1. Verify the `OPEN_NOTEBOOK_URL` is correct and accessible
-2. If using password protection, ensure `OPEN_NOTEBOOK_PASSWORD` is set correctly
-3. For remote servers, make sure port 5055 is accessible from your machine
-4. Check firewall settings if connecting to a remote server
-
-## Using with Other MCP Clients
-
-The Open Notebook MCP server follows the standard MCP protocol and can be used with any MCP-compatible client. Check your client's documentation for configuration details.
-
-## Learn More
-
-- [Model Context Protocol Documentation](https://modelcontextprotocol.io)
+- [Apps and integrations](../3-USER-GUIDE/apps-and-integrations.md): the browser extension, Obsidian, Emacs, desktop and mobile apps, the chat widget and the Telegram bot
+- [Security](security.md#apps-widgets-and-bots)

@@ -1,4 +1,4 @@
-.PHONY: run frontend check ruff database lint api start-all stop-all status clean-cache worker worker-start worker-stop worker-restart
+.PHONY: run frontend check ruff database lint api start-all stop-all status clean-cache worker worker-start worker-stop worker-restart telegram-bot
 .PHONY: docker-buildx-prepare docker-buildx-clean docker-buildx-reset
 .PHONY: docker-push docker-push-latest docker-release docker-build-local tag export-docs
 .PHONY: release-test release-stack release-stack-restart release-stack-down
@@ -176,6 +176,11 @@ worker: worker-start
 worker-start:
 	@echo "Starting surreal-commands worker..."
 	uv run --env-file .env surreal-commands-worker --import-modules commands --max-tasks "$${OPEN_NOTEBOOK_WORKER_MAX_TASKS:-5}"
+
+# Optional Telegram bot (off until enabled in Settings > Clients; ADR-041).
+telegram-bot:
+	@echo "Starting the Telegram bot (long polling)..."
+	uv run --env-file .env python -m api.telegram_bot
 
 worker-stop:
 	@echo "Stopping surreal-commands worker..."

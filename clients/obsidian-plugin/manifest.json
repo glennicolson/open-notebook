@@ -1,0 +1,9 @@
+{
+  "id": "open-notebook",
+  "name": "Open Notebook",
+  "version": "0.1.0",
+  "minAppVersion": "1.4.0",
+  "description": "Send notes to your self-hosted Open Notebook, ask questions with citations, and pull notebooks and Studio outputs into your vault.",
+  "author": "Open Notebook contributors",
+  "isDesktopOnly": false
+}

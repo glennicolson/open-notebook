@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Open Notebook chat</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body class="panel">
+    <header class="bar">
+      <img src="icons/icon-32.png" alt="" width="20" height="20" />
+      <label class="scope">
+        <span data-i18n="scope">Ask</span>
+        <select id="scope" disabled><option value="library" data-i18n="wholeLibrary">Whole library</option></select>
+      </label>
+      <button id="reload" type="button" class="icon-button" data-i18n-title="reload" title="Reload notebooks" aria-label="Reload notebooks">↻</button>
+      <span class="spacer"></span>
+      <button id="settings" type="button" class="link-button" data-i18n="settings">Settings</button>
+    </header>
+
+    <div id="setup" class="status status-info" hidden>
+      <p id="setup-message"></p>
+      <button id="open-settings" type="button" class="primary" data-i18n="openSettings">Open settings</button>
+    </div>
+
+    <main id="history" class="history" aria-live="polite">
+      <p id="empty" class="empty" data-i18n="emptyHistory">Ask a question about your sources. Answers cite them with numbered links.</p>
+    </main>
+
+    <form id="ask-form" class="composer">
+      <textarea id="question" rows="3" maxlength="4000" data-i18n-placeholder="questionPlaceholder" placeholder="Ask a question… (Ctrl+Enter to send)"></textarea>
+      <div class="row">
+        <span id="progress" class="progress" role="status"></span>
+        <span class="spacer"></span>
+        <button id="clear" type="button" class="link-button" data-i18n="clearHistory">Clear history</button>
+        <button id="stop" type="button" hidden data-i18n="stopButton">Stop</button>
+        <button id="ask" type="submit" class="primary" data-i18n="askButton">Ask</button>
+      </div>
+    </form>
+    <script src="sidepanel.js"></script>
+  </body>
+</html>

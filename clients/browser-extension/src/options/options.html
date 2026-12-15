@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Open Notebook extension settings</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body class="options">
+    <main class="options-card">
+      <header class="bar">
+        <img src="icons/icon-48.png" alt="" width="32" height="32" />
+        <h1 data-i18n="optionsTitle">Open Notebook extension settings</h1>
+      </header>
+
+      <form id="form" autocomplete="off">
+        <label class="field">
+          <span data-i18n="serverUrl">Server URL</span>
+          <input id="server" type="text" inputmode="url" required spellcheck="false" placeholder="https://notebook.example.com" />
+          <small data-i18n="serverUrlHelp">The address of your Open Notebook web app, for example https://notebook.example.com or http://localhost:8502.</small>
+        </label>
+
+        <label class="field">
+          <span data-i18n="accessKey">Access key</span>
+          <input id="key" type="password" spellcheck="false" autocomplete="new-password" placeholder="onk_…" />
+          <small data-i18n="accessKeyHelp">Create one in Open Notebook under Settings > Access keys. Leave empty to keep the saved key.</small>
+          <small id="key-state" class="key-state"></small>
+        </label>
+
+        <div class="actions">
+          <button id="save" type="submit" class="primary" data-i18n="save">Save</button>
+          <button id="test" type="button" data-i18n="testConnection">Test connection</button>
+          <span class="spacer"></span>
+          <button id="remove-key" type="button" class="link-button danger" data-i18n="removeKey">Remove key</button>
+        </div>
+        <div id="status" class="status" role="status" aria-live="polite" hidden></div>
+      </form>
+
+      <section class="about">
+        <h2>Permissions</h2>
+        <p>
+          The extension can only contact the server you enter here. When you save, the browser asks you to allow
+          access to that one host; access to a previous server is removed. Your access key is stored only in this
+          browser's extension storage and is never shown again after saving.
+        </p>
+        <p id="granted" class="granted"></p>
+      </section>
+    </main>
+    <script src="options.js"></script>
+  </body>
+</html>

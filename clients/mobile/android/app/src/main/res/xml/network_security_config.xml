@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Open Notebook is self-hosted, so the server address is only known at run time.
+  Plain http is permitted at the network layer, but the app only ever talks to
+  the configured server, and the setup screen accepts http:// only for local
+  addresses (localhost, private networks, *.local). Anything on the internet
+  must use https://. Only system certificate authorities are trusted.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>
