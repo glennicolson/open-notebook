@@ -976,6 +976,13 @@ async def text_search(
 ):
     if not keyword:
         raise InvalidInputError("Search keyword cannot be empty")
+    from open_notebook.access import restrict_scope
+
+    # Only notebooks the caller may read (ADR-029), whoever started the search.
+    allowed = await restrict_scope(notebook_ids)
+    if allowed is None:
+        return []
+    notebook_ids = allowed or notebook_ids
     try:
         search_results = await repo_query(
             """
@@ -1031,6 +1038,12 @@ async def vector_search(
 ):
     if not keyword:
         raise InvalidInputError("Search keyword cannot be empty")
+    from open_notebook.access import restrict_scope
+
+    allowed = await restrict_scope(notebook_ids)
+    if allowed is None:
+        return []
+    notebook_ids = allowed or notebook_ids
     try:
         from open_notebook.observability.context import usage_scope
         from open_notebook.utils.embedding import generate_embedding

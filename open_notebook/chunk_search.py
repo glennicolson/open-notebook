@@ -4,6 +4,7 @@ from typing import Any, Dict, List, Optional, Sequence
 
 from loguru import logger
 
+from open_notebook.access import restrict_scope
 from open_notebook.database.repository import ensure_record_id, repo_query
 from open_notebook.domain.notebook import _scope_record_ids
 from open_notebook.exceptions import DatabaseOperationError, InvalidInputError
@@ -31,6 +32,10 @@ async def chunk_vector_search(
     if not keyword:
         raise InvalidInputError("Search keyword cannot be empty")
     types = normalize_chunk_types(chunk_types)
+    allowed = await restrict_scope(notebook_ids)
+    if allowed is None:
+        return []
+    notebook_ids = allowed or notebook_ids
     try:
         from open_notebook.observability.context import usage_scope
         from open_notebook.utils.embedding import generate_embedding
@@ -66,7 +71,10 @@ async def chunk_text_search(
     if not keyword:
         raise InvalidInputError("Search keyword cannot be empty")
     types = normalize_chunk_types(chunk_types)
-    scope = _scope_record_ids(notebook_ids)
+    allowed = await restrict_scope(notebook_ids)
+    if allowed is None:
+        return []
+    scope = _scope_record_ids(allowed)
     try:
         sources = None
         if scope:

@@ -142,6 +142,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`filelock` updated to 4.5.3** for eight advisories fixed in 4.3.0
 - **Agents and integrations are opt-in and bounded.** Tools that write, send or contact other services ask before running by default; web pages and MCP output reach the model marked as untrusted. Webhooks go only to public addresses unless `OPEN_NOTEBOOK_WEBHOOKS_ALLOW_PRIVATE=true`; local MCP programs and plugins load only when the operator names them; the browse tool blocks non-GET requests, downloads and private addresses. Changing a search endpoint, MCP address, SMTP server or CalDAV address drops its saved secret unless re-entered. See [Security](docs/5-CONFIGURATION/security.md#agents-tools-and-outgoing-requests).
 - **Saved MCP headers no longer follow a new address when one of them is removed in the same save.** Changing an MCP server's address keeps only the header values typed again in that save.
+- Library-wide searches (agent tools, the built-in MCP server, the client API, voice and chat) only look in notebooks the caller can read, even when the feature does not pass a scope; code that calls a route from inside a request is checked as that request's caller, and paths that skip the login reach no notebook.
 
 ## [1.16.0] - 2026-11-29
 

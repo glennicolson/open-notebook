@@ -15,10 +15,21 @@ Kinds of caller:
 - ``access_key``: an ``onk_`` access key of a user (or of the environment
   login). Limited by its scopes and, optionally, to some notebooks. It can
   never manage users, keys, the login, passkeys, credentials or restore.
+- ``link``: a share link or a chat widget key. Reads its one notebook and
+  nothing else (``link_principal``).
+- ``anonymous``: a request on a path the middleware lets through without a
+  login. Reaches no notebook.
+
+The caller is also kept in a context variable for the duration of the
+request (``current_principal``), so code that calls a route function or a
+permission helper directly from Python (the built-in MCP server, agent
+tools) is checked as the same caller rather than as nobody in particular.
 """
 
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass, field
-from typing import FrozenSet, Optional
+from typing import FrozenSet, Iterator, Optional
 
 from fastapi import Request
 
@@ -47,6 +58,8 @@ KIND_OPEN = "open"
 KIND_ENVIRONMENT = "environment"
 KIND_USER = "user"
 KIND_ACCESS_KEY = "access_key"
+KIND_LINK = "link"
+KIND_ANONYMOUS = "anonymous"
 
 PRINCIPAL_SCOPE_KEY = "open_notebook.principal"
 
@@ -107,8 +120,54 @@ OPEN_PRINCIPAL = Principal(kind=KIND_OPEN, role=ROLE_ADMIN)
 ENVIRONMENT_PRINCIPAL = Principal(kind=KIND_ENVIRONMENT, role=ROLE_ADMIN)
 
 
+# Nothing to read: requests on paths that skip the login.
+ANONYMOUS_PRINCIPAL = Principal(
+    kind=KIND_ANONYMOUS,
+    role=ROLE_VIEWER,
+    scopes=frozenset({SCOPE_READ}),
+    notebook_ids=frozenset(),
+)
+
+_current: ContextVar[Optional[Principal]] = ContextVar(
+    "open_notebook_principal", default=None
+)
+
+
+def link_principal(notebook_id: str) -> Principal:
+    """The caller behind a share link or a widget key: read one notebook."""
+    from api.permissions import _record_id
+
+    return Principal(
+        kind=KIND_LINK,
+        role=ROLE_VIEWER,
+        scopes=frozenset({SCOPE_READ}),
+        notebook_ids=frozenset({_record_id(str(notebook_id), "notebook")}),
+    )
+
+
+def current_principal() -> Optional[Principal]:
+    """The caller of the request being served, if the middleware set one."""
+    return _current.get()
+
+
+@contextmanager
+def use_principal(principal: Principal) -> Iterator[Principal]:
+    """Act as ``principal`` inside the block (share links, widgets, tests)."""
+    token = _current.set(principal)
+    try:
+        yield principal
+    finally:
+        _current.reset(token)
+
+
+def set_current_principal(principal: Optional[Principal]) -> None:
+    """Set the caller for the rest of this task (the auth middleware)."""
+    _current.set(principal)
+
+
 def set_principal(request: Request, principal: Principal) -> None:
     request.scope[PRINCIPAL_SCOPE_KEY] = principal
+    _current.set(principal)
 
 
 def principal_from_scope(request: Request) -> Optional[Principal]:

@@ -36,9 +36,12 @@ from fastapi import Depends, Request
 
 from api.principal import (
     KIND_ACCESS_KEY,
+    KIND_ANONYMOUS,
+    KIND_LINK,
     KIND_USER,
     OPEN_PRINCIPAL,
     Principal,
+    current_principal,
     get_principal,
     require_admin,
     require_interactive,
@@ -115,10 +118,19 @@ def _record_id(value: str, table: str) -> str:
 def caller(principal: Any) -> Principal:
     """
     The principal a check is about. FastAPI always injects a ``Principal``;
-    a route function called directly from Python (tests, scripts) gets its
-    ``Depends`` default instead, and there is no HTTP caller to limit then.
+    a route function called directly from Python gets its ``Depends`` default
+    instead. Inside a request (the built-in MCP server, agent tools) that is
+    the request's caller (``current_principal``); outside one (tests, scripts,
+    the worker) there is no caller to limit.
     """
-    return principal if isinstance(principal, Principal) else OPEN_PRINCIPAL
+    if isinstance(principal, Principal):
+        return principal
+    return current_principal() or OPEN_PRINCIPAL
+
+
+def _link_like(principal: Principal) -> bool:
+    """Share links, widget keys and anonymous requests: their notebooks only."""
+    return principal.kind in (KIND_LINK, KIND_ANONYMOUS)
 
 
 def _cap(principal: Principal, role: Optional[str]) -> Optional[str]:
@@ -151,6 +163,10 @@ async def notebook_roles(
     result: Dict[str, Optional[str]] = {n: None for n in ids}
     wanted = [n for n in ids if _key_allows(principal, n)]
     if not wanted:
+        return result
+    if _link_like(principal):
+        for n in wanted:
+            result[n] = NB_VIEWER
         return result
     if principal.sees_all_notebooks:
         for n in wanted:
@@ -241,6 +257,8 @@ async def accessible_notebook_ids(principal: Principal) -> Optional[Set[str]]:
     that is all of them (an admin without a narrowed key).
     """
     principal = caller(principal)
+    if _link_like(principal):
+        return set(principal.notebook_ids or ())
     if principal.sees_all_notebooks:
         return (
             set(principal.notebook_ids) if principal.notebook_ids is not None else None
@@ -399,6 +417,8 @@ def can_see_chat_session(principal: Principal, owner: Optional[str]) -> bool:
     before accounts existed (no owner). Without accounts, everyone sees all.
     """
     principal = caller(principal)
+    if _link_like(principal):
+        return False
     if principal.kind not in (KIND_USER, KIND_ACCESS_KEY) or not principal.user_id:
         return True
     if owner == principal.user_id:
@@ -524,3 +544,23 @@ async def require_can_create(principal: Principal) -> None:
         raise PermissionDeniedError(
             "Your account can only read notebooks shared with it."
         )
+
+
+# --- library-wide searches ------------------------------------------------------------
+
+
+async def _readable_for_current_caller() -> Optional[Set[str]]:
+    """For open_notebook.access: the current request's readable notebooks."""
+    principal = current_principal()
+    if principal is None:
+        return None  # not inside a request: the worker, a script, a test
+    return await accessible_notebook_ids(principal)
+
+
+def _register() -> None:
+    from open_notebook.access import register_scope_resolver
+
+    register_scope_resolver(_readable_for_current_caller)
+
+
+_register()

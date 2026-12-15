@@ -22,10 +22,12 @@ from api.auth_sessions import (
 )
 from api.login_rate_limit import client_key, login_rate_limiter
 from api.principal import (
+    ANONYMOUS_PRINCIPAL,
     ENVIRONMENT_PRINCIPAL,
     KIND_USER,
     OPEN_PRINCIPAL,
     Principal,
+    set_current_principal,
     set_principal,
 )
 
@@ -154,6 +156,10 @@ class PasswordAuthMiddleware(BaseHTTPMiddleware):
     async def dispatch(
         self, request: Request, call_next: RequestResponseEndpoint
     ) -> Response:
+        # Until a caller is known, code that checks permissions directly
+        # (api/permissions.caller) sees one that reaches no notebook.
+        set_current_principal(ANONYMOUS_PRINCIPAL)
+
         # Skip authentication for excluded paths
         if request.url.path in self.excluded_paths:
             return await call_next(request)
