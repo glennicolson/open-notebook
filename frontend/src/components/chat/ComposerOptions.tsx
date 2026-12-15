@@ -1,7 +1,7 @@
 'use client'
 
 import { useRef } from 'react'
-import { BookLock, Globe, ImagePlus, X } from 'lucide-react'
+import { BookLock, Bot, Globe, ImagePlus, X } from 'lucide-react'
 import { toast } from 'sonner'
 
 import { Button } from '@/components/ui/button'
@@ -28,6 +28,8 @@ interface ComposerOptionsProps {
   allowDocumentsOnly?: boolean
   /** What documents-only is when the message leaves it unset (the chat settings). */
   documentsOnlyDefault?: boolean
+  /** Offer switching to agent mode (notebook chat); the agent has its own tools. */
+  onAgentMode?: () => void
 }
 
 /**
@@ -69,6 +71,7 @@ export function ComposerOptions({
   allowImages = true,
   allowDocumentsOnly = false,
   documentsOnlyDefault = false,
+  onAgentMode,
 }: ComposerOptionsProps) {
   const { t } = useTranslation()
   const fileInput = useRef<HTMLInputElement>(null)
@@ -166,6 +169,20 @@ export function ComposerOptions({
           >
             <Globe className="h-3.5 w-3.5" aria-hidden />
             {t('chatFeatures.composer.webSearch')}
+          </Button>
+        )}
+        {onAgentMode && (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="ml-auto h-7 gap-1 px-2 text-xs"
+            onClick={onAgentMode}
+            disabled={disabled}
+            title={t('chatFeatures.composer.agentModeHint')}
+          >
+            <Bot className="h-3.5 w-3.5" aria-hidden />
+            {t('chatFeatures.composer.agentMode')}
           </Button>
         )}
         {allowImages && (

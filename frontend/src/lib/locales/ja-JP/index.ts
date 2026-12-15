@@ -2601,6 +2601,9 @@ export const jaJP = {
       webSearchHint: "このメッセージではウェブも検索します(検索サービスに送信されます)",
       attachImage: "画像",
       attachImageHint: "画像を添付するか、メッセージ欄に貼り付けてください",
+      agentMode: "エージェント",
+      agentModeHint: "このノートブックのエージェントに切り替えます。Web 検索、ノートの保存、グラフ付きのデータ分析などのツールを使えます",
+      backToChat: "チャットに戻る",
     },
     message: {
       thinking: "思考",

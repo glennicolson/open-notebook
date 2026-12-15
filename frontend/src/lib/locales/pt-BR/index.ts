@@ -2601,6 +2601,9 @@ export const ptBR = {
       webSearchHint: "Também pesquisar na web para esta mensagem (enviado ao seu serviço de busca)",
       attachImage: "Imagem",
       attachImageHint: "Anexe uma imagem ou cole-a na caixa de mensagem",
+      agentMode: "Agente",
+      agentModeHint: "Mudar para um agente deste caderno: ele pode usar ferramentas como busca na web, salvar notas e análise de dados com gráficos",
+      backToChat: "Voltar ao chat",
     },
     message: {
       thinking: "Raciocínio",

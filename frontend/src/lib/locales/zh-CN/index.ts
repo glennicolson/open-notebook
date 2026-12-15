@@ -2601,6 +2601,9 @@ export const zhCN = {
       webSearchHint: "此消息同时搜索网页(发送到你的搜索服务)",
       attachImage: "图片",
       attachImageHint: "附加图片,或粘贴到消息框中",
+      agentMode: "智能体",
+      agentModeHint: "切换到此笔记本的智能体：它可以使用网页搜索、保存笔记和带图表的数据分析等工具",
+      backToChat: "返回聊天",
     },
     message: {
       thinking: "思考过程",

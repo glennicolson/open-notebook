@@ -2602,6 +2602,9 @@ export const esES = {
       webSearchHint: "Buscar también en la web para este mensaje (se envía a tu servicio de búsqueda)",
       attachImage: "Imagen",
       attachImageHint: "Adjunta una imagen o pégala en el cuadro de mensaje",
+      agentMode: "Agente",
+      agentModeHint: "Cambia a un agente para este cuaderno: puede usar herramientas como la búsqueda web, guardar notas y el análisis de datos con gráficos",
+      backToChat: "Volver al chat",
     },
     message: {
       thinking: "Razonamiento",

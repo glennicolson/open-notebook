@@ -44,6 +44,8 @@ export interface ComposerFeatures {
   documentsOnly?: boolean
   /** Documents-only before the user changes it (the chat settings). */
   documentsOnlyDefault?: boolean
+  /** Switch the column to agent mode (notebook chat). */
+  onAgentMode?: () => void
 }
 
 /** A chat message, with the turn metadata notebook and Library Chat store. */
@@ -433,6 +435,7 @@ function ChatComposer({
           allowImages={composerOptions.images}
           allowDocumentsOnly={composerOptions.documentsOnly}
           documentsOnlyDefault={composerOptions.documentsOnlyDefault}
+          onAgentMode={composerOptions.onAgentMode}
         />
       )}
 

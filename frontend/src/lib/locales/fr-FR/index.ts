@@ -2601,6 +2601,9 @@ export const frFR = {
       webSearchHint: "Chercher aussi sur le web pour ce message (envoyé à votre service de recherche)",
       attachImage: "Image",
       attachImageHint: "Joindre une image, ou la coller dans la zone de message",
+      agentMode: "Agent",
+      agentModeHint: "Passer à un agent pour ce carnet : il peut utiliser des outils comme la recherche web, l'enregistrement de notes et l'analyse de données avec graphiques",
+      backToChat: "Retour au chat",
     },
     message: {
       thinking: "Réflexion",

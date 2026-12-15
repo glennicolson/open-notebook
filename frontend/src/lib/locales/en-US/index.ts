@@ -2610,6 +2610,9 @@ export const enUS = {
       webSearchHint: "Also search the web for this message (sent to your search service)",
       attachImage: "Image",
       attachImageHint: "Attach an image, or paste one into the message box",
+      agentMode: "Agent",
+      agentModeHint: "Switch to an agent for this notebook: it can use tools such as web search, saving notes and data analysis with charts",
+      backToChat: "Back to chat",
     },
     message: {
       thinking: "Thinking",

@@ -2601,6 +2601,9 @@ export const plPL = {
       webSearchHint: "Przeszukaj też sieć dla tej wiadomości (trafia do Twojej usługi wyszukiwania)",
       attachImage: "Obraz",
       attachImageHint: "Załącz obraz lub wklej go w polu wiadomości",
+      agentMode: "Agent",
+      agentModeHint: "Przełącz na agenta dla tego notatnika: może używać narzędzi takich jak wyszukiwanie w sieci, zapisywanie notatek i analiza danych z wykresami",
+      backToChat: "Wróć do czatu",
     },
     message: {
       thinking: "Rozumowanie",

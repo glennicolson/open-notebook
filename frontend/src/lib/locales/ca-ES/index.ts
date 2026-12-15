@@ -2601,6 +2601,9 @@ export const caES = {
       webSearchHint: "Cerca també al web per a aquest missatge (s'envia al teu servei de cerca)",
       attachImage: "Imatge",
       attachImageHint: "Adjunta una imatge o enganxa-la al quadre de missatge",
+      agentMode: "Agent",
+      agentModeHint: "Canvia a un agent per a aquesta llibreta: pot fer servir eines com la cerca web, desar notes i l'anàlisi de dades amb gràfics",
+      backToChat: "Torna al xat",
     },
     message: {
       thinking: "Raonament",

@@ -12,6 +12,8 @@ It needs a chat model that supports tool calling (most current OpenAI, Anthropic
 2. Optionally choose a notebook (tools that search or write then work in it; without one, library search covers everything and writing tools ask for a notebook) and a custom agent.
 3. Type a message. The answer streams in, with each tool call shown as a collapsible step: what was called with which arguments, and what came back.
 
+**From a notebook's chat**: click **Agent** under the message box. The chat column switches to the general agent with that notebook: its latest agent conversation opens (pick another from the list, or start a **New conversation**), and **Back to chat** returns to the regular chat. The regular chat's length, style, web and image options are not shown there: the agent has its own tools, including web search and **Run data analysis**, whose charts appear in the conversation.
+
 Conversations are kept. Reopen one from the list to continue it; if you closed the page while the agent was working, what it did is shown when you come back.
 
 ### Approval cards

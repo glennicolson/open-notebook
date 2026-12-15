@@ -2601,6 +2601,9 @@ export const trTR = {
       webSearchHint: "Bu mesaj için web'de de ara (arama hizmetinize gönderilir)",
       attachImage: "Görsel",
       attachImageHint: "Bir görsel ekleyin ya da mesaj kutusuna yapıştırın",
+      agentMode: "Ajan",
+      agentModeHint: "Bu defter için bir ajana geç: web araması, not kaydetme ve grafikli veri analizi gibi araçları kullanabilir",
+      backToChat: "Sohbete dön",
     },
     message: {
       thinking: "Düşünme",

@@ -2604,6 +2604,9 @@ export const deDE = {
       webSearchHint: "Für diese Nachricht auch im Web suchen (geht an deinen Suchdienst)",
       attachImage: "Bild",
       attachImageHint: "Ein Bild anhängen oder in das Nachrichtenfeld einfügen",
+      agentMode: "Agent",
+      agentModeHint: "Zu einem Agenten für dieses Notizbuch wechseln: Er kann Werkzeuge wie Websuche, Notizen speichern und Datenanalyse mit Diagrammen nutzen",
+      backToChat: "Zurück zum Chat",
     },
     message: {
       thinking: "Denkprozess",

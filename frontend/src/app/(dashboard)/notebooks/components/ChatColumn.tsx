@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { useNotebookChat } from '@/lib/hooks/use-notebook-chat'
 import { useNotes } from '@/lib/hooks/use-notes'
 import { ChatPanel } from '@/components/sources/ChatPanel'
@@ -13,6 +13,7 @@ import { SourceListResponse } from '@/lib/types/api'
 import { useAnswerVerifications } from '@/lib/hooks/use-citation-verification'
 import { ExportChatMenu } from '@/components/chat/ExportChatMenu'
 import { NotebookChatSettingsButton } from '@/components/chat/NotebookChatSettingsButton'
+import { NotebookAgentPanel } from '@/components/agents/NotebookAgentPanel'
 
 interface ChatColumnProps {
   notebookId: string
@@ -82,6 +83,8 @@ export function ChatColumn({ notebookId, contextSelections, sources, sourcesLoad
     return { sessionId: chat.currentSessionId, notebookId, contextConfig: context_config }
   }, [sources, notes, contextSelections, chat.currentSessionId, notebookId])
   const verificationFor = useAnswerVerifications(verificationScope, chat.messages, chat.isSending)
+  // Agent mode: the general agent with this notebook, in place of the chat.
+  const [agentMode, setAgentMode] = useState(false)
 
   // Show loading state while sources/notes are being fetched
   if (sourcesLoading || notesLoading) {
@@ -109,6 +112,16 @@ export function ChatColumn({ notebookId, contextSelections, sources, sourcesLoad
     )
   }
 
+  if (agentMode) {
+    return (
+      <Card className="h-full flex flex-col">
+        <CardContent className="flex min-h-0 flex-1 flex-col p-4">
+          <NotebookAgentPanel notebookId={notebookId} onExit={() => setAgentMode(false)} />
+        </CardContent>
+      </Card>
+    )
+  }
+
   return (
     <ChatPanel
       title={t('chat.chatWithNotebook')}
@@ -120,7 +133,7 @@ export function ChatColumn({ notebookId, contextSelections, sources, sourcesLoad
       onSendMessage={(message, modelOverride, extras) => chat.sendMessage(message, modelOverride, extras)}
       onRegenerate={() => chat.regenerate()}
       allowEditLastQuestion
-      composerOptions={{ web: true, images: true }}
+      composerOptions={{ web: true, images: true, onAgentMode: () => setAgentMode(true) }}
       headerActions={
         <>
           <NotebookChatSettingsButton notebookId={notebookId} />

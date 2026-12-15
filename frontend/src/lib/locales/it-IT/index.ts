@@ -2601,6 +2601,9 @@ export const itIT = {
       webSearchHint: "Cerca anche sul web per questo messaggio (inviato al tuo servizio di ricerca)",
       attachImage: "Immagine",
       attachImageHint: "Allega un'immagine o incollala nella casella del messaggio",
+      agentMode: "Agente",
+      agentModeHint: "Passa a un agente per questo notebook: può usare strumenti come la ricerca web, il salvataggio di note e l'analisi dei dati con grafici",
+      backToChat: "Torna alla chat",
     },
     message: {
       thinking: "Ragionamento",

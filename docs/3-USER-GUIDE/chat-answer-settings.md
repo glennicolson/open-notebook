@@ -44,6 +44,7 @@ Under the message box:
 - **Style**: Plain, Academic, Explain simply, Bullet points.
 - **Web**: also search the web for this message (see [Web search in chat](chat-routing-web-images.md#web-search-in-chat)).
 - **Image**: attach up to 4 images, or paste one into the message box (see [Images in chat](chat-routing-web-images.md#images-in-chat)).
+- **Agent** (notebook chat): switch the column to an [agent](agents.md#chat-with-an-agent) for this notebook, which can use tools such as web search, saving notes and data analysis with charts.
 
 Length, style and web search stay set for the next messages; images go with one message.
 

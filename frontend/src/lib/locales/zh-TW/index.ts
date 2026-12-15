@@ -2601,6 +2601,9 @@ export const zhTW = {
       webSearchHint: "此訊息也搜尋網頁(會傳送到你的搜尋服務)",
       attachImage: "圖片",
       attachImageHint: "附加圖片,或貼到訊息框中",
+      agentMode: "智慧代理",
+      agentModeHint: "切換到此筆記本的智慧代理：它可以使用網頁搜尋、儲存筆記與含圖表的資料分析等工具",
+      backToChat: "返回聊天",
     },
     message: {
       thinking: "思考過程",
