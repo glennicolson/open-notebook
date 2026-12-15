@@ -29,7 +29,6 @@ from open_notebook.ai.models import DefaultModels
 from open_notebook.config import DATA_FOLDER, UPLOADS_FOLDER
 from open_notebook.database.repository import ensure_record_id, repo_query
 from open_notebook.domain.base import ObjectModel
-from open_notebook.extraction.transcripts import clean_transcript_segments
 from open_notebook.domain.content_settings import ContentSettings
 from open_notebook.domain.notebook import Asset, Note, Source
 from open_notebook.exceptions import (
@@ -38,6 +37,7 @@ from open_notebook.exceptions import (
     NotFoundError,
     OpenNotebookError,
 )
+from open_notebook.extraction.transcripts import clean_transcript_segments
 from open_notebook.observability.context import usage_scope
 from open_notebook.utils import clean_thinking_content
 from open_notebook.utils.error_classifier import classify_error

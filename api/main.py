@@ -84,8 +84,8 @@ from api.routers import organization as organization_router
 from api.routers import outputs as outputs_router
 from api.routers import portability as portability_router
 from api.routers import research as research_router
-from api.routers import voice as voice_router
 from api.routers import telegram as telegram_router
+from api.routers import voice as voice_router
 from api.routers import widgets as widgets_router
 from open_notebook.database.async_migrate import AsyncMigrationManager
 from open_notebook.exceptions import (

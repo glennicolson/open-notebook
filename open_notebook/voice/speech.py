@@ -13,12 +13,12 @@ from typing import Any, Dict, List, NoReturn, Optional
 from loguru import logger
 
 from open_notebook.ai.models import DefaultModels, Model, model_manager
-from open_notebook.extraction.transcripts import speaker_label
 from open_notebook.exceptions import (
     ConfigurationError,
     InvalidInputError,
     OpenNotebookError,
 )
+from open_notebook.extraction.transcripts import speaker_label
 from open_notebook.observability.local_only import find_local_only_error
 from open_notebook.utils.error_classifier import classify_error
 
