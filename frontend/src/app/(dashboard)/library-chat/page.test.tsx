@@ -107,7 +107,7 @@ describe('LibraryChatPage', () => {
 
     expect(screen.getByTestId('panel-streaming')).toHaveTextContent('true')
     fireEvent.click(screen.getByText('send'))
-    expect(state.sendMessage).toHaveBeenCalledWith('hello', 'model:1')
+    expect(state.sendMessage).toHaveBeenCalledWith('hello', 'model:1', undefined)
     fireEvent.click(screen.getByText('stop'))
     expect(state.stopStreaming).toHaveBeenCalled()
   })

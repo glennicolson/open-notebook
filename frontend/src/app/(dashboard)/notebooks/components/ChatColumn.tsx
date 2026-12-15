@@ -11,6 +11,8 @@ import { ContextSelections } from '../[id]/page'
 import { useTranslation } from '@/lib/hooks/use-translation'
 import { SourceListResponse } from '@/lib/types/api'
 import { useAnswerVerifications } from '@/lib/hooks/use-citation-verification'
+import { ExportChatMenu } from '@/components/chat/ExportChatMenu'
+import { NotebookChatSettingsButton } from '@/components/chat/NotebookChatSettingsButton'
 
 interface ChatColumnProps {
   notebookId: string
@@ -115,7 +117,18 @@ export function ChatColumn({ notebookId, contextSelections, sources, sourcesLoad
       isStreaming={chat.isSending}
       onStop={chat.stopStreaming}
       contextIndicators={null}
-      onSendMessage={(message, modelOverride) => chat.sendMessage(message, modelOverride)}
+      onSendMessage={(message, modelOverride, extras) => chat.sendMessage(message, modelOverride, extras)}
+      onRegenerate={() => chat.regenerate()}
+      allowEditLastQuestion
+      composerOptions={{ web: true, images: true }}
+      headerActions={
+        <>
+          <NotebookChatSettingsButton notebookId={notebookId} />
+          {chat.currentSessionId && (
+            <ExportChatMenu sessionId={chat.currentSessionId} disabled={chat.isSending} />
+          )}
+        </>
+      }
       modelOverride={chat.currentSession?.model_override ?? chat.pendingModelOverride ?? undefined}
       onModelChange={(model) => chat.setModelOverride(model ?? null)}
       sessions={chat.sessions}

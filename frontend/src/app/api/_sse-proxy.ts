@@ -9,16 +9,22 @@ const SSE_HEADERS = {
   'X-Accel-Buffering': 'no',
 }
 
-export async function sseProxy(req: NextRequest, upstreamPath: string) {
-  const body = await req.text()
+export async function sseProxy(
+  req: NextRequest,
+  upstreamPath: string,
+  method: 'POST' | 'GET' = 'POST'
+) {
+  // GET streams (following an answer that is still being generated) carry
+  // their parameters in the query string and have no body.
+  const body = method === 'POST' ? await req.text() : undefined
   const auth = req.headers.get('authorization')
 
   let upstream: Response
   try {
     upstream = await fetch(`${INTERNAL_API_URL}${upstreamPath}`, {
-      method: 'POST',
+      method,
       headers: {
-        'Content-Type': 'application/json',
+        ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
         ...(auth ? { Authorization: auth } : {}),
         Accept: 'text/event-stream',
       },

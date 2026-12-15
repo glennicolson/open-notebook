@@ -1,13 +1,13 @@
 'use client'
 
-import { memo, useCallback, useState, useRef, useEffect, useId } from 'react'
+import { memo, useCallback, useState, useRef, useEffect, useId, type ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
-import { Bot, User, Send, Square, Loader2, FileText, Lightbulb, StickyNote, Clock } from 'lucide-react'
+import { Bot, User, Send, Square, Loader2, FileText, Lightbulb, StickyNote, Clock, RefreshCw, Pencil } from 'lucide-react'
 import { MarkdownRenderer } from '@/components/ui/markdown-renderer'
 import {
   SourceChatMessage,
@@ -25,6 +25,12 @@ import { useTranslation } from '@/lib/hooks/use-translation'
 import { useModelDefaults } from '@/lib/hooks/use-models'
 import { VerifiedMarkdown } from '@/components/citations/VerifiedMarkdown'
 import type { PassageHighlight, VerificationResult } from '@/lib/types/citations'
+import type { ChatTurnMeta, ChatTurnOptions, SendTurnExtras } from '@/lib/types/chat-turn'
+import { AnswerDetails, hasAnswerDetails } from '@/components/chat/AnswerDetails'
+import { ComposerOptions, useImageAttachments } from '@/components/chat/ComposerOptions'
+
+/** A chat message, with the turn metadata notebook and Library Chat store. */
+export type ChatPanelMessage = SourceChatMessage & { meta?: ChatTurnMeta | null }
 
 interface NotebookContextStats {
   sourcesInsights: number
@@ -35,11 +41,19 @@ interface NotebookContextStats {
 }
 
 interface ChatPanelProps {
-  messages: SourceChatMessage[]
+  messages: ChatPanelMessage[]
   isStreaming: boolean
   contextIndicators: SourceChatContextIndicator | null
   // Resolves to false when the send failed
-  onSendMessage: (message: string, modelOverride?: string) => Promise<boolean>
+  onSendMessage: (message: string, modelOverride?: string, extras?: SendTurnExtras) => Promise<boolean>
+  /** Regenerate the last answer; shows a Regenerate control on it. */
+  onRegenerate?: () => Promise<boolean>
+  /** Edit and resend the last question; shows an Edit control on it. */
+  allowEditLastQuestion?: boolean
+  /** Per-message composer options (length, style, web search, images). */
+  composerOptions?: { web?: boolean; images?: boolean }
+  /** Extra controls in the header (export, chat settings). */
+  headerActions?: ReactNode
   /** Stops the in-flight answer; renders a Stop control when provided. */
   onStop?: () => void
   modelOverride?: string
@@ -70,6 +84,10 @@ export function ChatPanel({
   isStreaming,
   contextIndicators,
   onSendMessage,
+  onRegenerate,
+  allowEditLastQuestion = false,
+  composerOptions,
+  headerActions,
   onStop,
   modelOverride,
   onModelChange,
@@ -124,6 +142,13 @@ export function ChatPanel({
   const awaitingFirstToken =
     isStreaming && messages[messages.length - 1]?.type !== 'ai'
 
+  const lastAiId = [...messages].reverse().find(m => m.type === 'ai')?.id
+  const lastHumanId = [...messages].reverse().find(m => m.type === 'human')?.id
+  const handleEditResend = useCallback(
+    (text: string) => onSendMessage(text, modelOverride, { replaceLastTurn: true }),
+    [onSendMessage, modelOverride]
+  )
+
   return (
     <>
     <Card className="flex flex-col h-full flex-1 overflow-hidden">
@@ -133,6 +158,8 @@ export function ChatPanel({
             <span aria-hidden className="h-3.5 w-[3px] rounded-full bg-teal" />
             {title || (contextType === 'source' ? t('chat.chatWith', { name: t('navigation.sources') }) : t('chat.chatWith', { name: t('common.notebook') }))}
           </CardTitle>
+          <div className="flex items-center gap-1">
+          {headerActions}
           {onSelectSession && onCreateSession && onDeleteSession && (
             <Dialog open={sessionManagerOpen} onOpenChange={setSessionManagerOpen}>
               <Button
@@ -163,6 +190,7 @@ export function ChatPanel({
               </DialogContent>
             </Dialog>
           )}
+          </div>
         </div>
       </CardHeader>
       <CardContent className="flex-1 flex flex-col min-h-0 p-0">
@@ -184,6 +212,13 @@ export function ChatPanel({
                   notebookId={notebookId}
                   onReferenceClick={handleReferenceClick}
                   verification={message.type === 'ai' ? verificationFor?.(message.content) : undefined}
+                  streaming={isStreaming && message.id === lastAiId}
+                  onRegenerate={!isStreaming && message.id === lastAiId ? onRegenerate : undefined}
+                  onEditResend={
+                    allowEditLastQuestion && !isStreaming && message.id === lastHumanId
+                      ? handleEditResend
+                      : undefined
+                  }
                 />
               ))
             )}
@@ -247,6 +282,7 @@ export function ChatPanel({
           isStreaming={isStreaming}
           modelOverride={modelOverride}
           onModelChange={onModelChange}
+          composerOptions={composerOptions}
         />
       </CardContent>
     </Card>
@@ -258,7 +294,8 @@ export function ChatPanel({
 // Composer owns the input state so keystrokes (including IME composition) only
 // re-render this small component instead of the whole message history.
 interface ChatComposerProps {
-  onSendMessage: (message: string, modelOverride?: string) => Promise<boolean>
+  onSendMessage: (message: string, modelOverride?: string, extras?: SendTurnExtras) => Promise<boolean>
+  composerOptions?: { web?: boolean; images?: boolean }
   /** Stops the in-flight answer; renders a Stop control when provided. */
   onStop?: () => void
   isStreaming: boolean
@@ -271,11 +308,14 @@ function ChatComposer({
   onStop,
   isStreaming,
   modelOverride,
-  onModelChange
+  onModelChange,
+  composerOptions
 }: ChatComposerProps) {
   const { t } = useTranslation()
   const chatInputId = useId()
   const [input, setInput] = useState('')
+  const [options, setOptions] = useState<ChatTurnOptions>({})
+  const attachImages = useImageAttachments(options, setOptions)
 
   // Without a default chat model or a per-session override the request can
   // only fail, so don't offer it (Ask does the same). Unknown while loading.
@@ -290,9 +330,14 @@ function ChatComposer({
       setInput('')
       // Give the text back if the send failed, so it isn't lost (#1391),
       // unless something new was typed while it was pending
-      const sent = await onSendMessage(message, modelOverride)
+      const sent = composerOptions
+        ? await onSendMessage(message, modelOverride, { options })
+        : await onSendMessage(message, modelOverride)
       if (!sent) {
         setInput(currentInput => currentInput || message)
+      } else if (options.images?.length) {
+        // Images go with one message; length, style and web search stay.
+        setOptions(current => ({ ...current, images: [] }))
       }
     }
   }
@@ -330,6 +375,15 @@ function ChatComposer({
         <p className="text-xs text-muted-foreground" role="status">{t('chat.noChatModel')}</p>
       )}
 
+      {composerOptions && (
+        <ComposerOptions
+          options={options}
+          onChange={setOptions}
+          allowWeb={composerOptions.web}
+          allowImages={composerOptions.images}
+        />
+      )}
+
       <div className="flex gap-2 items-end min-w-0">
         <Textarea
           id={chatInputId}
@@ -338,6 +392,14 @@ function ChatComposer({
           value={input}
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={handleKeyDown}
+          onPaste={(e) => {
+            if (!composerOptions?.images) return
+            const files = Array.from(e.clipboardData?.files ?? []).filter(f => f.type.startsWith('image/'))
+            if (files.length) {
+              e.preventDefault()
+              void attachImages(files)
+            }
+          }}
           placeholder={`${t('chat.sendPlaceholder')} (${t('chat.pressToSend', { key: keyHint })})`}
           // Left editable while streaming so the next question can be typed
           // ahead; `handleSend` ignores the send until the turn ends.
@@ -378,18 +440,29 @@ function ChatComposer({
 // Single chat message row. Memoized so historical messages don't re-render when
 // unrelated state (e.g. the composer input) changes.
 interface ChatMessageProps {
-  message: SourceChatMessage
+  message: ChatPanelMessage
   notebookId?: string
   onReferenceClick: (type: string, id: string, highlight?: PassageHighlight) => void
   verification?: VerificationResult
+  /** This answer is still being written. */
+  streaming?: boolean
+  onRegenerate?: () => Promise<boolean>
+  onEditResend?: (text: string) => Promise<boolean>
 }
 
 const ChatMessage = memo(function ChatMessage({
   message,
   notebookId,
   onReferenceClick,
-  verification
+  verification,
+  streaming = false,
+  onRegenerate,
+  onEditResend
 }: ChatMessageProps) {
+  const { t } = useTranslation()
+  const [editing, setEditing] = useState(false)
+  const [draft, setDraft] = useState(message.content)
+  const images = Array.isArray(message.meta?.images) ? message.meta.images : []
   return (
     <div
       className={`flex gap-3 ${
@@ -412,20 +485,94 @@ const ChatMessage = memo(function ChatMessage({
           }`}
         >
           {message.type === 'ai' ? (
-            <AIMessageContent
-              content={message.content}
-              onReferenceClick={onReferenceClick}
-              verification={verification}
-            />
+            message.content ? (
+              <AIMessageContent
+                content={message.content}
+                onReferenceClick={onReferenceClick}
+                verification={verification}
+              />
+            ) : (
+              streaming && <Loader2 className="h-4 w-4 animate-spin" aria-label={t('chatFeatures.message.writing')} />
+            )
+          ) : editing ? (
+            <div className="space-y-2">
+              <Textarea
+                value={draft}
+                onChange={(e) => setDraft(e.target.value)}
+                aria-label={t('chatFeatures.message.editQuestion')}
+                className="min-h-[60px] text-sm"
+              />
+              <div className="flex justify-end gap-2">
+                <Button size="sm" variant="ghost" onClick={() => { setEditing(false); setDraft(message.content) }}>
+                  {t('common.cancel')}
+                </Button>
+                <Button
+                  size="sm"
+                  disabled={!draft.trim()}
+                  onClick={async () => {
+                    setEditing(false)
+                    const sent = await onEditResend?.(draft.trim())
+                    if (!sent) setDraft(message.content)
+                  }}
+                >
+                  {t('chatFeatures.message.resend')}
+                </Button>
+              </div>
+            </div>
           ) : (
-            <p className="text-sm break-all">{message.content}</p>
+            <>
+              {images.length > 0 && (
+                <div className="mb-2 flex flex-wrap gap-2">
+                  {images.map((image, index) => (
+                    // eslint-disable-next-line @next/next/no-img-element -- data URL from the message
+                    <img
+                      key={index}
+                      src={image.data_url}
+                      alt={t('chatFeatures.composer.imageAlt', { n: index + 1 })}
+                      className="h-20 w-20 rounded-md border object-cover"
+                    />
+                  ))}
+                </div>
+              )}
+              <p className="text-sm break-all">{message.content}</p>
+            </>
           )}
         </div>
+        {message.type === 'ai' && hasAnswerDetails(message.meta) && (
+          <AnswerDetails meta={message.meta} onReferenceClick={onReferenceClick} streaming={streaming} />
+        )}
         {message.type === 'ai' && (
-          <MessageActions
-            content={message.content}
-            notebookId={notebookId}
-          />
+          <div className="flex items-center gap-1">
+            <MessageActions
+              content={message.content}
+              notebookId={notebookId}
+            />
+            {onRegenerate && (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-7 gap-1 px-2 text-xs text-muted-foreground"
+                onClick={() => { void onRegenerate() }}
+                title={t('chatFeatures.message.regenerateHint')}
+              >
+                <RefreshCw className="h-3.5 w-3.5" aria-hidden />
+                {t('chatFeatures.message.regenerate')}
+              </Button>
+            )}
+          </div>
+        )}
+        {message.type === 'human' && onEditResend && !editing && (
+          <div className="flex justify-end">
+            <Button
+              variant="ghost"
+              size="sm"
+              className="h-7 gap-1 px-2 text-xs text-muted-foreground"
+              onClick={() => { setDraft(message.content); setEditing(true) }}
+            >
+              <Pencil className="h-3.5 w-3.5" aria-hidden />
+              {t('chatFeatures.message.edit')}
+            </Button>
+          </div>
         )}
       </div>
       {message.type === 'human' && (

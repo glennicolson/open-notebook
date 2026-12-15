@@ -1,6 +1,8 @@
 // Library chat: one conversation across several notebooks
 // (see api/routers/library_chat.py)
 
+import type { ChatTurnMeta, ChatTurnOptions } from './chat-turn'
+
 export type LibraryScopeKind = 'library' | 'notebooks' | 'tag' | 'collection'
 
 export interface LibraryScope {
@@ -24,12 +26,15 @@ export interface LibraryChatMessage {
   type: 'human' | 'ai'
   content: string
   timestamp?: string
+  meta?: ChatTurnMeta | null
 }
 
 export interface LibraryChatSessionWithMessages extends LibraryChatSession {
   messages: LibraryChatMessage[]
   /** Notebooks the scope resolves to; null means the whole library. */
   notebook_ids: string[] | null
+  /** An answer is still being generated in the background. */
+  generating?: boolean
 }
 
 export interface CreateLibraryChatSessionRequest {
@@ -48,6 +53,8 @@ export interface SendLibraryChatMessageRequest {
   session_id: string
   message: string
   model_override?: string
+  options?: ChatTurnOptions
+  replace_last_turn?: boolean
 }
 
 export const WHOLE_LIBRARY_SCOPE: LibraryScope = {

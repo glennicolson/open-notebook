@@ -14,6 +14,9 @@ import {
   UpdateLibraryChatSessionRequest,
   WHOLE_LIBRARY_SCOPE,
 } from '@/lib/types/library-chat'
+import type { ChatTurnMeta, SendTurnExtras } from '@/lib/types/chat-turn'
+import { readTurnStream, stopTurn } from '@/lib/chat/turn-stream'
+import { useResumeBackgroundTurn } from '@/lib/chat/use-resume-turn'
 
 export const LIBRARY_CHAT_KEYS = {
   all: ['library-chat'] as const,
@@ -196,19 +199,27 @@ export function useLibraryChat() {
     return null
   }, [])
 
-  // Send message (SSE streaming; tokens render as they arrive)
-  const sendMessage = useCallback(async (message: string, modelOverride?: string): Promise<boolean> => {
+  // Send message (SSE streaming; tokens render as they arrive). With
+  // `replaceLastTurn` the last question and its answer are replaced.
+  const sendMessage = useCallback(async (
+    message: string,
+    modelOverride?: string,
+    extras?: SendTurnExtras
+  ): Promise<boolean> => {
     // Mark sending before any await (including session creation) so the
     // composer and session list stay disabled for the whole send.
     sendingRef.current = true
     setIsSending(true)
     streamingRef.current = true
 
-    const baseline = messages.length
+    const replacing = Boolean(extras?.replaceLastTurn && currentSessionId)
+    const lastHumanIndex = messages.map(m => m.type).lastIndexOf('human')
+    const baseline = replacing && lastHumanIndex >= 0 ? lastHumanIndex : messages.length
     let sessionId = currentSessionId
     let answer = ''
     let aiId = ''
     let aiStarted = false
+    let meta: ChatTurnMeta = {}
     // Whether the server acknowledged the question (its `user_message` event is
     // emitted only after the question is checkpointed).
     let accepted = false
@@ -226,7 +237,8 @@ export function useLibraryChat() {
       id: aiId,
       type: 'ai',
       content,
-      timestamp: new Date().toISOString()
+      timestamp: new Date().toISOString(),
+      meta: { ...meta }
     })
     const renderAnswer = (content: string) => {
       answer = content
@@ -238,7 +250,7 @@ export function useLibraryChat() {
       }
       setMessages(prev => (
         prev.some(msg => msg.id === aiId)
-          ? prev.map(msg => msg.id === aiId ? { ...msg, content } : msg)
+          ? prev.map(msg => msg.id === aiId ? { ...msg, content, meta: { ...meta } } : msg)
           : [...prev, bubble(content)]
       ))
     }
@@ -265,63 +277,41 @@ export function useLibraryChat() {
         }
       }
 
-      // Add user message optimistically
+      // Add user message optimistically (replacing the last turn, if asked)
+      const images = extras?.options?.images ?? []
       const pending: LibraryChatMessage = {
         id: `temp-${Date.now()}`,
         type: 'human',
         content: message,
-        timestamp: new Date().toISOString()
+        timestamp: new Date().toISOString(),
+        meta: images.length ? { images: images.map(data_url => ({ data_url })) } : undefined
       }
       userMessage = pending
-      setMessages(prev => [...prev, pending])
+      setMessages(prev => [...prev.slice(0, baseline), pending])
 
       const body = await libraryChatApi.sendMessageStream({
         session_id: sessionId,
         message,
-        model_override: modelOverride ?? (currentSession?.model_override ?? undefined)
+        model_override: modelOverride ?? (currentSession?.model_override ?? undefined),
+        options: extras?.options,
+        replace_last_turn: replacing || undefined
       }, controller.signal)
 
-      const reader = body.getReader()
-      const decoder = new TextDecoder()
-      let buffer = ''
-
-      while (true) {
-        const { done, value } = await reader.read()
-        if (done) break
-
-        buffer += decoder.decode(value, { stream: true })
-        const lines = buffer.split('\n')
-        // Keep the last incomplete line for the next read.
-        buffer = lines.pop() || ''
-
-        for (const line of lines) {
-          if (!line.startsWith('data: ')) continue
-          const jsonStr = line.slice(6).trim()
-          if (!jsonStr) continue
-
-          let event: { type: string, content?: string, message?: string, code?: string, suffix_code?: string }
-          try {
-            event = JSON.parse(jsonStr)
-          } catch {
-            console.error('Error parsing SSE data:', line)
-            continue
-          }
-
-          if (event.type === 'user_message') {
-            accepted = true
-          } else if (event.type === 'token') {
-            renderAnswer(answer + (event.content || ''))
-          } else if (event.type === 'complete') {
-            // The server sends the cleaned text (thinking stripped) and has
-            // persisted it — adopt it instead of the raw stream.
-            if (event.content !== undefined) {
-              renderAnswer(event.content)
-            }
-          } else if (event.type === 'error') {
-            throw new ChatStreamError(0, event.message, event.code, event.suffix_code)
-          }
-        }
-      }
+      await readTurnStream(body, {
+        onAccepted: () => { accepted = true },
+        onRetrieval: (retrieved) => { meta = { ...meta, ...retrieved } },
+        onThinking: (text) => {
+          meta = { ...meta, thinking: (meta.thinking || '') + text }
+          renderAnswer(answer)
+        },
+        onToken: (text) => renderAnswer(answer + text),
+        // The server sends the cleaned text (thinking stripped) and has
+        // persisted it — adopt it instead of the raw stream.
+        onComplete: (content, stored) => {
+          if (stored) meta = { ...meta, ...stored }
+          if (content !== undefined) renderAnswer(content)
+        },
+      })
 
       // Pick up the persisted messages (server ids, cleaned content).
       await refetchCurrentSession()
@@ -349,6 +339,8 @@ export function useLibraryChat() {
             const droppedId = userMessage.id
             setMessages(prev => prev.filter(msg => msg.id !== droppedId))
           }
+          // A replaced turn was only hidden: bring it back.
+          if (replacing) await refetchCurrentSession()
           return false
         }
         // Stop: the server persists the partial answer, so wait for the
@@ -403,7 +395,7 @@ export function useLibraryChat() {
   }, [
     currentSessionId,
     currentSession,
-    messages.length,
+    messages,
     pendingModelOverride,
     refetchCurrentSession,
     queryClient,
@@ -414,9 +406,23 @@ export function useLibraryChat() {
 
   // Stop the in-flight answer. Generation is cancelled server-side and the
   // partial answer is kept; the aborted send resyncs once the server settles.
+  // Answers finish in the background when the page is left, so Stop asks
+  // the server explicitly before letting go of the stream.
   const stopStreaming = useCallback(() => {
+    if (currentSessionId) void stopTurn(currentSessionId)
     abortControllerRef.current?.abort()
-  }, [])
+  }, [currentSessionId])
+
+  // An answer still being generated (the page was left mid-answer).
+  useResumeBackgroundTurn({
+    session: currentSession,
+    sendingRef,
+    streamingRef,
+    abortControllerRef,
+    setIsSending,
+    setMessages,
+    refetch: refetchCurrentSession,
+  })
 
   const switchSession = useCallback((sessionId: string) => {
     if (sessionId === currentSessionId) return
@@ -450,7 +456,8 @@ export function useLibraryChat() {
     }
   }, [currentSessionId, updateSessionMutation])
 
-  // Abort an in-flight turn when the component unmounts
+  // Let go of the stream when the component unmounts. The answer itself
+  // keeps generating on the server and is picked up on return.
   useEffect(() => {
     return () => {
       abortControllerRef.current?.abort()
@@ -476,6 +483,19 @@ export function useLibraryChat() {
     deleteSession,
     switchSession,
     sendMessage,
+    regenerate: (extras?: SendTurnExtras) => {
+      const lastHuman = [...messages].reverse().find(m => m.type === 'human')
+      if (!lastHuman) return Promise.resolve(false)
+      const images = lastHuman.meta?.images
+      return sendMessage(lastHuman.content, undefined, {
+        ...extras,
+        options: {
+          ...extras?.options,
+          images: Array.isArray(images) ? images.map(image => image.data_url) : undefined,
+        },
+        replaceLastTurn: true,
+      })
+    },
     stopStreaming,
     setModelOverride,
     refetchSessions

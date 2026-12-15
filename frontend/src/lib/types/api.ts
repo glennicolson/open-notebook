@@ -1,6 +1,7 @@
 // Notebook and note types are derived from the API schema (see
 // src/lib/api/schema.ts). The rest of this file is still written by hand.
 import type { ApiRequest, ApiResponse } from '@/lib/api/schema'
+import type { ChatTurnMeta, ChatTurnOptions } from './chat-turn'
 
 export type NotebookResponse = ApiResponse<'NotebookResponse'>
 
@@ -187,10 +188,13 @@ export interface NotebookChatMessage {
   type: 'human' | 'ai'
   content: string
   timestamp?: string
+  meta?: ChatTurnMeta | null
 }
 
 export interface NotebookChatSessionWithMessages extends NotebookChatSession {
   messages: NotebookChatMessage[]
+  /** An answer is still being generated in the background. */
+  generating?: boolean
 }
 
 export interface CreateNotebookChatSessionRequest {
@@ -212,6 +216,8 @@ export interface SendNotebookChatMessageRequest {
     notes: Array<Record<string, unknown>>
   }
   model_override?: string
+  options?: ChatTurnOptions
+  replace_last_turn?: boolean
 }
 
 export interface BuildContextRequest {
