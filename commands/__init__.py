@@ -17,6 +17,7 @@ apply_database_defaults()
 # Scheduled jobs act as the person who made them (ADR-045): register the
 # resolver that limits library searches to what the job's caller may read.
 import api.run_as  # noqa: E402,F401
+from open_notebook.utils.token_utils import prefetch_encoding
 
 # Let the API tell whether a worker is draining the queue. Only inside the
 # worker process: the API and the tests import this package too.
@@ -58,6 +59,8 @@ from .voice_commands import process_voice_recording_command
 
 if heartbeat_enabled():
     start_worker_heartbeat()
+    # Ready before the first source is chunked (no-op when it is cached).
+    prefetch_encoding()
 
 __all__ = [
     # Embedding commands

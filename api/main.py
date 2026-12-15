@@ -368,6 +368,12 @@ async def lifespan(app: FastAPI):
 
     await import_legacy_chat_history()
 
+    # Token counts need an encoding file; fetch it in the background if this
+    # installation has not cached it yet.
+    from open_notebook.utils.token_utils import prefetch_encoding
+
+    prefetch_encoding()
+
     logger.success("API initialization completed successfully")
 
     # Optional first-run bootstrap (OPEN_NOTEBOOK_LOCAL_PRESET); background task.

@@ -29,7 +29,7 @@ from open_notebook.domain.notebook import (
 )
 from open_notebook.exceptions import DatabaseOperationError, NotFoundError
 
-from .token_utils import token_count
+from .token_utils import get_encoding, token_count
 
 SOURCE_TRUNCATION_NOTICE = (
     "\n\n[Source content truncated to fit the context token budget.]"
@@ -217,9 +217,7 @@ def _truncate_source_to_token_budget(
 
     try:
         if encoding is _TOKENIZER_UNSET:
-            import tiktoken
-
-            encoding = tiktoken.get_encoding("o200k_base")
+            encoding = get_encoding()
         if encoding is None:
             raise ImportError
         if source_tokens is None:
@@ -407,9 +405,7 @@ async def build_source_context(
                 insight_items.append(insight_content)
 
             try:
-                import tiktoken
-
-                encoding = tiktoken.get_encoding("o200k_base")
+                encoding = get_encoding()
             except (ImportError, OSError):
                 encoding = None
 

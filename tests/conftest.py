@@ -47,6 +47,15 @@ sys.path.insert(0, str(project_root))
 
 
 @pytest.fixture(autouse=True)
+def _no_token_encoding_download(monkeypatch):
+    """Tests that patch ``tiktoken.get_encoding`` must reach the patch, and no
+    test starts a background download (tests/test_token_encoding.py resets this)."""
+    from open_notebook.utils import token_utils
+
+    monkeypatch.setattr(token_utils, "_ready", True)
+
+
+@pytest.fixture(autouse=True)
 def _isolated_observability(monkeypatch):
     """Keep usage recording and local-only mode away from the database.
 
