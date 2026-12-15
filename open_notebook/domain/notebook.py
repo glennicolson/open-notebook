@@ -479,6 +479,9 @@ class Source(ObjectModel):
     command: Optional[Union[str, RecordID]] = Field(
         default=None, description="Link to surreal-commands processing job"
     )
+    # For a source made from a recording: [{start, end, text, speaker}, ...]
+    # in seconds from the start (migration 55).
+    transcript_segments: Optional[List[Dict[str, Any]]] = None
 
     @field_validator("command", mode="before")
     @classmethod

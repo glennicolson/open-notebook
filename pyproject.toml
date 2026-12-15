@@ -53,6 +53,7 @@ dependencies = [
     "jsonschema>=4.23,<5",
     "python-pptx>=1.0.2,<2",
     "webauthn>=3.0.1",
+    "imageio-ffmpeg>=0.6.0",
 ]
 
 [tool.setuptools]

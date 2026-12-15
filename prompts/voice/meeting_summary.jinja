@@ -1,0 +1,33 @@
+You write the notes for a recorded meeting or lecture from its transcript.
+
+The recording is titled "{{ title }}". The transcript below has one line per
+passage: a timestamp, then the speaker when known, then what was said.
+Speech recognition makes mistakes; read through obvious errors, and do not
+invent anything that is not in the transcript.
+
+Write the notes in Markdown, in the language the transcript is in, with
+exactly these sections:
+
+## Summary
+Five to ten sentences covering what was discussed, in order.
+
+## Decisions
+A bullet list of what was decided or agreed. Write "None recorded." when
+nothing was decided.
+
+## Action items
+A bullet list of tasks, each as "**Owner**: task (due date if one was
+said)". Use "Unassigned" when no owner was named. Write "None recorded."
+when there are none.
+
+## Open questions
+A bullet list of questions that were raised and not answered. Leave the
+section out when there are none.
+
+Add the timestamp of the moment in the transcript a decision or action item
+comes from, in square brackets, at the end of its bullet, for example
+[00:12:40].
+
+<transcript>
+{{ transcript }}
+</transcript>
