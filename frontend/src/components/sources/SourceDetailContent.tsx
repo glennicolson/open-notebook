@@ -68,6 +68,7 @@ import { toast } from 'sonner'
 import { useTranslation } from '@/lib/hooks/use-translation'
 import { SourceInsightDialog } from '@/components/sources/SourceInsightDialog'
 import { NotebookAssociations } from '@/components/sources/NotebookAssociations'
+import { SourceSyncPanel } from '@/components/sources/SourceSyncPanel'
 import { codePointToUtf16Offset, HIGHLIGHT_ATTRIBUTE, remarkHighlightRange } from '@/lib/utils/citation-verification'
 
 interface SourceDetailContentProps {
@@ -870,6 +871,9 @@ function SourceDetailContentInner({
                 </div>
               </div>
             </section>
+
+            {/* Origin and "Check for updates" (re-sync) */}
+            <SourceSyncPanel sourceId={sourceId} />
 
             {/* Notebook Associations */}
             <NotebookAssociations

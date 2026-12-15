@@ -53,7 +53,21 @@ dependencies = [
     "jsonschema>=4.23,<5",
     "python-pptx>=1.0.2,<2",
     "webauthn>=3.0.1",
+    # Sources batch: image sources (Pillow, HEIC via pillow-heif), Kindle
+    # books and pasted HTML to Markdown (markdownify), website crawl
+    # (readability-lxml). Pillow, markdownify and readability-lxml were
+    # already installed through content-core; they are imported directly now.
+    "pillow>=11.0",
+    "pillow-heif>=1.0",
+    "markdownify>=1.1",
+    "readability-lxml>=0.8.1",
 ]
+
+[project.optional-dependencies]
+# Local OCR for image sources when no vision model is configured
+# (`uv sync --extra ocr`). Pulls onnxruntime and opencv; the OCR models ship
+# inside the wheel, nothing is downloaded at run time.
+ocr = ["rapidocr-onnxruntime>=1.4"]
 
 [tool.setuptools]
 package-dir = {"open_notebook" = "open_notebook"}

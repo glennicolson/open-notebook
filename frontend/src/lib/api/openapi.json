@@ -949,6 +949,21 @@
         "title": "Body_create_source_api_sources_post",
         "type": "object"
       },
+      "Body_import_google_takeout_api_import_takeout_post": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "description": "A Google Takeout zip of NotebookLM",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_import_google_takeout_api_import_takeout_post",
+        "type": "object"
+      },
       "Body_import_notebook_api_notebooks_import_post": {
         "properties": {
           "file": {
@@ -2364,6 +2379,241 @@
         "title": "CommandJobStatusResponse",
         "type": "object"
       },
+      "CommandResponse": {
+        "properties": {
+          "command_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Command Id"
+          }
+        },
+        "title": "CommandResponse",
+        "type": "object"
+      },
+      "ConnectorCreate": {
+        "properties": {
+          "config": {
+            "additionalProperties": true,
+            "default": {},
+            "title": "Config",
+            "type": "object"
+          },
+          "name": {
+            "default": "",
+            "maxLength": 120,
+            "title": "Name",
+            "type": "string"
+          },
+          "secrets": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "default": {},
+            "description": "Tokens and passwords. Stored encrypted, never returned.",
+            "title": "Secrets",
+            "type": "object"
+          },
+          "type": {
+            "maxLength": 40,
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "title": "ConnectorCreate",
+        "type": "object"
+      },
+      "ConnectorResponse": {
+        "properties": {
+          "account": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account"
+          },
+          "config": {
+            "additionalProperties": true,
+            "title": "Config",
+            "type": "object"
+          },
+          "created": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "last_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Error"
+          },
+          "last_sync_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Sync At"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "secrets_set": {
+            "additionalProperties": {
+              "type": "boolean"
+            },
+            "title": "Secrets Set",
+            "type": "object"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "name",
+          "config",
+          "secrets_set",
+          "status"
+        ],
+        "title": "ConnectorResponse",
+        "type": "object"
+      },
+      "ConnectorTypeResponse": {
+        "properties": {
+          "auth": {
+            "title": "Auth",
+            "type": "string"
+          },
+          "config_fields": {
+            "items": {
+              "$ref": "#/components/schemas/FieldSpecResponse"
+            },
+            "title": "Config Fields",
+            "type": "array"
+          },
+          "docs_anchor": {
+            "title": "Docs Anchor",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "secret_fields": {
+            "items": {
+              "$ref": "#/components/schemas/FieldSpecResponse"
+            },
+            "title": "Secret Fields",
+            "type": "array"
+          },
+          "selection_fields": {
+            "items": {
+              "$ref": "#/components/schemas/FieldSpecResponse"
+            },
+            "title": "Selection Fields",
+            "type": "array"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "label",
+          "auth",
+          "docs_anchor",
+          "config_fields",
+          "secret_fields",
+          "selection_fields"
+        ],
+        "title": "ConnectorTypeResponse",
+        "type": "object"
+      },
+      "ConnectorUpdate": {
+        "properties": {
+          "config": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Config"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "secrets": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only the fields typed in; blank keeps the stored value.",
+            "title": "Secrets"
+          }
+        },
+        "title": "ConnectorUpdate",
+        "type": "object"
+      },
       "ContextIndicator": {
         "properties": {
           "insights": {
@@ -2392,6 +2642,55 @@
           }
         },
         "title": "ContextIndicator",
+        "type": "object"
+      },
+      "CrawlRequest": {
+        "properties": {
+          "delay_seconds": {
+            "default": 1.0,
+            "maximum": 60.0,
+            "minimum": 0.5,
+            "title": "Delay Seconds",
+            "type": "number"
+          },
+          "max_depth": {
+            "default": 1,
+            "maximum": 5.0,
+            "minimum": 0.0,
+            "title": "Max Depth",
+            "type": "integer"
+          },
+          "max_pages": {
+            "default": 20,
+            "maximum": 200.0,
+            "minimum": 1.0,
+            "title": "Max Pages",
+            "type": "integer"
+          },
+          "mode": {
+            "default": "pages",
+            "enum": [
+              "pages",
+              "combined"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "same_section": {
+            "default": true,
+            "title": "Same Section",
+            "type": "boolean"
+          },
+          "url": {
+            "maxLength": 2000,
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "title": "CrawlRequest",
         "type": "object"
       },
       "CreateBackupRequest": {
@@ -4084,6 +4383,56 @@
         "title": "ExecuteChatResponse",
         "type": "object"
       },
+      "FieldSpecResponse": {
+        "properties": {
+          "default": {
+            "title": "Default"
+          },
+          "help": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Help"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "options": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Options",
+            "type": "array"
+          },
+          "required": {
+            "title": "Required",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "label",
+          "kind",
+          "required"
+        ],
+        "title": "FieldSpecResponse",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -4095,6 +4444,65 @@
           }
         },
         "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "ImageSettingsResponse": {
+        "properties": {
+          "image_description_model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Description Model"
+          },
+          "image_local_ocr": {
+            "default": true,
+            "title": "Image Local Ocr",
+            "type": "boolean"
+          },
+          "local_ocr_available": {
+            "title": "Local Ocr Available",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "local_ocr_available"
+        ],
+        "title": "ImageSettingsResponse",
+        "type": "object"
+      },
+      "ImageSettingsUpdate": {
+        "properties": {
+          "image_description_model": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A chat model with vision; '' to unset",
+            "title": "Image Description Model"
+          },
+          "image_local_ocr": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Local Ocr"
+          }
+        },
+        "title": "ImageSettingsUpdate",
         "type": "object"
       },
       "InsightCreationResponse": {
@@ -5330,6 +5738,82 @@
         "title": "NotebookUpdate",
         "type": "object"
       },
+      "OAuthCompleteRequest": {
+        "properties": {
+          "code": {
+            "maxLength": 4000,
+            "title": "Code",
+            "type": "string"
+          },
+          "state": {
+            "maxLength": 300,
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "code"
+        ],
+        "title": "OAuthCompleteRequest",
+        "type": "object"
+      },
+      "OAuthCompleteResponse": {
+        "properties": {
+          "account": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account"
+          },
+          "connector_id": {
+            "title": "Connector Id",
+            "type": "string"
+          },
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "connector_id",
+          "ok"
+        ],
+        "title": "OAuthCompleteResponse",
+        "type": "object"
+      },
+      "OAuthStartRequest": {
+        "properties": {
+          "redirect_uri": {
+            "maxLength": 500,
+            "title": "Redirect Uri",
+            "type": "string"
+          }
+        },
+        "required": [
+          "redirect_uri"
+        ],
+        "title": "OAuthStartRequest",
+        "type": "object"
+      },
+      "OAuthStartResponse": {
+        "properties": {
+          "authorization_url": {
+            "title": "Authorization Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "authorization_url"
+        ],
+        "title": "OAuthStartResponse",
+        "type": "object"
+      },
       "Passage": {
         "description": "One stretch of text that was supplied to the model.",
         "properties": {
@@ -5645,6 +6129,81 @@
           "credential"
         ],
         "title": "PasskeySignInRequest",
+        "type": "object"
+      },
+      "PasteRequest": {
+        "properties": {
+          "embed": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Embed"
+          },
+          "html": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Html"
+          },
+          "markdown": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Markdown"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "title": "PasteRequest",
+        "type": "object"
+      },
+      "PasteResponse": {
+        "properties": {
+          "source_id": {
+            "title": "Source Id",
+            "type": "string"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "required": [
+          "source_id"
+        ],
+        "title": "PasteResponse",
         "type": "object"
       },
       "PodcastEpisodeResponse": {
@@ -6901,6 +7460,56 @@
         "title": "RegisterModelsResponse",
         "type": "object"
       },
+      "RemoteEntryResponse": {
+        "properties": {
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail"
+          },
+          "has_children": {
+            "default": false,
+            "title": "Has Children",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "selectable_as": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Selectable As"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "kind"
+        ],
+        "title": "RemoteEntryResponse",
+        "type": "object"
+      },
       "RestoreResponse": {
         "properties": {
           "backup_name": {
@@ -6978,6 +7587,64 @@
         "title": "RestoreResponse",
         "type": "object"
       },
+      "ResyncPolicyResponse": {
+        "properties": {
+          "last_run_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Run At"
+          },
+          "next_run_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Run At"
+          },
+          "policy": {
+            "enum": [
+              "off",
+              "daily",
+              "weekly"
+            ],
+            "title": "Policy",
+            "type": "string"
+          }
+        },
+        "required": [
+          "policy"
+        ],
+        "title": "ResyncPolicyResponse",
+        "type": "object"
+      },
+      "ResyncPolicyUpdate": {
+        "properties": {
+          "policy": {
+            "enum": [
+              "off",
+              "daily",
+              "weekly"
+            ],
+            "title": "Policy",
+            "type": "string"
+          }
+        },
+        "required": [
+          "policy"
+        ],
+        "title": "ResyncPolicyUpdate",
+        "type": "object"
+      },
       "ReviewRequest": {
         "properties": {
           "rating": {
@@ -7052,6 +7719,26 @@
       },
       "SearchRequest": {
         "properties": {
+          "chunk_types": {
+            "anyOf": [
+              {
+                "items": {
+                  "enum": [
+                    "text",
+                    "table",
+                    "figure"
+                  ],
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Search only source chunks of these types (tables and figures are chunks of their own, ADR-036). Notes and insights are left out.",
+            "title": "Chunk Types"
+          },
           "limit": {
             "default": 100,
             "description": "Maximum number of results",
@@ -8227,6 +8914,77 @@
         "title": "SourceStatusResponse",
         "type": "object"
       },
+      "SourceSyncResponse": {
+        "properties": {
+          "can_check": {
+            "title": "Can Check",
+            "type": "boolean"
+          },
+          "changes": {
+            "default": [],
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Changes",
+            "type": "array"
+          },
+          "check_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Check Status"
+          },
+          "content_changed_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Content Changed At"
+          },
+          "last_checked_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Checked At"
+          },
+          "origin_kind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Origin Kind"
+          },
+          "source_id": {
+            "title": "Source Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source_id",
+          "can_check"
+        ],
+        "title": "SourceSyncResponse",
+        "type": "object"
+      },
       "SourceUpdate": {
         "properties": {
           "title": {
@@ -8563,6 +9321,255 @@
         "title": "SuccessResponse",
         "type": "object"
       },
+      "SyncCreate": {
+        "properties": {
+          "auto_sync": {
+            "default": true,
+            "title": "Auto Sync",
+            "type": "boolean"
+          },
+          "connector_id": {
+            "title": "Connector Id",
+            "type": "string"
+          },
+          "interval_minutes": {
+            "default": 360,
+            "title": "Interval Minutes",
+            "type": "integer"
+          },
+          "max_items": {
+            "default": 50,
+            "title": "Max Items",
+            "type": "integer"
+          },
+          "name": {
+            "default": "",
+            "maxLength": 120,
+            "title": "Name",
+            "type": "string"
+          },
+          "run_now": {
+            "default": true,
+            "title": "Run Now",
+            "type": "boolean"
+          },
+          "selection": {
+            "additionalProperties": true,
+            "default": {},
+            "title": "Selection",
+            "type": "object"
+          }
+        },
+        "required": [
+          "connector_id"
+        ],
+        "title": "SyncCreate",
+        "type": "object"
+      },
+      "SyncResponse": {
+        "properties": {
+          "auto_sync": {
+            "title": "Auto Sync",
+            "type": "boolean"
+          },
+          "command_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Command Id"
+          },
+          "connector_id": {
+            "title": "Connector Id",
+            "type": "string"
+          },
+          "connector_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Connector Type"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "interval_minutes": {
+            "title": "Interval Minutes",
+            "type": "integer"
+          },
+          "last_added": {
+            "default": 0,
+            "title": "Last Added",
+            "type": "integer"
+          },
+          "last_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Error"
+          },
+          "last_status": {
+            "title": "Last Status",
+            "type": "string"
+          },
+          "last_sync_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Sync At"
+          },
+          "last_updated": {
+            "default": 0,
+            "title": "Last Updated",
+            "type": "integer"
+          },
+          "max_items": {
+            "title": "Max Items",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "next_run_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Run At"
+          },
+          "notebook_id": {
+            "title": "Notebook Id",
+            "type": "string"
+          },
+          "selection": {
+            "additionalProperties": true,
+            "title": "Selection",
+            "type": "object"
+          },
+          "total_added": {
+            "default": 0,
+            "title": "Total Added",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "notebook_id",
+          "connector_id",
+          "name",
+          "selection",
+          "auto_sync",
+          "interval_minutes",
+          "max_items",
+          "last_status"
+        ],
+        "title": "SyncResponse",
+        "type": "object"
+      },
+      "SyncRunResponse": {
+        "properties": {
+          "command_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Command Id"
+          }
+        },
+        "title": "SyncRunResponse",
+        "type": "object"
+      },
+      "SyncUpdate": {
+        "properties": {
+          "auto_sync": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Auto Sync"
+          },
+          "interval_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Interval Minutes"
+          },
+          "max_items": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Items"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "selection": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Selection"
+          }
+        },
+        "title": "SyncUpdate",
+        "type": "object"
+      },
       "TagResponse": {
         "properties": {
           "color": {
@@ -8605,6 +9612,82 @@
           "name"
         ],
         "title": "TagResponse",
+        "type": "object"
+      },
+      "TakeoutNotebook": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "TakeoutNotebook",
+        "type": "object"
+      },
+      "TakeoutResponse": {
+        "properties": {
+          "notebooks": {
+            "items": {
+              "$ref": "#/components/schemas/TakeoutNotebook"
+            },
+            "title": "Notebooks",
+            "type": "array"
+          },
+          "notes": {
+            "title": "Notes",
+            "type": "integer"
+          },
+          "skipped": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Skipped",
+            "type": "array"
+          },
+          "sources": {
+            "title": "Sources",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "notebooks",
+          "sources",
+          "notes",
+          "skipped"
+        ],
+        "title": "TakeoutResponse",
+        "type": "object"
+      },
+      "TestResponse": {
+        "properties": {
+          "account": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account"
+          },
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ok"
+        ],
+        "title": "TestResponse",
         "type": "object"
       },
       "TransformationCreate": {
@@ -12420,6 +13503,578 @@
         ]
       }
     },
+    "/api/connector-syncs/{sync_id}": {
+      "delete": {
+        "description": "Stop syncing. Sources already added stay in the notebook.",
+        "operationId": "delete_notebook_sync_api_connector_syncs__sync_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sync_id",
+            "required": true,
+            "schema": {
+              "title": "Sync Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Notebook Sync",
+        "tags": [
+          "connectors"
+        ]
+      },
+      "put": {
+        "operationId": "update_notebook_sync_api_connector_syncs__sync_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sync_id",
+            "required": true,
+            "schema": {
+              "title": "Sync Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SyncUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SyncResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Notebook Sync",
+        "tags": [
+          "connectors"
+        ]
+      }
+    },
+    "/api/connector-syncs/{sync_id}/run": {
+      "post": {
+        "operationId": "run_notebook_sync_api_connector_syncs__sync_id__run_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sync_id",
+            "required": true,
+            "schema": {
+              "title": "Sync Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SyncRunResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Run Notebook Sync",
+        "tags": [
+          "connectors"
+        ]
+      }
+    },
+    "/api/connectors": {
+      "get": {
+        "operationId": "list_connectors_api_connectors_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ConnectorResponse"
+                  },
+                  "title": "Response List Connectors Api Connectors Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Connectors",
+        "tags": [
+          "connectors"
+        ]
+      },
+      "post": {
+        "operationId": "create_connector_api_connectors_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConnectorCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectorResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Connector",
+        "tags": [
+          "connectors"
+        ]
+      }
+    },
+    "/api/connectors/oauth/complete": {
+      "post": {
+        "description": "Exchange the code the provider sent back (state checked, single use).",
+        "operationId": "complete_oauth_api_connectors_oauth_complete_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OAuthCompleteRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OAuthCompleteResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Complete Oauth",
+        "tags": [
+          "connectors"
+        ]
+      }
+    },
+    "/api/connectors/types": {
+      "get": {
+        "description": "Every connector type with the fields its forms need.",
+        "operationId": "list_connector_types_api_connectors_types_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ConnectorTypeResponse"
+                  },
+                  "title": "Response List Connector Types Api Connectors Types Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Connector Types",
+        "tags": [
+          "connectors"
+        ]
+      }
+    },
+    "/api/connectors/{connector_id}": {
+      "delete": {
+        "description": "Delete a connector and its syncs. Sources already added stay.",
+        "operationId": "delete_connector_api_connectors__connector_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "connector_id",
+            "required": true,
+            "schema": {
+              "title": "Connector Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Connector",
+        "tags": [
+          "connectors"
+        ]
+      },
+      "get": {
+        "operationId": "get_connector_api_connectors__connector_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "connector_id",
+            "required": true,
+            "schema": {
+              "title": "Connector Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectorResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Connector",
+        "tags": [
+          "connectors"
+        ]
+      },
+      "put": {
+        "operationId": "update_connector_api_connectors__connector_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "connector_id",
+            "required": true,
+            "schema": {
+              "title": "Connector Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConnectorUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectorResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Connector",
+        "tags": [
+          "connectors"
+        ]
+      }
+    },
+    "/api/connectors/{connector_id}/browse": {
+      "get": {
+        "description": "What can be picked (folders, pages, repositories...) below ``parent``.",
+        "operationId": "browse_connector_api_connectors__connector_id__browse_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "connector_id",
+            "required": true,
+            "schema": {
+              "title": "Connector Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "parent",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 500,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Parent"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/RemoteEntryResponse"
+                  },
+                  "title": "Response Browse Connector Api Connectors  Connector Id  Browse Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Browse Connector",
+        "tags": [
+          "connectors"
+        ]
+      }
+    },
+    "/api/connectors/{connector_id}/oauth/start": {
+      "post": {
+        "description": "The provider's sign-in page for this connector's OAuth app.",
+        "operationId": "start_oauth_api_connectors__connector_id__oauth_start_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "connector_id",
+            "required": true,
+            "schema": {
+              "title": "Connector Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OAuthStartRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OAuthStartResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Start Oauth",
+        "tags": [
+          "connectors"
+        ]
+      }
+    },
+    "/api/connectors/{connector_id}/test": {
+      "post": {
+        "operationId": "test_connector_api_connectors__connector_id__test_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "connector_id",
+            "required": true,
+            "schema": {
+              "title": "Connector Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TestResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Test Connector",
+        "tags": [
+          "connectors"
+        ]
+      }
+    },
     "/api/credentials": {
       "get": {
         "description": "List all credentials, optionally filtered by provider.",
@@ -13576,6 +15231,108 @@
         "tags": [
           "health",
           "health"
+        ]
+      }
+    },
+    "/api/import/takeout": {
+      "post": {
+        "description": "Create notebooks, sources and notes from a NotebookLM / Gemini Notebook\nTakeout export. Sources are processed in the background as usual.",
+        "operationId": "import_google_takeout_api_import_takeout_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_import_google_takeout_api_import_takeout_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TakeoutResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Import Google Takeout",
+        "tags": [
+          "ingestion"
+        ]
+      }
+    },
+    "/api/ingestion/image-settings": {
+      "get": {
+        "operationId": "get_image_settings_api_ingestion_image_settings_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImageSettingsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Image Settings",
+        "tags": [
+          "ingestion"
+        ]
+      },
+      "put": {
+        "operationId": "update_image_settings_api_ingestion_image_settings_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImageSettingsUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImageSettingsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Image Settings",
+        "tags": [
+          "ingestion"
         ]
       }
     },
@@ -14943,6 +16700,198 @@
         ]
       }
     },
+    "/api/notebooks/{notebook_id}/check-updates": {
+      "post": {
+        "operationId": "check_notebook_updates_api_notebooks__notebook_id__check_updates_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "notebook_id",
+            "required": true,
+            "schema": {
+              "title": "Notebook Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Check Notebook Updates",
+        "tags": [
+          "ingestion"
+        ]
+      }
+    },
+    "/api/notebooks/{notebook_id}/connector-syncs": {
+      "get": {
+        "operationId": "list_notebook_syncs_api_notebooks__notebook_id__connector_syncs_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "notebook_id",
+            "required": true,
+            "schema": {
+              "title": "Notebook Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SyncResponse"
+                  },
+                  "title": "Response List Notebook Syncs Api Notebooks  Notebook Id  Connector Syncs Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Notebook Syncs",
+        "tags": [
+          "connectors"
+        ]
+      },
+      "post": {
+        "description": "Add from a connector: import the selection now and, if asked, keep it\nin sync.",
+        "operationId": "create_notebook_sync_api_notebooks__notebook_id__connector_syncs_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "notebook_id",
+            "required": true,
+            "schema": {
+              "title": "Notebook Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SyncCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SyncResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Notebook Sync",
+        "tags": [
+          "connectors"
+        ]
+      }
+    },
+    "/api/notebooks/{notebook_id}/crawl": {
+      "post": {
+        "description": "Crawl a site or section in the background and add what it finds.",
+        "operationId": "crawl_website_api_notebooks__notebook_id__crawl_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "notebook_id",
+            "required": true,
+            "schema": {
+              "title": "Notebook Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CrawlRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Crawl Website",
+        "tags": [
+          "ingestion"
+        ]
+      }
+    },
     "/api/notebooks/{notebook_id}/delete-preview": {
       "get": {
         "description": "Get a preview of what will be deleted when this notebook is deleted.",
@@ -15174,6 +17123,151 @@
         "summary": "Merge Notebook",
         "tags": [
           "organization"
+        ]
+      }
+    },
+    "/api/notebooks/{notebook_id}/paste": {
+      "post": {
+        "description": "Add pasted HTML or Markdown as a text source, keeping headings and links.",
+        "operationId": "paste_rich_content_api_notebooks__notebook_id__paste_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "notebook_id",
+            "required": true,
+            "schema": {
+              "title": "Notebook Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasteRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PasteResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Paste Rich Content",
+        "tags": [
+          "ingestion"
+        ]
+      }
+    },
+    "/api/notebooks/{notebook_id}/resync-policy": {
+      "get": {
+        "operationId": "get_resync_policy_api_notebooks__notebook_id__resync_policy_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "notebook_id",
+            "required": true,
+            "schema": {
+              "title": "Notebook Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResyncPolicyResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Resync Policy",
+        "tags": [
+          "ingestion"
+        ]
+      },
+      "put": {
+        "operationId": "set_resync_policy_api_notebooks__notebook_id__resync_policy_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "notebook_id",
+            "required": true,
+            "schema": {
+              "title": "Notebook Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResyncPolicyUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResyncPolicyResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Resync Policy",
+        "tags": [
+          "ingestion"
         ]
       }
     },
@@ -17265,6 +19359,49 @@
         ]
       }
     },
+    "/api/sources/{source_id}/check-updates": {
+      "post": {
+        "description": "Re-fetch the source from where it came from; update it in place if it\nchanged (same id, notes and citations kept).",
+        "operationId": "check_source_updates_api_sources__source_id__check_updates_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "source_id",
+            "required": true,
+            "schema": {
+              "title": "Source Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Check Source Updates",
+        "tags": [
+          "ingestion"
+        ]
+      }
+    },
     "/api/sources/{source_id}/download": {
       "get": {
         "description": "Download the original file associated with an uploaded source.",
@@ -17526,6 +19663,49 @@
         "summary": "Get Source Status",
         "tags": [
           "sources"
+        ]
+      }
+    },
+    "/api/sources/{source_id}/sync": {
+      "get": {
+        "description": "Where a source came from and when it was last checked for changes.",
+        "operationId": "get_source_sync_api_sources__source_id__sync_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "source_id",
+            "required": true,
+            "schema": {
+              "title": "Source Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourceSyncResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Source Sync",
+        "tags": [
+          "ingestion"
         ]
       }
     },

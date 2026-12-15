@@ -397,6 +397,17 @@ Open Notebook fetches pages on the server, from inside your network. A link you 
 - Engines that fetch elsewhere are unaffected: Jina and Firecrawl fetch from their own servers. A self-hosted Crawl4AI or Firecrawl fetches from wherever it runs, and only the first address is checked.
 - Feeds, Zotero attachments and search-service answers are size-limited while they download, so a huge or endlessly streaming response is cut off.
 
+### Connectors, website crawls and re-sync
+
+These fetch on your behalf too, and are off until you use them:
+
+- **Connectors** ([Connectors](../3-USER-GUIDE/connectors.md)) do nothing until you add one with credentials you created in that service. Tokens, OAuth client secrets and OAuth tokens are stored encrypted with `OPEN_NOTEBOOK_ENCRYPTION_KEY` and never returned by the API (only whether each one is set). The address of a self-hosted service (GitLab, Confluence, Paperless-ngx, GitHub Enterprise) goes through the same URL check as any address you type, and changing it requires entering the token again, so a stolen session cannot send a saved token to a server of its choosing. OAuth sign-in uses a single-use state that expires after 10 minutes, PKCE, and a redirect address that must end in `/settings/connectors/oauth`.
+- **Content inside connector items is never fetched.** Links in a Notion page, README, issue or Confluence page stay text. Pagination links a service hands back (Paperless `next`, Microsoft Graph `nextLink`) are followed only on that service's own host, and OneDrive download links must be on the public internet and get no token.
+- **The Obsidian connector** reads only inside `OPEN_NOTEBOOK_WATCH_DIRS`, with the same rules as folder feeds: real paths, no symbolic links, no hidden folders.
+- **A website crawl** stays on the start address's host, does not follow a redirect to another host, reads `robots.txt`, makes one request at a time (at least 0.5 s apart), and stops at 5 link hops and 200 pages of at most 5 MB each. When the start address is public, every page and redirect must be public as well.
+- **Checking a source for updates** fetches it again from where it came from, with the same rules as the first time: a feed item or a search result stays public-only.
+- Connector downloads are capped at 100 MB per file, imported text at 5 million characters, and a Google Takeout zip at 20,000 files and 2 GB unpacked; paths inside the zip that try to leave it are skipped.
+
 - Keep the image current: `docker compose pull && docker compose up -d`.
 - Back up `./notebook_data` and `./surreal_data`, and encrypt the backups if your sources are sensitive.
 

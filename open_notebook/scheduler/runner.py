@@ -35,6 +35,8 @@ MIN_INTERVAL_SECONDS = 5
 SCHEDULED_COMMANDS: Dict[str, tuple[str, str]] = {
     "watcher": ("run_watcher", "watcher_id"),
     "briefing": ("run_briefing", "briefing_id"),
+    "connector_sync": ("run_connector_sync", "sync_id"),
+    "resync": ("resync_notebook", "notebook_id"),
 }
 
 Dispatcher = Callable[[Dict[str, Any]], Awaitable[None]]

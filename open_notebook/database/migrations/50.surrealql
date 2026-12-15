@@ -1,0 +1,101 @@
+-- Migration 50: connectors and re-sync of changed sources (ADR-035)
+--
+-- connector       an account at an outside service (Google Drive, Notion,
+--                 GitHub...). `secret` holds its credentials as one encrypted
+--                 JSON string (the same encryption as provider credentials)
+--                 and is never returned by the API. `config` holds the
+--                 non-secret settings (base URL, vault folder).
+-- connector_sync  "these items of that connector go into this notebook":
+--                 the selection, the auto-sync interval and the outcome of
+--                 the last run.
+-- connector_item  one row per remote item a sync has imported, with the
+--                 version it had then. The unique (sync, external_id) index is
+--                 the de-duplication; a changed version means "re-sync".
+-- source_change   one row each time a re-sync replaced a source's text: the
+--                 character ranges of the old text that changed, so citations
+--                 pointing into them can be shown as possibly stale.
+--
+-- Fields added to source record where it came from (origin) and what it
+-- looked like when it was last fetched (content hash, ETag, Last-Modified,
+-- remote version), plus transcript segments with timestamps. notebook gains
+-- the re-sync policy.
+
+DEFINE TABLE IF NOT EXISTS connector SCHEMAFULL;
+DEFINE FIELD IF NOT EXISTS type ON TABLE connector TYPE string ASSERT $value IN ["google_drive", "notion", "github", "gitlab", "confluence", "paperless", "obsidian", "dropbox", "onedrive"];
+DEFINE FIELD IF NOT EXISTS name ON TABLE connector TYPE string;
+DEFINE FIELD IF NOT EXISTS config ON TABLE connector FLEXIBLE TYPE object DEFAULT {};
+DEFINE FIELD IF NOT EXISTS secret ON TABLE connector TYPE option<string>;
+DEFINE FIELD IF NOT EXISTS status ON TABLE connector TYPE string DEFAULT "new";
+DEFINE FIELD IF NOT EXISTS account ON TABLE connector TYPE option<string>;
+DEFINE FIELD IF NOT EXISTS last_sync_at ON TABLE connector TYPE option<datetime>;
+DEFINE FIELD IF NOT EXISTS last_error ON TABLE connector TYPE option<string>;
+DEFINE FIELD IF NOT EXISTS created_by ON TABLE connector TYPE option<string>;
+DEFINE FIELD IF NOT EXISTS created ON TABLE connector TYPE datetime DEFAULT time::now();
+DEFINE FIELD IF NOT EXISTS updated ON TABLE connector TYPE datetime DEFAULT time::now();
+
+DEFINE TABLE IF NOT EXISTS connector_sync SCHEMAFULL;
+DEFINE FIELD IF NOT EXISTS connector ON TABLE connector_sync TYPE record<connector>;
+DEFINE FIELD IF NOT EXISTS notebook ON TABLE connector_sync TYPE record<notebook>;
+DEFINE FIELD IF NOT EXISTS name ON TABLE connector_sync TYPE string;
+DEFINE FIELD IF NOT EXISTS selection ON TABLE connector_sync FLEXIBLE TYPE object DEFAULT {};
+DEFINE FIELD IF NOT EXISTS auto_sync ON TABLE connector_sync TYPE bool DEFAULT true;
+DEFINE FIELD IF NOT EXISTS interval_minutes ON TABLE connector_sync TYPE int DEFAULT 360;
+DEFINE FIELD IF NOT EXISTS max_items ON TABLE connector_sync TYPE int DEFAULT 50;
+DEFINE FIELD IF NOT EXISTS state ON TABLE connector_sync FLEXIBLE TYPE object DEFAULT {};
+DEFINE FIELD IF NOT EXISTS last_sync_at ON TABLE connector_sync TYPE option<datetime>;
+DEFINE FIELD IF NOT EXISTS last_status ON TABLE connector_sync TYPE string DEFAULT "never";
+DEFINE FIELD IF NOT EXISTS last_error ON TABLE connector_sync TYPE option<string>;
+DEFINE FIELD IF NOT EXISTS last_added ON TABLE connector_sync TYPE int DEFAULT 0;
+DEFINE FIELD IF NOT EXISTS last_updated ON TABLE connector_sync TYPE int DEFAULT 0;
+DEFINE FIELD IF NOT EXISTS total_added ON TABLE connector_sync TYPE int DEFAULT 0;
+DEFINE FIELD IF NOT EXISTS created_by ON TABLE connector_sync TYPE option<string>;
+DEFINE FIELD IF NOT EXISTS created ON TABLE connector_sync TYPE datetime DEFAULT time::now();
+DEFINE FIELD IF NOT EXISTS updated ON TABLE connector_sync TYPE datetime DEFAULT time::now();
+DEFINE INDEX IF NOT EXISTS idx_connector_sync_notebook ON TABLE connector_sync COLUMNS notebook;
+DEFINE INDEX IF NOT EXISTS idx_connector_sync_connector ON TABLE connector_sync COLUMNS connector;
+
+DEFINE TABLE IF NOT EXISTS connector_item SCHEMAFULL;
+DEFINE FIELD IF NOT EXISTS sync ON TABLE connector_item TYPE record<connector_sync>;
+DEFINE FIELD IF NOT EXISTS external_id ON TABLE connector_item TYPE string;
+DEFINE FIELD IF NOT EXISTS source ON TABLE connector_item TYPE option<record<source>>;
+DEFINE FIELD IF NOT EXISTS title ON TABLE connector_item TYPE option<string>;
+DEFINE FIELD IF NOT EXISTS version ON TABLE connector_item TYPE option<string>;
+DEFINE FIELD IF NOT EXISTS created ON TABLE connector_item TYPE datetime DEFAULT time::now();
+DEFINE FIELD IF NOT EXISTS updated ON TABLE connector_item TYPE datetime DEFAULT time::now();
+DEFINE INDEX IF NOT EXISTS idx_connector_item_unique ON TABLE connector_item COLUMNS sync, external_id UNIQUE;
+
+DEFINE TABLE IF NOT EXISTS source_change SCHEMAFULL;
+DEFINE FIELD IF NOT EXISTS source ON TABLE source_change TYPE record<source>;
+DEFINE FIELD IF NOT EXISTS old_hash ON TABLE source_change TYPE option<string>;
+DEFINE FIELD IF NOT EXISTS new_hash ON TABLE source_change TYPE option<string>;
+DEFINE FIELD IF NOT EXISTS changed_ranges ON TABLE source_change TYPE array<array<int>> DEFAULT [];
+DEFINE FIELD IF NOT EXISTS old_length ON TABLE source_change TYPE int DEFAULT 0;
+DEFINE FIELD IF NOT EXISTS new_length ON TABLE source_change TYPE int DEFAULT 0;
+DEFINE FIELD IF NOT EXISTS created ON TABLE source_change TYPE datetime DEFAULT time::now();
+DEFINE INDEX IF NOT EXISTS idx_source_change_source ON TABLE source_change COLUMNS source;
+
+DEFINE FIELD IF NOT EXISTS origin ON TABLE source FLEXIBLE TYPE option<object>;
+DEFINE FIELD IF NOT EXISTS content_hash ON TABLE source TYPE option<string>;
+DEFINE FIELD IF NOT EXISTS remote_etag ON TABLE source TYPE option<string>;
+DEFINE FIELD IF NOT EXISTS remote_last_modified ON TABLE source TYPE option<string>;
+DEFINE FIELD IF NOT EXISTS remote_hash ON TABLE source TYPE option<string>;
+DEFINE FIELD IF NOT EXISTS remote_version ON TABLE source TYPE option<string>;
+DEFINE FIELD IF NOT EXISTS last_checked_at ON TABLE source TYPE option<datetime>;
+DEFINE FIELD IF NOT EXISTS content_changed_at ON TABLE source TYPE option<datetime>;
+DEFINE FIELD IF NOT EXISTS check_status ON TABLE source TYPE option<string>;
+DEFINE FIELD IF NOT EXISTS transcript_segments ON TABLE source FLEXIBLE TYPE option<array<object>>;
+DEFINE FIELD IF NOT EXISTS created_by ON TABLE source TYPE option<string>;
+
+DEFINE FIELD IF NOT EXISTS resync_policy ON TABLE notebook TYPE option<string> ASSERT $value = NONE OR $value IN ["off", "daily", "weekly"];
+
+DEFINE EVENT IF NOT EXISTS source_change_cleanup ON TABLE source WHEN $event = "DELETE" THEN (
+    DELETE source_change WHERE source = $before.id
+);
+
+DEFINE EVENT IF NOT EXISTS connector_sync_cleanup ON TABLE notebook WHEN $event = "DELETE" THEN {
+    LET $syncs = (SELECT VALUE id FROM connector_sync WHERE notebook = $before.id);
+    DELETE schedule WHERE target IN $syncs.map(|$s| <string> $s);
+    DELETE connector_item WHERE $syncs CONTAINS sync;
+    DELETE connector_sync WHERE notebook = $before.id;
+    DELETE schedule WHERE kind = "resync" AND target = <string> $before.id;
+};

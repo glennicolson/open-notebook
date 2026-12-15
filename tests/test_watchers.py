@@ -538,6 +538,7 @@ def recording_ingest(log, fail_on=None):
         content=None,
         title=None,
         public_only=False,
+        origin=None,
     ):
         if fail_on and url and fail_on in url:
             raise InvalidInputError("extraction service refused the link")
@@ -547,6 +548,7 @@ def recording_ingest(log, fail_on=None):
                 "url": url,
                 "file_path": file_path,
                 "title": title,
+                "origin": origin,
             }
         )
         return f"source:s{len(log)}"

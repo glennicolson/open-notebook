@@ -67,7 +67,9 @@ from api.routers import (
 )
 from api.routers import backup as backup_router
 from api.routers import commands as commands_router
+from api.routers import connectors as connectors_router
 from api.routers import health as health_router
+from api.routers import ingestion as ingestion_router
 from api.routers import library_chat as library_chat_router
 from api.routers import organization as organization_router
 from api.routers import portability as portability_router
@@ -594,6 +596,9 @@ app.include_router(backup_router.router, prefix="/api", tags=["backup"])
 app.include_router(library_chat_router.router, prefix="/api", tags=["library-chat"])
 app.include_router(organization_router.router, prefix="/api", tags=["organization"])
 app.include_router(portability_router.router, prefix="/api", tags=["portability"])
+# sources batch: connectors, crawl, paste, Takeout import, re-sync
+app.include_router(connectors_router.router, prefix="/api", tags=["connectors"])
+app.include_router(ingestion_router.router, prefix="/api", tags=["ingestion"])
 
 
 @app.get("/")

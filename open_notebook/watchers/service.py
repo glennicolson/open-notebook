@@ -282,11 +282,25 @@ def _feed_host(watcher: Dict[str, Any]) -> Optional[str]:
     return host_from_url(str((watcher.get("config") or {}).get("url") or ""))
 
 
+def _item_origin(watcher: Optional[Dict[str, Any]], item: WatchItem) -> Dict[str, Any]:
+    """Where a feed item came from, stored on its source for re-sync."""
+    kind = str((watcher or {}).get("kind") or "rss")
+    origin: Dict[str, Any] = {
+        "kind": {"rss": "feed"}.get(kind, kind),
+        "watcher": str((watcher or {}).get("id") or ""),
+        "external_id": item.external_id,
+    }
+    if item.url:
+        origin["url"] = item.url
+    return origin
+
+
 async def _add_item(
     notebook_id: str,
     item: WatchItem,
     ingest: Ingest,
     feed_host: Optional[str] = None,
+    watcher: Optional[Dict[str, Any]] = None,
 ) -> str:
     """Add one item. Its link must be public unless it is on the feed's own host.
 
@@ -294,16 +308,25 @@ async def _add_item(
     network (they chose that host) may link to pages on that same host; any
     other link must point at the public internet.
     """
+    origin = _item_origin(watcher, item)
     if item.fetch is not None:
         file_path = await item.fetch()
         if file_path:
-            return await ingest(notebook_id, file_path=file_path, title=item.title)
+            return await ingest(
+                notebook_id, file_path=file_path, title=item.title, origin=origin
+            )
     if item.url:
         if feed_host and host_from_url(item.url) == feed_host:
-            return await ingest(notebook_id, url=item.url, title=item.title)
+            return await ingest(
+                notebook_id, url=item.url, title=item.title, origin=origin
+            )
         await require_public_link(item.url)
         return await ingest(
-            notebook_id, url=item.url, title=item.title, public_only=True
+            notebook_id,
+            url=item.url,
+            title=item.title,
+            public_only=True,
+            origin=origin,
         )
     raise InvalidInputError("The item has no file and no link")
 
@@ -351,7 +374,7 @@ async def run_watcher(
                     continue
                 try:
                     source_id = await _add_item(
-                        notebook_id, item, ingest, _feed_host(watcher)
+                        notebook_id, item, ingest, _feed_host(watcher), watcher
                     )
                 except LinkNotAllowedError as e:
                     # Permanent: keep the item marked as handled, so the feed

@@ -1,0 +1,7 @@
+{
+  "title": "Climate research",
+  "sources": [
+    {"title": "Example report", "url": "https://report.example.org/ar6"},
+    {"title": "Not a link", "url": "file:///etc/passwd"}
+  ]
+}

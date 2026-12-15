@@ -1,0 +1,25 @@
+-- Migration 50 rollback: remove connectors and the re-sync fields
+
+REMOVE EVENT IF EXISTS connector_sync_cleanup ON TABLE notebook;
+REMOVE EVENT IF EXISTS source_change_cleanup ON TABLE source;
+
+DELETE schedule WHERE kind IN ["connector_sync", "resync"];
+
+REMOVE FIELD IF EXISTS resync_policy ON TABLE notebook;
+
+REMOVE FIELD IF EXISTS created_by ON TABLE source;
+REMOVE FIELD IF EXISTS transcript_segments ON TABLE source;
+REMOVE FIELD IF EXISTS check_status ON TABLE source;
+REMOVE FIELD IF EXISTS content_changed_at ON TABLE source;
+REMOVE FIELD IF EXISTS last_checked_at ON TABLE source;
+REMOVE FIELD IF EXISTS remote_version ON TABLE source;
+REMOVE FIELD IF EXISTS remote_hash ON TABLE source;
+REMOVE FIELD IF EXISTS remote_last_modified ON TABLE source;
+REMOVE FIELD IF EXISTS remote_etag ON TABLE source;
+REMOVE FIELD IF EXISTS content_hash ON TABLE source;
+REMOVE FIELD IF EXISTS origin ON TABLE source;
+
+REMOVE TABLE IF EXISTS source_change;
+REMOVE TABLE IF EXISTS connector_item;
+REMOVE TABLE IF EXISTS connector_sync;
+REMOVE TABLE IF EXISTS connector;

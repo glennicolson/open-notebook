@@ -1,0 +1,35 @@
+-- Migration 51: chunk types (ADR-036)
+--
+-- Tables and figures with their captions are embedded as chunks of their own
+-- (see open_notebook/utils/structured_chunks.py). chunk_type says which kind
+-- a chunk is: "text", "table" or "figure". Rows written before this
+-- migration have no value and count as "text".
+--
+-- fn::chunk_search is vector search over source chunks restricted to some
+-- chunk types. It is a new function, so fn::vector_search keeps its
+-- signature and behavior.
+
+DEFINE FIELD IF NOT EXISTS chunk_type ON TABLE source_embedding TYPE option<string>;
+DEFINE INDEX IF NOT EXISTS idx_source_embedding_chunk_type ON TABLE source_embedding FIELDS chunk_type;
+
+DEFINE FUNCTION IF NOT EXISTS fn::chunk_search($query: array<float>, $match_count: int, $chunk_types: array<string>, $min_similarity: float, $notebook_ids: option<array<record<notebook>>>) {
+    let $scoped = $notebook_ids != NONE AND array::len($notebook_ids) > 0;
+    let $scoped_sources = IF $scoped { (SELECT VALUE in FROM reference WHERE out IN $notebook_ids) } ELSE { [] };
+    let $wants_text = $chunk_types CONTAINS "text";
+    RETURN (
+        SELECT
+            id,
+            source.id as parent_id,
+            source.title as title,
+            content,
+            (chunk_type OR "text") as chunk_type,
+            vector::similarity::cosine(embedding, $query) as similarity
+        FROM source_embedding
+        WHERE embedding != none AND array::len(embedding) = array::len($query)
+          AND ((chunk_type != NONE AND $chunk_types CONTAINS chunk_type) OR (chunk_type = NONE AND $wants_text))
+          AND vector::similarity::cosine(embedding, $query) >= $min_similarity
+          AND (!$scoped OR source IN $scoped_sources)
+        ORDER BY similarity DESC
+        LIMIT $match_count
+    );
+};

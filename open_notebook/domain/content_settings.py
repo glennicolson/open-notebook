@@ -66,6 +66,21 @@ class ContentSettings(RecordModel):
             "or Docling's default prompt."
         ),
     )
+    # Image sources without Docling (open_notebook/extraction/images.py).
+    image_description_model: Optional[str] = Field(
+        None,
+        description=(
+            "Vision-capable language model (model record id) that transcribes "
+            "and describes uploaded images. Unset: local OCR only."
+        ),
+    )
+    image_local_ocr: Optional[bool] = Field(
+        True,
+        description=(
+            "Read the text in uploaded images with the local OCR library when "
+            "it is installed (the 'ocr' extra)."
+        ),
+    )
     youtube_preferred_languages: Optional[List[str]] = Field(
         ["en", "pt", "es", "de", "nl", "en-GB", "fr", "hi", "ja", "zh-CN", "zh-TW"],
         description="Preferred languages for YouTube transcripts",
