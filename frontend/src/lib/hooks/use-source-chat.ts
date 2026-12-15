@@ -13,6 +13,7 @@ import {
   CreateSourceChatSessionRequest,
   UpdateSourceChatSessionRequest
 } from '@/lib/types/api'
+import type { SendTurnExtras } from '@/lib/types/chat-turn'
 
 export function useSourceChat(sourceId: string) {
   const { t } = useTranslation()
@@ -108,7 +109,7 @@ export function useSourceChat(sourceId: string) {
   })
 
   // Send message with streaming
-  const sendMessage = useCallback(async (message: string, modelOverride?: string) => {
+  const sendMessage = useCallback(async (message: string, modelOverride?: string, extras?: SendTurnExtras) => {
     // Mark streaming before any await (including session creation) so the
     // composer and session switcher stay disabled for the whole send (#1597).
     streamingRef.current = true
@@ -141,9 +142,19 @@ export function useSourceChat(sourceId: string) {
       }
       setMessages(prev => [...prev, userMessage])
 
+      // Source chat takes length, style and documents-only; it has no web
+      // search or images.
+      const chosen = extras?.options
       const response = await sourceChatApi.sendMessage(sourceId, sessionId, {
         message,
-        model_override: modelOverride
+        model_override: modelOverride,
+        ...(chosen && {
+          options: {
+            response_length: chosen.response_length,
+            response_style: chosen.response_style,
+            documents_only: chosen.documents_only,
+          },
+        }),
       })
 
       if (!response) {
@@ -180,7 +191,8 @@ export function useSourceChat(sourceId: string) {
                     id: `ai-${Date.now()}`,
                     type: 'ai',
                     content: data.content || '',
-                    timestamp: new Date().toISOString()
+                    timestamp: new Date().toISOString(),
+                    meta: data.meta ?? null
                   }
                   setMessages(prev => [...prev, aiMessage!])
                 } else {

@@ -21,10 +21,32 @@ When a user asks you a question, analyze the source content and available insigh
 {% endif %}
 {% endif %}
 
+{% if instructions %}
+# CUSTOM INSTRUCTIONS
+
+The user set these instructions for chat. Follow them unless they conflict with the citing rules below:
+
+{{instructions}}
+{% endif %}
+
 {% if context %}
 # SOURCE CONTEXT
 
 {{ context }}
+{% endif %}
+
+{% if documents_only %}
+# DOCUMENTS-ONLY MODE
+
+Answer ONLY from the SOURCE CONTEXT above. Do not use your general knowledge. If the source does not contain the answer, say plainly that the answer is not in this source, and, if useful, say what the source does cover. Never guess.
+{% endif %}
+
+{% if length_instruction or style_instruction %}
+# ANSWER FORMAT
+
+{% if length_instruction %}- {{length_instruction}}
+{% endif %}{% if style_instruction %}- {{style_instruction}}
+{% endif %}
 {% endif %}
 
 # MATH FORMATTING

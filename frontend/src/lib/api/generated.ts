@@ -10515,6 +10515,8 @@ export interface components {
              * @description Optional model override for this message
              */
             model_override?: string | null;
+            /** @description Answer length, style and documents-only mode */
+            options?: components["schemas"]["SourceTurnOptions"] | null;
         };
         /** SentenceVerdict */
         SentenceVerdict: {
@@ -10896,6 +10898,29 @@ export interface components {
             speaker?: string | null;
             /** Timestamp */
             timestamp?: number | null;
+        };
+        /**
+         * SourceTurnOptions
+         * @description Per-message options from the source chat composer (ADR-031).
+         */
+        SourceTurnOptions: {
+            /**
+             * Documents Only
+             * @description Answer only from the source; null follows the chat settings
+             */
+            documents_only?: boolean | null;
+            /**
+             * Response Length
+             * @default normal
+             * @enum {string}
+             */
+            response_length?: "short" | "normal" | "long";
+            /**
+             * Response Style
+             * @default plain
+             * @enum {string}
+             */
+            response_style?: "plain" | "academic" | "eli5" | "bullets";
         };
         /** SourceUpdate */
         SourceUpdate: {
@@ -11464,6 +11489,8 @@ export interface components {
          * @description Per-message options from the chat composer.
          */
         TurnOptions: {
+            /** Documents Only */
+            documents_only?: boolean | null;
             /** Images */
             images?: string[];
             /**

@@ -141,6 +141,8 @@ export interface SourceChatMessage {
   type: 'human' | 'ai'
   content: string
   timestamp?: string
+  /** Answers: thinking and the answer settings used (ADR-031). */
+  meta?: ChatTurnMeta | null
 }
 
 export interface SourceChatContextIndicator {
@@ -168,6 +170,8 @@ export interface UpdateSourceChatSessionRequest {
 export interface SendMessageRequest {
   message: string
   model_override?: string
+  /** Answer length, style and documents-only mode for this message. */
+  options?: Pick<ChatTurnOptions, 'response_length' | 'response_style' | 'documents_only'>
 }
 
 export interface SourceChatStreamEvent {

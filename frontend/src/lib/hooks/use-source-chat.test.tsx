@@ -167,4 +167,37 @@ describe('useSourceChat', () => {
 
     expect(result.current.isStreaming).toBe(false)
   })
+
+  it('sends the composer options and keeps the answer metadata', async () => {
+    vi.mocked(sourceChatApi.listSessions).mockResolvedValue([])
+    vi.mocked(sourceChatApi.createSession).mockResolvedValue(session)
+    vi.mocked(sourceChatApi.getSession).mockReturnValue(new Promise(() => {}))
+    const meta = { thinking: 'Read the abstract.', response: { length: 'short', documents_only: true } }
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(
+          new TextEncoder().encode(`data: ${JSON.stringify({ type: 'ai_message', content: 'Tides.', meta })}\n\n`)
+        )
+        controller.close()
+      },
+    })
+    vi.mocked(sourceChatApi.sendMessage).mockResolvedValue(stream)
+
+    const { result } = renderHook(() => useSourceChat('source:xyz'), { wrapper })
+    await waitFor(() => expect(sourceChatApi.listSessions).toHaveBeenCalled())
+
+    await act(async () => {
+      await result.current.sendMessage('What is it about?', undefined, {
+        options: { response_length: 'short', response_style: 'bullets', documents_only: true, web_search: true },
+      })
+    })
+
+    expect(sourceChatApi.sendMessage).toHaveBeenCalledWith('source:xyz', session.id, {
+      message: 'What is it about?',
+      model_override: undefined,
+      options: { response_length: 'short', response_style: 'bullets', documents_only: true },
+    })
+    const answer = result.current.messages.find(m => m.type === 'ai')
+    expect(answer?.meta).toEqual(meta)
+  })
 })

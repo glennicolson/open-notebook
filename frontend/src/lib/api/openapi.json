@@ -12821,6 +12821,17 @@
             ],
             "description": "Optional model override for this message",
             "title": "Model Override"
+          },
+          "options": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SourceTurnOptions"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Answer length, style and documents-only mode"
           }
         },
         "required": [
@@ -13962,6 +13973,46 @@
           "source_id"
         ],
         "title": "SourceTimingResponse",
+        "type": "object"
+      },
+      "SourceTurnOptions": {
+        "description": "Per-message options from the source chat composer (ADR-031).",
+        "properties": {
+          "documents_only": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Answer only from the source; null follows the chat settings",
+            "title": "Documents Only"
+          },
+          "response_length": {
+            "default": "normal",
+            "enum": [
+              "short",
+              "normal",
+              "long"
+            ],
+            "title": "Response Length",
+            "type": "string"
+          },
+          "response_style": {
+            "default": "plain",
+            "enum": [
+              "plain",
+              "academic",
+              "eli5",
+              "bullets"
+            ],
+            "title": "Response Style",
+            "type": "string"
+          }
+        },
+        "title": "SourceTurnOptions",
         "type": "object"
       },
       "SourceUpdate": {
@@ -15361,6 +15412,17 @@
       "TurnOptions": {
         "description": "Per-message options from the chat composer.",
         "properties": {
+          "documents_only": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Documents Only"
+          },
           "images": {
             "items": {
               "type": "string"

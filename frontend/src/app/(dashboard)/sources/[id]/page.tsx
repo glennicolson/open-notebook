@@ -10,6 +10,7 @@ import { useNavigation } from '@/lib/hooks/use-navigation'
 import { SourceDetailContent } from '@/components/sources/SourceDetailContent'
 import { useTranslation } from '@/lib/hooks/use-translation'
 import { useAnswerVerifications } from '@/lib/hooks/use-citation-verification'
+import { useChatSettings } from '@/lib/hooks/use-chat-settings'
 
 export default function SourceDetailPage() {
   const router = useRouter()
@@ -20,6 +21,9 @@ export default function SourceDetailPage() {
 
   // Initialize source chat
   const chat = useSourceChat(sourceId)
+  // Source chat has no notebook settings: documents-only starts from the
+  // global chat default and can be switched per message.
+  const { data: chatSettings } = useChatSettings()
   const verificationScope = useMemo(
     () => ({ sessionId: chat.currentSessionId, sourceId }),
     [chat.currentSessionId, sourceId]
@@ -64,7 +68,11 @@ export default function SourceDetailPage() {
             messages={chat.messages}
             isStreaming={chat.isStreaming}
             contextIndicators={chat.contextIndicators}
-            onSendMessage={(message, model) => chat.sendMessage(message, model)}
+            onSendMessage={(message, model, extras) => chat.sendMessage(message, model, extras)}
+            composerOptions={{
+              documentsOnly: true,
+              documentsOnlyDefault: chatSettings?.documents_only ?? false,
+            }}
             modelOverride={chat.currentSession?.model_override}
             onModelChange={(model) => {
               if (chat.currentSessionId) {

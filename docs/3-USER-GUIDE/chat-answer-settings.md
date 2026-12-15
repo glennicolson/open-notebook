@@ -47,6 +47,10 @@ Under the message box:
 
 Length, style and web search stay set for the next messages; images go with one message.
 
+## Source chat
+
+[Source chat](chat-effectively.md#source-chat) offers **Length** and **Style** under the message box too, plus an **Only from the sources** switch: source chat has no notebook settings, so documents-only mode is set there, per conversation, starting from the global default in Settings → Chat. The global **custom instructions** (or preset) apply as well. The **Thinking** of a reasoning model is kept and shown under the answer as in notebook chat. Source chat always sends the source whole (no retrieval modes) and has no web search or images.
+
 ## What you see under an answer
 
 - **Low relevance warning**: shown when nothing related was found, or the best passage scores below 30%. The answer may then rely on weak context: rephrase, tick other sources or lower the threshold.

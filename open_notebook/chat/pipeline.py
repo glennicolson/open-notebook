@@ -70,6 +70,8 @@ class TurnOptions(BaseModel):
     web_search: bool = False
     images: List[str] = Field(default_factory=list, max_length=4)
     retrieval_mode: Optional[Literal["auto", "full", "hybrid", "graph"]] = None
+    # None follows the chat settings; source chat offers it per message.
+    documents_only: Optional[bool] = None
 
 
 class PreparedTurn(BaseModel):
@@ -242,6 +244,34 @@ async def _web(question: str) -> tuple[List[Dict[str, Any]], str, Optional[str]]
         return [], "", "web_failed"
 
 
+def answer_format(
+    options: TurnOptions, settings: EffectiveChatSettings
+) -> tuple[Dict[str, Any], Dict[str, Any]]:
+    """Prompt extras for how to answer, and the `response` entry of `meta`.
+
+    Shared by notebook, Library and source chat: custom instructions, the
+    documents-only rule (the message's choice over the settings), and the
+    answer length and style.
+    """
+    documents_only = (
+        settings.documents_only
+        if options.documents_only is None
+        else options.documents_only
+    )
+    prompt = {
+        "instructions": settings.instructions,
+        "documents_only": documents_only,
+        "length_instruction": LENGTH_INSTRUCTIONS.get(options.response_length, ""),
+        "style_instruction": STYLE_INSTRUCTIONS.get(options.response_style, ""),
+    }
+    response = {
+        "length": options.response_length,
+        "style": options.response_style,
+        "documents_only": documents_only,
+    }
+    return prompt, response
+
+
 async def prepare_turn(
     *,
     question: str,
@@ -258,20 +288,14 @@ async def prepare_turn(
     context = dict(context or {})
     settings = await effective_settings(notebook_id)
     meta: Dict[str, Any] = {"notices": []}
+    answer_prompt, response = answer_format(options, settings)
     prompt: Dict[str, Any] = {
-        "instructions": settings.instructions,
-        "documents_only": settings.documents_only,
-        "length_instruction": LENGTH_INSTRUCTIONS.get(options.response_length, ""),
-        "style_instruction": STYLE_INSTRUCTIONS.get(options.response_style, ""),
+        **answer_prompt,
         "memories": [],
         "web_context": "",
         "graph_facts": [],
     }
-    meta["response"] = {
-        "length": options.response_length,
-        "style": options.response_style,
-        "documents_only": settings.documents_only,
-    }
+    meta["response"] = response
 
     # Images are checked first: a refusal must come before any work is done.
     images: List[Any] = []

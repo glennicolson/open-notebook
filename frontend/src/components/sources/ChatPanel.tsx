@@ -34,6 +34,18 @@ import type { ChatTurnMeta, ChatTurnOptions, SendTurnExtras } from '@/lib/types/
 import { AnswerDetails, hasAnswerDetails } from '@/components/chat/AnswerDetails'
 import { ComposerOptions, useImageAttachments } from '@/components/chat/ComposerOptions'
 
+/**
+ * Which per-message controls the composer offers: length and style always;
+ * web search, images and documents-only where the chat supports them.
+ */
+export interface ComposerFeatures {
+  web?: boolean
+  images?: boolean
+  documentsOnly?: boolean
+  /** Documents-only before the user changes it (the chat settings). */
+  documentsOnlyDefault?: boolean
+}
+
 /** A chat message, with the turn metadata notebook and Library Chat store. */
 export type ChatPanelMessage = SourceChatMessage & { meta?: ChatTurnMeta | null }
 
@@ -56,7 +68,7 @@ interface ChatPanelProps {
   /** Edit and resend the last question; shows an Edit control on it. */
   allowEditLastQuestion?: boolean
   /** Per-message composer options (length, style, web search, images). */
-  composerOptions?: { web?: boolean; images?: boolean }
+  composerOptions?: ComposerFeatures
   /** Extra controls in the header (export, chat settings). */
   headerActions?: ReactNode
   /** Stops the in-flight answer; renders a Stop control when provided. */
@@ -304,7 +316,7 @@ export function ChatPanel({
 // re-render this small component instead of the whole message history.
 interface ChatComposerProps {
   onSendMessage: (message: string, modelOverride?: string, extras?: SendTurnExtras) => Promise<boolean>
-  composerOptions?: { web?: boolean; images?: boolean }
+  composerOptions?: ComposerFeatures
   /** Stops the in-flight answer; renders a Stop control when provided. */
   onStop?: () => void
   isStreaming: boolean
@@ -419,6 +431,8 @@ function ChatComposer({
           onChange={setOptions}
           allowWeb={composerOptions.web}
           allowImages={composerOptions.images}
+          allowDocumentsOnly={composerOptions.documentsOnly}
+          documentsOnlyDefault={composerOptions.documentsOnlyDefault}
         />
       )}
 

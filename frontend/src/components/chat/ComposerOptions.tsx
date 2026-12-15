@@ -1,7 +1,7 @@
 'use client'
 
 import { useRef } from 'react'
-import { Globe, ImagePlus, X } from 'lucide-react'
+import { BookLock, Globe, ImagePlus, X } from 'lucide-react'
 import { toast } from 'sonner'
 
 import { Button } from '@/components/ui/button'
@@ -24,6 +24,10 @@ interface ComposerOptionsProps {
   allowWeb?: boolean
   /** Offer image attachments. */
   allowImages?: boolean
+  /** Offer documents-only mode per message (source chat, which has no notebook settings). */
+  allowDocumentsOnly?: boolean
+  /** What documents-only is when the message leaves it unset (the chat settings). */
+  documentsOnlyDefault?: boolean
 }
 
 /**
@@ -63,11 +67,14 @@ export function ComposerOptions({
   disabled = false,
   allowWeb = true,
   allowImages = true,
+  allowDocumentsOnly = false,
+  documentsOnlyDefault = false,
 }: ComposerOptionsProps) {
   const { t } = useTranslation()
   const fileInput = useRef<HTMLInputElement>(null)
   const attach = useImageAttachments(options, onChange)
   const images = options.images ?? []
+  const documentsOnly = options.documents_only ?? documentsOnlyDefault
 
   return (
     <div className="space-y-2">
@@ -131,6 +138,21 @@ export function ComposerOptions({
             <SelectItem value="bullets">{t('chatFeatures.composer.styleBullets')}</SelectItem>
           </SelectContent>
         </Select>
+        {allowDocumentsOnly && (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className={cn('h-7 gap-1 px-2 text-xs', documentsOnly && 'border-teal bg-teal-tint text-teal')}
+            aria-pressed={documentsOnly}
+            onClick={() => onChange({ ...options, documents_only: !documentsOnly })}
+            disabled={disabled}
+            title={t('chatFeatures.notebookSettings.documentsOnlyHint')}
+          >
+            <BookLock className="h-3.5 w-3.5" aria-hidden />
+            {t('chatFeatures.notebookSettings.documentsOnlyOn')}
+          </Button>
+        )}
         {allowWeb && (
           <Button
             type="button"

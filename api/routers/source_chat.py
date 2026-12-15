@@ -17,12 +17,20 @@ from api.routers._chat_shared import (
     get_source_or_404,
     get_verified_source_session,
 )
+from open_notebook.chat.pipeline import (
+    ResponseLength,
+    ResponseStyle,
+    TurnOptions,
+    answer_format,
+)
+from open_notebook.chat.settings import effective_settings
 from open_notebook.database.repository import ensure_record_id, repo_query
 from open_notebook.domain.notebook import ChatSession
 from open_notebook.exceptions import (
     NotFoundError,
     OpenNotebookError,
 )
+from open_notebook.graphs.chat import META_KEY
 from open_notebook.graphs.source_chat import source_chat_graph as source_chat_graph
 from open_notebook.utils.graph_utils import (
     ainvoke_chat_turn,
@@ -83,11 +91,46 @@ class SourceChatSessionWithMessagesResponse(SourceChatSessionResponse):
     )
 
 
+class SourceTurnOptions(BaseModel):
+    """Per-message options from the source chat composer (ADR-031)."""
+
+    response_length: ResponseLength = "normal"
+    response_style: ResponseStyle = "plain"
+    documents_only: Optional[bool] = Field(
+        None,
+        description="Answer only from the source; null follows the chat settings",
+    )
+
+
 class SendMessageRequest(BaseModel):
     message: str = Field(..., description="User message content")
     model_override: Optional[str] = Field(
         None, description="Optional model override for this message"
     )
+    options: Optional[SourceTurnOptions] = Field(
+        None, description="Answer length, style and documents-only mode"
+    )
+
+
+async def source_turn_extras(
+    options: Optional[SourceTurnOptions],
+) -> tuple[dict, dict]:
+    """Prompt extras and answer metadata for a source chat turn.
+
+    Source chat has no notebook, so the global chat settings apply (custom
+    instructions, documents-only default), with the message's own choices.
+    """
+    chosen = options or SourceTurnOptions()
+    settings = await effective_settings(None)
+    prompt, response = answer_format(
+        TurnOptions(
+            response_length=chosen.response_length,
+            response_style=chosen.response_style,
+            documents_only=chosen.documents_only,
+        ),
+        settings,
+    )
+    return prompt, {"response": response}
 
 
 @router.post(
@@ -347,7 +390,11 @@ async def delete_source_chat_session(
 
 
 async def stream_source_chat_response(
-    session_id: str, source_id: str, message: str, model_override: Optional[str] = None
+    session_id: str,
+    source_id: str,
+    message: str,
+    model_override: Optional[str] = None,
+    options: Optional[SourceTurnOptions] = None,
 ) -> AsyncGenerator[str, None]:
     """Stream the source chat response as Server-Sent Events."""
     try:
@@ -361,6 +408,9 @@ async def stream_source_chat_response(
         state_values["messages"] = state_values.get("messages", [])
         state_values["source_id"] = source_id
         state_values["model_override"] = model_override
+        prompt_extras, turn_meta = await source_turn_extras(options)
+        state_values["prompt_extras"] = prompt_extras
+        state_values["turn_meta"] = turn_meta
 
         # Add user message to state
         # Explicit id so a failed turn can remove it from the checkpoint.
@@ -389,10 +439,13 @@ async def stream_source_chat_response(
         if result.get("messages"):
             msg = result["messages"][-1]
             if getattr(msg, "type", None) == "ai":
+                extra = getattr(msg, "additional_kwargs", None) or {}
                 ai_event = {
                     "type": "ai_message",
                     "content": msg.content if hasattr(msg, "content") else str(msg),
                     "timestamp": None,
+                    # Thinking and the answer settings used, as stored.
+                    "meta": extra.get(META_KEY),
                 }
                 yield f"data: {json.dumps(ai_event)}\n\n"
 
@@ -456,6 +509,7 @@ async def send_message_to_source_chat(
                 source_id=full_source_id,
                 message=request.message,
                 model_override=model_override,
+                options=request.options,
             ),
             media_type="text/event-stream",
             headers={

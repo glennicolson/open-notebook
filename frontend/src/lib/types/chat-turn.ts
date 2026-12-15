@@ -77,6 +77,8 @@ export interface ChatTurnOptions {
   response_length?: ResponseLength
   response_style?: ResponseStyle
   web_search?: boolean
+  /** Answer only from the documents; unset follows the chat settings (source chat). */
+  documents_only?: boolean
   /** Image data URLs (PNG, JPEG, WebP, GIF), at most 4. */
   images?: string[]
 }

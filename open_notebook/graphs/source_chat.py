@@ -10,14 +10,14 @@ from typing_extensions import TypedDict
 from open_notebook.ai.provision import provision_langchain_model
 from open_notebook.domain.notebook import Source, SourceInsight
 from open_notebook.exceptions import IncompleteGenerationError, OpenNotebookError
-from open_notebook.utils import clean_thinking_content
+from open_notebook.graphs.chat import MAX_THINKING_CHARS, META_KEY, extract_reasoning
 from open_notebook.utils.checkpointing import chat_checkpointer
 from open_notebook.utils.context_builder import (
     build_source_context,
     format_source_context,
 )
 from open_notebook.utils.error_classifier import classify_error
-from open_notebook.utils.text_utils import extract_text_content
+from open_notebook.utils.text_utils import extract_text_content, parse_thinking_content
 
 
 class SourceChatState(TypedDict):
@@ -28,6 +28,12 @@ class SourceChatState(TypedDict):
     context: Optional[str]
     model_override: Optional[str]
     context_indicators: Optional[Dict[str, List[str]]]
+    # How to answer (open_notebook/chat/pipeline.py answer_format): custom
+    # instructions, documents_only, length and style instructions.
+    prompt_extras: Optional[dict]
+    # Stored with the answer as `additional_kwargs["on_meta"]`, like notebook
+    # chat: the answer settings used and the model's reasoning.
+    turn_meta: Optional[dict]
 
 
 def _source_content_is_available(
@@ -117,6 +123,7 @@ async def _call_model_with_source_context_inner(
         "insights": [insight.model_dump() for insight in insights] if insights else [],
         "context": formatted_context,
         "context_indicators": context_indicators,
+        **(state.get("prompt_extras") or {}),
     }
 
     # Apply the source_chat prompt template
@@ -136,9 +143,14 @@ async def _call_model_with_source_context_inner(
 
     ai_message = await model.ainvoke(payload)
 
-    # Clean thinking content from AI response (e.g., <think>...</think> tags)
+    # Separate the reasoning (<think>…</think>, thinking content blocks,
+    # `reasoning_content`) from the answer, as notebook chat does: the answer
+    # is the message content, the reasoning goes into its metadata.
     content = extract_text_content(ai_message.content)
-    cleaned_content = clean_thinking_content(content)
+    thinking, cleaned_content = parse_thinking_content(content)
+    thinking = "\n\n".join(
+        part for part in (extract_reasoning(ai_message), thinking) if part
+    ).strip()
     if not cleaned_content.strip():
         # Raising inside the node keeps LangGraph from checkpointing a blank
         # AI message that would be replayed as context later.
@@ -146,7 +158,16 @@ async def _call_model_with_source_context_inner(
             "The model returned an empty response. Try again, or pick a "
             "different model if this keeps happening."
         )
-    cleaned_message = ai_message.model_copy(update={"content": cleaned_content})
+    meta = dict(state.get("turn_meta") or {})
+    if thinking:
+        meta["thinking"] = thinking[:MAX_THINKING_CHARS]
+    extra = dict(getattr(ai_message, "additional_kwargs", None) or {})
+    extra.pop("reasoning_content", None)
+    if meta:
+        extra[META_KEY] = meta
+    cleaned_message = ai_message.model_copy(
+        update={"content": cleaned_content, "additional_kwargs": extra}
+    )
 
     # Update state with context information
     return {
