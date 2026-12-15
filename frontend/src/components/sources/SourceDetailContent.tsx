@@ -70,6 +70,12 @@ import { SourceInsightDialog } from '@/components/sources/SourceInsightDialog'
 import { NotebookAssociations } from '@/components/sources/NotebookAssociations'
 import { SourceSyncPanel } from '@/components/sources/SourceSyncPanel'
 import { codePointToUtf16Offset, HIGHLIGHT_ATTRIBUTE, remarkHighlightRange } from '@/lib/utils/citation-verification'
+import { PdfPassageViewer } from '@/components/pdf/PdfPassageViewer'
+import { TimestampedPlayer, type TimestampedPlayerHandle } from '@/components/media/TimestampedPlayer'
+import { TimestampBadge } from '@/components/media/TimestampBadge'
+import { useSourceTiming } from '@/lib/hooks/use-source-timing'
+import { isPdfPath } from '@/lib/utils/pdf-passage'
+import { formatTimestamp, mediaKindForPath, youTubeEmbedUrl, youTubeWatchUrl } from '@/lib/utils/media-time'
 
 interface SourceDetailContentProps {
   sourceId: string
@@ -439,6 +445,37 @@ function SourceDetailContentInner({
     return getYouTubeVideoId(externalHref)
   }, [externalHref])
 
+  // --- Citations into the original: PDF page or media timestamp ---------
+  // The cited passage as text (the highlight counts code points).
+  const passageText = useMemo(() => {
+    if (highlightStart === undefined || highlightEnd === undefined || !fullText) return ''
+    return fullText.slice(
+      codePointToUtf16Offset(fullText, highlightStart),
+      codePointToUtf16Offset(fullText, highlightEnd)
+    )
+  }, [fullText, highlightStart, highlightEnd])
+  const sourceFilePath = source?.asset?.file_path ?? null
+  const mediaKind = mediaKindForPath(sourceFilePath)
+  const { data: timing } = useSourceTiming(sourceId, highlight, !!highlight && (!!mediaKind || isYouTubeUrl))
+  const citedSecond = typeof timing?.timestamp === 'number' ? timing.timestamp : null
+  const playerRef = useRef<TimestampedPlayerHandle>(null)
+  const pdfEligible = passageText.trim().length > 0 && isPdfPath(sourceFilePath) && fileAvailable !== false
+  const [pdfView, setPdfView] = useState<'pdf' | 'text'>('pdf')
+  const [pdfFallback, setPdfFallback] = useState(false)
+  const showPdf = pdfEligible && pdfView === 'pdf'
+
+  // Back in the text view: bring the marked passage into view again.
+  useEffect(() => {
+    if (!pdfEligible || pdfView !== 'text') return
+    const frame = requestAnimationFrame(() => {
+      const mark = contentRef.current?.querySelector(`[${HIGHLIGHT_ATTRIBUTE}]`)
+      if (mark && typeof mark.scrollIntoView === 'function') {
+        mark.scrollIntoView({ block: 'center' })
+      }
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [pdfEligible, pdfView])
+
   const handleDelete = async () => {
     if (!source) return
 
@@ -595,7 +632,7 @@ function SourceDetailContentInner({
                 <div className="mb-6">
                   <div className="aspect-video rounded-md overflow-hidden bg-black">
                     <iframe
-                      src={`https://www.youtube.com/embed/${youTubeVideoId}`}
+                      src={youTubeEmbedUrl(youTubeVideoId, citedSecond)}
                       title={t('common.accessibility.ytVideo')}
                       className="w-full h-full"
                       allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
@@ -613,15 +650,91 @@ function SourceDetailContentInner({
                         <ExternalLink className="h-3 w-3" />
                         {t('sources.openOnYoutube')}
                       </a>
+                      {citedSecond !== null && (
+                        <a
+                          href={youTubeWatchUrl(youTubeVideoId, citedSecond)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="ml-4 text-sm text-teal hover:underline inline-flex items-center gap-1"
+                        >
+                          <ExternalLink className="h-3 w-3" />
+                          {t('chatFeatures.media.openAt', { time: formatTimestamp(citedSecond) })}
+                        </a>
+                      )}
                     </div>
                   )}
                 </div>
               )}
-              <div ref={contentRef} className="[&_mark]:rounded-sm [&_mark]:bg-excerpt-wash [&_mark]:px-0.5 [&_mark]:text-foreground">
-                <MarkdownRenderer remarkPlugins={highlightPlugins}>
-                  {source.full_text || t('sources.noContent')}
-                </MarkdownRenderer>
-              </div>
+              {mediaKind && source.asset?.file_path && fileAvailable !== false && (
+                <div className="mb-6">
+                  <TimestampedPlayer
+                    ref={playerRef}
+                    sourceId={source.id}
+                    kind={mediaKind}
+                    initialTime={citedSecond}
+                    autoLoad={citedSecond !== null}
+                  />
+                  {citedSecond !== null && (
+                    <p className="mt-2 flex items-center gap-2 text-xs text-muted-foreground">
+                      {t('chatFeatures.media.citedAt')}
+                      <TimestampBadge
+                        sourceId={source.id}
+                        seconds={citedSecond}
+                        onOpen={(_, seconds) => playerRef.current?.seekTo(seconds)}
+                      />
+                    </p>
+                  )}
+                </div>
+              )}
+              {pdfEligible && (
+                <div
+                  className="mb-4 inline-flex rounded-md border border-border p-0.5"
+                  role="group"
+                  aria-label={t('chatFeatures.media.viewToggle')}
+                >
+                  <Button
+                    size="sm"
+                    variant={pdfView === 'pdf' ? 'secondary' : 'ghost'}
+                    aria-pressed={pdfView === 'pdf'}
+                    onClick={() => {
+                      setPdfFallback(false)
+                      setPdfView('pdf')
+                    }}
+                  >
+                    {t('chatFeatures.media.originalPdf')}
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant={pdfView === 'text' ? 'secondary' : 'ghost'}
+                    aria-pressed={pdfView === 'text'}
+                    onClick={() => setPdfView('text')}
+                  >
+                    {t('chatFeatures.media.extractedText')}
+                  </Button>
+                </div>
+              )}
+              {pdfFallback && !showPdf && (
+                <p className="mb-4 text-xs text-muted-foreground" role="status">
+                  {t('chatFeatures.media.pdfFallback')}
+                </p>
+              )}
+              {showPdf ? (
+                <PdfPassageViewer
+                  key={passageText}
+                  sourceId={source.id}
+                  passage={passageText}
+                  onFallback={() => {
+                    setPdfFallback(true)
+                    setPdfView('text')
+                  }}
+                />
+              ) : (
+                <div ref={contentRef} className="[&_mark]:rounded-sm [&_mark]:bg-excerpt-wash [&_mark]:px-0.5 [&_mark]:text-foreground">
+                  <MarkdownRenderer remarkPlugins={highlightPlugins}>
+                    {source.full_text || t('sources.noContent')}
+                  </MarkdownRenderer>
+                </div>
+              )}
             </section>
           </TabsContent>
 

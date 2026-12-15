@@ -346,7 +346,7 @@ def test_stream_retrieves_context_from_the_scope_and_runs_the_chat_graph(
     monkeypatch.setattr(router, "build_library_context", build)
     seen: Dict[str, Any] = {}
 
-    async def fake_stream(request, http_request, thread_id, sess, notebook, override):
+    async def fake_stream(request, http_request, thread_id, sess, notebook, *rest):
         seen.update(
             context=request.context,
             message=request.message,
@@ -355,7 +355,10 @@ def test_stream_retrieves_context_from_the_scope_and_runs_the_chat_graph(
         )
         yield 'event: complete\ndata: {"ok": true}\n\n'
 
-    monkeypatch.setattr(router, "_stream_execute_chat", fake_stream)
+    # The turn itself runs through the notebook chat's stream (shared).
+    import api.routers.chat as chat_router
+
+    monkeypatch.setattr(chat_router, "_stream_execute_chat", fake_stream)
 
     response = client.post(
         "/api/library-chat/execute/stream",
@@ -390,7 +393,10 @@ def test_stream_still_answers_when_the_scope_no_longer_exists(client, monkeypatc
         seen["context"] = request.context
         yield "event: complete\ndata: {}\n\n"
 
-    monkeypatch.setattr(router, "_stream_execute_chat", fake_stream)
+    # The turn itself runs through the notebook chat's stream (shared).
+    import api.routers.chat as chat_router
+
+    monkeypatch.setattr(chat_router, "_stream_execute_chat", fake_stream)
 
     response = client.post(
         "/api/library-chat/execute/stream", json={"session_id": "lib", "message": "hi"}

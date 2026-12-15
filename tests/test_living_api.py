@@ -254,6 +254,24 @@ RUN = {
 
 
 class TestDiscoveryApi:
+    @pytest.fixture(autouse=True)
+    def no_stored_search_config(self):
+        # search_config() reads the DiscoverySettings singleton and the key
+        # store; without this the result depends on what earlier tests cached.
+        with patch(
+            "api.routers.discovery.search_config",
+            new=AsyncMock(
+                return_value={
+                    "searxng_url": None,
+                    "api_keys": {},
+                    "options": {},
+                    "enabled_providers": [],
+                    "web_providers": None,
+                }
+            ),
+        ):
+            yield
+
     def test_providers_list_marks_searxng_unconfigured_by_default(self, client):
         with patch(
             "api.routers.discovery._settings", new=AsyncMock(return_value=settings())
@@ -403,6 +421,11 @@ class TestDiscoveryApi:
                 "api.routers.discovery._submit",
                 new=AsyncMock(return_value="command:r1"),
             ) as submit,
+            # The settings come from the database; this test has none.
+            patch(
+                "api.routers.discovery._settings",
+                new=AsyncMock(return_value=settings()),
+            ),
         ):
             plain = client.post(
                 "/api/discovery/runs/discovery_run:r1/add",

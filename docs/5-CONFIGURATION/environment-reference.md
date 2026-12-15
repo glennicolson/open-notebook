@@ -72,6 +72,8 @@ Variables read by the frontend (`API_URL`, `INTERNAL_API_URL`, `NEXT_PUBLIC_*`, 
 |----------|---------|---------|-------------|
 | `OPEN_NOTEBOOK_LOCAL_ONLY` | off | API + Worker | `true` turns local-only mode on for the whole installation and locks the switch on the Privacy page: any model call or content-processing request to a host that is not on this machine or a private network is refused. Any value other than `false`, `0`, `no`, `off` or empty counts as on. See [Privacy](privacy.md#local-only-mode) |
 | `OPEN_NOTEBOOK_LOCAL_ONLY_ALLOWED_HOSTS` | none | API + Worker | Comma-separated host names that count as local even though their address is public, e.g. `llm.example.com`. A leading dot (`.example.internal`) covers the domain and everything under it |
+| `OPEN_NOTEBOOK_CHAT_IMAGE_MAX_MB` | `5` | API | Largest image, in MB, accepted per image in chat (at most 4 images per message) |
+| `OPEN_NOTEBOOK_PDF_FONT` | bundled search | API | Path to a TrueType font for chat exports as PDF, for scripts the default font lacks. Without it, an installed Unicode font (DejaVu Sans, Noto Sans, FreeSans, Liberation Sans) is used, else a built-in Latin-only font |
 | `OPEN_NOTEBOOK_USAGE_TRACKING` | on | API + Worker | `false` (or `0`, `no`, `off`) stops recording model calls and outbound requests, and locks the recording switch on the Privacy page. The Usage page and the privacy ledger stay empty. Does not affect local-only mode |
 | `OPEN_NOTEBOOK_METRICS_ENABLED` | `false` | API | `true` serves Prometheus metrics at `GET /metrics` on the API port. Off: the path returns 404. Read at startup. See [Privacy → Metrics](privacy.md#metrics-for-prometheus) |
 | `OPEN_NOTEBOOK_WEBHOOKS_ALLOW_PRIVATE` | `false` | API + Worker | `true` lets webhooks call addresses on this machine or a private network (a local n8n or Home Assistant). Off, only public addresses are accepted. See [Webhooks](webhooks.md) |
@@ -332,6 +334,7 @@ If you have them set, **Manage → Models** shows **Environment Variables Detect
 | `PPQ_API_KEY` | PayPerQ | yes |
 | `COHERE_API_KEY` | Cohere | yes |
 | `VOYAGE_API_KEY` | Voyage AI | yes |
+| `JINA_API_KEY` | Jina AI | yes |
 | `ELEVENLABS_API_KEY` | ElevenLabs | yes |
 | `DEEPGRAM_API_KEY` | Deepgram | yes |
 | `OLLAMA_API_BASE` | Ollama | yes |

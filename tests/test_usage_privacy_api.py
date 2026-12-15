@@ -119,7 +119,7 @@ def test_usage_summary_groups_by_day_model_and_feature(client):
     assert "blocked = false" in sql
     assert params["start"] == datetime(2026, 3, 1, tzinfo=timezone.utc)
     assert params["end"] == datetime(2026, 3, 3, tzinfo=timezone.utc)
-    assert params["kinds"] == ["llm", "embedding", "tts", "stt"]
+    assert params["kinds"] == ["llm", "embedding", "tts", "stt", "reranker"]
 
 
 def test_usage_summary_of_nothing_is_zeroes(client):

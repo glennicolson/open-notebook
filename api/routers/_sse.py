@@ -166,6 +166,18 @@ class ThinkingFilter:
     def __init__(self) -> None:
         self._buf = ""
         self._state = self._LEAD
+        # Reasoning text consumed so far and not yet taken (see `take_thinking`).
+        self._thinking: list[str] = []
+        self._thinking_started = False
+
+    def take_thinking(self) -> str:
+        """Reasoning text stripped since the last call, for a live trace."""
+        text, self._thinking = "".join(self._thinking), []
+        if not self._thinking_started and text:
+            # The opening tag is matched as `<think`; its `>` lands here.
+            text = text[1:] if text.startswith(">") else text
+            self._thinking_started = True
+        return text
 
     def feed(self, text: str) -> str:
         """Consume a chunk and return the answer text it released."""
@@ -178,8 +190,10 @@ class ThinkingFilter:
                 end = self._buf.find(CLOSE_TAG)
                 if end < 0:
                     keep = _partial_tag_suffix(self._buf, CLOSE_TAG)
+                    self._thinking.append(self._buf[:-keep] if keep else self._buf)
                     self._buf = self._buf[-keep:] if keep else ""
                     break
+                self._thinking.append(self._buf[:end])
                 self._buf = self._buf[end + len(CLOSE_TAG) :]
                 self._state = self._BODY
                 continue
@@ -205,6 +219,7 @@ class ThinkingFilter:
                     continue
                 if closed >= 0:
                     # Tagless preamble: everything up to here was thinking.
+                    self._thinking.append(self._buf[:closed])
                     self._buf = self._buf[closed + len(CLOSE_TAG) :]
                     self._state = self._BODY
                     continue
@@ -349,6 +364,9 @@ async def run_graph(
 
             raw += chunk_text
             text = thinking_filter.feed(chunk_text)
+            reasoning = thinking_filter.take_thinking()
+            if reasoning:
+                await queue.put(("thinking", reasoning))
             if text:
                 parts.append(text)
                 await queue.put(("token", text))
@@ -406,6 +424,9 @@ async def stream_events(
             continue
         if kind == "token":
             yield sse({"type": "token", "content": payload})
+            continue
+        if kind == "thinking":
+            yield sse({"type": "thinking", "content": payload})
             continue
         outcome.kind = kind
         outcome.payload = payload

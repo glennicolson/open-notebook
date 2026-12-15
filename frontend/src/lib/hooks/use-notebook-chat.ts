@@ -15,6 +15,9 @@ import {
   NoteResponse
 } from '@/lib/types/api'
 import { ContextSelections } from '@/app/(dashboard)/notebooks/[id]/page'
+import type { ChatTurnMeta, SendTurnExtras } from '@/lib/types/chat-turn'
+import { readTurnStream, stopTurn } from '@/lib/chat/turn-stream'
+import { useResumeBackgroundTurn } from '@/lib/chat/use-resume-turn'
 
 interface UseNotebookChatParams {
   notebookId: string
@@ -39,6 +42,12 @@ const STREAM_ERROR_KEYS: Record<string, string> = {
 // Extra-sentence codes, appended to the main message.
 const STREAM_SUFFIX_KEYS: Record<string, string> = {
   partial_lost: 'chat.errors.partial_lost',
+}
+
+// Images sent with a question, to send them again on regenerate.
+const imagesOf = (message: NotebookChatMessage): string[] | undefined => {
+  const images = message.meta?.images
+  return Array.isArray(images) ? images.map(image => image.data_url) : undefined
 }
 
 const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
@@ -249,19 +258,28 @@ export function useNotebookChat({ notebookId, sources, notes, contextSelections 
     return null
   }, [])
 
-  // Send message (SSE streaming; tokens render as they arrive)
-  const sendMessage = useCallback(async (message: string, modelOverride?: string): Promise<boolean> => {
+  // Send message (SSE streaming; tokens render as they arrive). With
+  // `replaceLastTurn` the last question and its answer are replaced
+  // (regenerate, or edit and resend).
+  const sendMessage = useCallback(async (
+    message: string,
+    modelOverride?: string,
+    extras?: SendTurnExtras
+  ): Promise<boolean> => {
     // Mark sending before any await (including session creation) so the
     // composer and session switcher stay disabled for the whole send (#1597).
     sendingRef.current = true
     setIsSending(true)
     streamingRef.current = true
 
-    const baseline = messages.length
+    const replacing = Boolean(extras?.replaceLastTurn && currentSessionId)
+    const lastHumanIndex = messages.map(m => m.type).lastIndexOf('human')
+    const baseline = replacing && lastHumanIndex >= 0 ? lastHumanIndex : messages.length
     let sessionId = currentSessionId
     let answer = ''
     let aiId = ''
     let aiStarted = false
+    let meta: ChatTurnMeta = {}
     // Whether the server acknowledged the question (its `user_message` event is
     // emitted only after the question is checkpointed). An abort before it
     // means the server never stored the turn.
@@ -280,7 +298,8 @@ export function useNotebookChat({ notebookId, sources, notes, contextSelections 
       id: aiId,
       type: 'ai',
       content,
-      timestamp: new Date().toISOString()
+      timestamp: new Date().toISOString(),
+      meta: { ...meta }
     })
     const renderAnswer = (content: string) => {
       answer = content
@@ -292,7 +311,7 @@ export function useNotebookChat({ notebookId, sources, notes, contextSelections 
       }
       setMessages(prev => (
         prev.some(msg => msg.id === aiId)
-          ? prev.map(msg => msg.id === aiId ? { ...msg, content } : msg)
+          ? prev.map(msg => msg.id === aiId ? { ...msg, content, meta: { ...meta } } : msg)
           : [...prev, bubble(content)]
       ))
     }
@@ -324,15 +343,17 @@ export function useNotebookChat({ notebookId, sources, notes, contextSelections 
         }
       }
 
-      // Add user message optimistically
+      // Add user message optimistically (replacing the last turn, if asked)
+      const images = extras?.options?.images ?? []
       const pending: NotebookChatMessage = {
         id: `temp-${Date.now()}`,
         type: 'human',
         content: message,
-        timestamp: new Date().toISOString()
+        timestamp: new Date().toISOString(),
+        meta: images.length ? { images: images.map(data_url => ({ data_url })) } : undefined
       }
       userMessage = pending
-      setMessages(prev => [...prev, pending])
+      setMessages(prev => [...prev.slice(0, baseline), pending])
 
       // Build context and send message
       const context = await buildContext()
@@ -340,52 +361,28 @@ export function useNotebookChat({ notebookId, sources, notes, contextSelections 
         session_id: sessionId,
         message,
         context,
-        model_override: modelOverride ?? (currentSession?.model_override ?? undefined)
+        model_override: modelOverride ?? (currentSession?.model_override ?? undefined),
+        options: extras?.options,
+        replace_last_turn: replacing || undefined
       }, controller.signal)
 
-      const reader = body.getReader()
-      const decoder = new TextDecoder()
-      let buffer = ''
-
-      while (true) {
-        const { done, value } = await reader.read()
-        if (done) break
-
-        buffer += decoder.decode(value, { stream: true })
-        const lines = buffer.split('\n')
-        // Keep the last incomplete line for the next read.
-        buffer = lines.pop() || ''
-
-        for (const line of lines) {
-          if (!line.startsWith('data: ')) continue
-          const jsonStr = line.slice(6).trim()
-          if (!jsonStr) continue
-
-          let event: { type: string, content?: string, message?: string, code?: string, suffix_code?: string }
-          try {
-            event = JSON.parse(jsonStr)
-          } catch {
-            console.error('Error parsing SSE data:', line)
-            continue
-          }
-
-          if (event.type === 'user_message') {
-            // The server echoes only after checkpointing the question, so this
-            // is the acknowledgement an abort can rely on.
-            accepted = true
-          } else if (event.type === 'token') {
-            renderAnswer(answer + (event.content || ''))
-          } else if (event.type === 'complete') {
-            // The server sends the cleaned text (thinking stripped) and has
-            // persisted it — adopt it instead of the raw stream.
-            if (event.content !== undefined) {
-              renderAnswer(event.content)
-            }
-          } else if (event.type === 'error') {
-            throw new ChatStreamError(0, event.message, event.code, event.suffix_code)
-          }
-        }
-      }
+      await readTurnStream(body, {
+        // The server echoes only after checkpointing the question, so this
+        // is the acknowledgement an abort can rely on.
+        onAccepted: () => { accepted = true },
+        onRetrieval: (retrieved) => { meta = { ...meta, ...retrieved } },
+        onThinking: (text) => {
+          meta = { ...meta, thinking: (meta.thinking || '') + text }
+          renderAnswer(answer)
+        },
+        onToken: (text) => renderAnswer(answer + text),
+        // The server sends the cleaned text (thinking stripped) and has
+        // persisted it — adopt it instead of the raw stream.
+        onComplete: (content, stored) => {
+          if (stored) meta = { ...meta, ...stored }
+          if (content !== undefined) renderAnswer(content)
+        },
+      })
 
       // Pick up the persisted messages (server ids, cleaned content).
       await refetchCurrentSession()
@@ -414,6 +411,8 @@ export function useNotebookChat({ notebookId, sources, notes, contextSelections 
             const droppedId = userMessage.id
             setMessages(prev => prev.filter(msg => msg.id !== droppedId))
           }
+          // A replaced turn was only hidden: bring it back.
+          if (replacing) await refetchCurrentSession()
           return false
         }
         // Stop: the server persists the partial answer, so wait for the
@@ -471,7 +470,7 @@ export function useNotebookChat({ notebookId, sources, notes, contextSelections 
     notebookId,
     currentSessionId,
     currentSession,
-    messages.length,
+    messages,
     pendingModelOverride,
     buildContext,
     refetchCurrentSession,
@@ -485,9 +484,24 @@ export function useNotebookChat({ notebookId, sources, notes, contextSelections 
   // partial answer is kept; the aborted send resyncs once the server settles.
   // `isSending` stays on until that resync finishes, so the session switcher
   // cannot move to another thread while the stopped one is still landing.
+  // Answers finish in the background when the page is left, so Stop asks the
+  // server explicitly before letting go of the stream.
   const stopStreaming = useCallback(() => {
+    if (currentSessionId) void stopTurn(currentSessionId)
     abortControllerRef.current?.abort()
-  }, [])
+  }, [currentSessionId])
+
+  // An answer still being generated (the page was left mid-answer): follow
+  // it, then pick up the stored result.
+  useResumeBackgroundTurn({
+    session: currentSession,
+    sendingRef,
+    streamingRef,
+    abortControllerRef,
+    setIsSending,
+    setMessages,
+    refetch: refetchCurrentSession,
+  })
 
   // Switch session
   const switchSession = useCallback((sessionId: string) => {
@@ -529,7 +543,8 @@ export function useNotebookChat({ notebookId, sources, notes, contextSelections 
     }
   }, [currentSessionId, updateSessionMutation])
 
-  // Abort an in-flight turn when the component unmounts
+  // Let go of the stream when the component unmounts. The answer itself
+  // keeps generating on the server and is picked up on return.
   useEffect(() => {
     return () => {
       abortControllerRef.current?.abort()
@@ -566,6 +581,15 @@ export function useNotebookChat({ notebookId, sources, notes, contextSelections 
     deleteSession,
     switchSession,
     sendMessage,
+    regenerate: (extras?: SendTurnExtras) => {
+      const lastHuman = [...messages].reverse().find(m => m.type === 'human')
+      if (!lastHuman) return Promise.resolve(false)
+      return sendMessage(lastHuman.content, undefined, {
+        ...extras,
+        options: { ...extras?.options, images: imagesOf(lastHuman) },
+        replaceLastTurn: true,
+      })
+    },
     stopStreaming,
     setModelOverride,
     refetchSessions

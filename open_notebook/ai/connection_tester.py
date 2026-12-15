@@ -665,6 +665,33 @@ async def test_individual_model(model) -> Tuple[bool, str]:
                 )
             return True, f"Transcription: {text[:100]}"
 
+        elif model.type == "reranker":
+            arerank = getattr(esp_model, "arerank", None)
+            if arerank is None:
+                return (
+                    False,
+                    f"Model type mismatch: expected a reranker, got {type(esp_model).__name__}",
+                )
+            response = await arerank(
+                query="What colour is the sky?",
+                documents=[
+                    "The sky is blue on a clear day.",
+                    "Bananas are rich in potassium.",
+                ],
+                top_k=2,
+            )
+            results = list(getattr(response, "results", None) or [])
+            if not results:
+                return False, "The reranker returned no results"
+            best = results[0]
+            if best.index != 0:
+                return (
+                    True,
+                    "Connected, but the reranker ranked the unrelated test "
+                    "passage first",
+                )
+            return True, f"Reranked 2 passages (top score {best.relevance_score:.2f})"
+
         else:
             return False, f"Unsupported model type: {model.type}"
 

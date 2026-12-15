@@ -5,12 +5,12 @@ from uuid import uuid4
 
 from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import StreamingResponse
-from langchain_core.messages import HumanMessage
+from langchain_core.messages import HumanMessage, RemoveMessage
 from langchain_core.runnables import RunnableConfig
 from loguru import logger
 from pydantic import BaseModel, Field
 
-from api.routers import _sse
+from api.routers import _chat_turns, _sse
 from api.routers._chat_shared import (
     ChatMessage,
     SuccessResponse,
@@ -33,14 +33,18 @@ from api.routers._sse import (
     stream_events,
     stream_headers,
 )
+from open_notebook.chat.pipeline import PreparedTurn, TurnOptions, prepare_turn
+from open_notebook.chat.settings import effective_settings
 from open_notebook.database.repository import ensure_record_id, repo_query
 from open_notebook.domain.notebook import ChatSession, Notebook
 from open_notebook.exceptions import (
     ExternalServiceError,
     IncompleteGenerationError,
+    InvalidInputError,
     NotFoundError,
     OpenNotebookError,
 )
+from open_notebook.graphs.chat import META_KEY
 from open_notebook.graphs.chat import NODE_NAME as CHAT_NODE
 from open_notebook.graphs.chat import graph as chat_graph
 from open_notebook.utils import token_count
@@ -92,6 +96,13 @@ class ChatSessionWithMessagesResponse(ChatSessionResponse):
     messages: List[ChatMessage] = Field(
         default_factory=list, description="Session messages"
     )
+    generating: bool = Field(
+        False,
+        description=(
+            "An answer is still being generated in the background; follow it "
+            "with GET /chat/sessions/{id}/stream"
+        ),
+    )
 
 
 class ExecuteChatRequest(BaseModel):
@@ -107,6 +118,20 @@ class ExecuteChatRequest(BaseModel):
     )
     model_override: Optional[str] = Field(
         None, description="Optional model override for this message"
+    )
+    options: Optional[TurnOptions] = Field(
+        None,
+        description=(
+            "Composer options: answer length and style, web search, images "
+            "(data URLs), retrieval mode for this message"
+        ),
+    )
+    replace_last_turn: bool = Field(
+        False,
+        description=(
+            "Regenerate / edit and resend: drop the last question and everything "
+            "after it before asking `message`"
+        ),
     )
 
 
@@ -258,6 +283,7 @@ async def get_session(session_id: str):
             message_count=len(messages),
             messages=messages,
             model_override=getattr(session, "model_override", None),
+            generating=_chat_turns.is_generating(full_session_id),
         )
     except NotFoundError:
         raise HTTPException(status_code=404, detail="Session not found")
@@ -338,6 +364,81 @@ async def delete_session(session_id: str):
         raise HTTPException(status_code=500, detail=f"Error deleting session: {str(e)}")
 
 
+async def drop_last_turn(thread_id: str) -> None:
+    """Remove the thread's last question and everything after it (regenerate,
+    edit and resend). Raises when the thread has no question yet."""
+    config = RunnableConfig(configurable={"thread_id": thread_id})
+    state = await chat_graph.aget_state(config=config)
+    messages = (state.values or {}).get("messages", []) if state else []
+    last_human = max(
+        (i for i, m in enumerate(messages) if getattr(m, "type", None) == "human"),
+        default=None,
+    )
+    if last_human is None:
+        raise InvalidInputError("There is no message to regenerate.")
+    removals = [
+        RemoveMessage(id=m.id) for m in messages[last_human:] if getattr(m, "id", None)
+    ]
+    if removals:
+        await chat_graph.aupdate_state(
+            config, {"messages": removals}, as_node=CHAT_NODE
+        )
+
+
+def question_message(text: str, prepared: PreparedTurn) -> HumanMessage:
+    """The user's message, with its images when there are any."""
+    if prepared.images:
+        from open_notebook.chat.vision import build_multimodal_content
+
+        return HumanMessage(
+            content=build_multimodal_content(text, prepared.images),  # type: ignore[arg-type]
+            id=str(uuid4()),
+        )
+    return HumanMessage(content=text, id=str(uuid4()))
+
+
+async def last_ai_meta(thread_id: str) -> Optional[Dict[str, Any]]:
+    """Metadata stored with the thread's last answer."""
+    state = await chat_graph.aget_state(
+        config=RunnableConfig(configurable={"thread_id": thread_id})
+    )
+    for message in reversed((state.values or {}).get("messages", []) if state else []):
+        if getattr(message, "type", None) == "ai":
+            extra = getattr(message, "additional_kwargs", None) or {}
+            meta = extra.get(META_KEY)
+            return dict(meta) if isinstance(meta, dict) else None
+    return None
+
+
+async def prepare_chat_turn(
+    request: ExecuteChatRequest,
+    thread_id: str,
+    notebook: Optional[Notebook],
+    explicit_model: Optional[str],
+    *,
+    library: bool = False,
+) -> PreparedTurn:
+    """Run the turn pipeline (retrieval, memory, web, routing, image checks)."""
+    history = await get_session_message_count(chat_graph, thread_id)
+    return await prepare_turn(
+        question=request.message,
+        context=request.context,
+        notebook_id=str(notebook.id) if notebook and notebook.id else None,
+        session_id=thread_id,
+        options=request.options,
+        explicit_model=explicit_model,
+        history_turns=history // 2,
+        library=library,
+    )
+
+
+def apply_prepared(state_values: Dict[str, Any], prepared: PreparedTurn) -> None:
+    state_values["context"] = prepared.context
+    state_values["prompt_extras"] = prepared.prompt
+    state_values["turn_meta"] = prepared.meta
+    state_values["model_override"] = prepared.model_id
+
+
 @router.post("/chat/execute", response_model=ExecuteChatResponse)
 async def execute_chat(request: ExecuteChatRequest):
     """Execute a chat request and get AI response."""
@@ -360,10 +461,15 @@ async def execute_chat(request: ExecuteChatRequest):
             if request.model_override is not None
             else getattr(session, "model_override", None)
         )
-
         # The turn runs under the session's lock: a concurrent turn must not
         # snapshot the thread before this one's answer is checkpointed.
         async with serialized_turn(full_session_id):
+            if request.replace_last_turn:
+                await drop_last_turn(full_session_id)
+            prepared = await prepare_chat_turn(
+                request, full_session_id, notebook, model_override
+            )
+            model_override = prepared.model_id
             # Get current state
             current_state = await chat_graph.aget_state(
                 config=RunnableConfig(configurable={"thread_id": full_session_id}),
@@ -372,15 +478,11 @@ async def execute_chat(request: ExecuteChatRequest):
             # Prepare state for execution
             state_values = current_state.values if current_state else {}
             state_values["messages"] = state_values.get("messages", [])
-            state_values["context"] = request.context
             state_values["notebook"] = notebook
-            state_values["model_override"] = model_override
-
-            # Add user message to state
-            from langchain_core.messages import HumanMessage
+            apply_prepared(state_values, prepared)
 
             # Explicit id so a failed turn can remove it from the checkpoint.
-            user_message = HumanMessage(content=request.message, id=str(uuid4()))
+            user_message = question_message(request.message, prepared)
             state_values["messages"].append(user_message)
 
             # Execute the chat graph. The node and the checkpointer are async,
@@ -425,11 +527,12 @@ async def execute_chat(request: ExecuteChatRequest):
 
 async def _stream_execute_chat(
     request: ExecuteChatRequest,
-    http_request: Request,
+    disconnect: Any,
     thread_id: str,
     session: Any,
     notebook: Optional[Notebook],
     model_override: Optional[str],
+    prepared: Optional[PreparedTurn] = None,
 ) -> AsyncGenerator[str, None]:
     """Stream one notebook-chat turn as SSE: `user_message` -> `token`… -> `complete`.
 
@@ -470,6 +573,9 @@ async def _stream_execute_chat(
             except asyncio.TimeoutError:
                 yield sse_keepalive()
 
+        if request.replace_last_turn:
+            await drop_last_turn(thread_id)
+
         # Snapshot the thread before appending the new question.
         current_state = await chat_graph.aget_state(
             config=RunnableConfig(configurable={"thread_id": thread_id}),
@@ -480,9 +586,14 @@ async def _stream_execute_chat(
         state_values["context"] = request.context
         state_values["notebook"] = notebook
         state_values["model_override"] = model_override
+        if prepared is not None:
+            apply_prepared(state_values, prepared)
+            model_override = prepared.model_id
+        else:
+            prepared = PreparedTurn(context=request.context or {})
 
         # Explicit id so a failed turn can remove it from the checkpoint.
-        question = HumanMessage(content=request.message, id=str(uuid4()))
+        question = question_message(request.message, prepared)
         state_values["messages"].append(question)
 
         # Persist the question before generating: tokens reach the client long
@@ -497,6 +608,9 @@ async def _stream_execute_chat(
         # checkpointed: a client that has seen it never needs to restore the
         # message, even if it stops before the first token.
         yield sse({"type": "user_message", "content": request.message})
+        if prepared.meta:
+            # What the answer will rest on, shown while it is written.
+            yield sse({"type": "retrieval", "meta": prepared.meta})
 
         task = asyncio.create_task(
             run_graph(
@@ -511,8 +625,11 @@ async def _stream_execute_chat(
                 ThinkingFilter(),
             )
         )
+        # The HTTP request (stop when the client leaves) or a callable (a
+        # background turn's stop flag).
+        is_disconnected = getattr(disconnect, "is_disconnected", disconnect)
         async for frame in stream_events(
-            queue, outcome, is_disconnected=http_request.is_disconnected
+            queue, outcome, is_disconnected=is_disconnected
         ):
             yield frame
 
@@ -528,7 +645,11 @@ async def _stream_execute_chat(
             # would otherwise let the teardown settle the answer a second time.
             settled = True
             await session.save()
-            yield sse({"type": "complete", "content": final})
+            complete: Dict[str, Any] = {"type": "complete", "content": final}
+            meta = await last_ai_meta(thread_id)
+            if meta:
+                complete["meta"] = meta
+            yield sse(complete)
             return
 
         if outcome.kind == "timeout":
@@ -647,6 +768,87 @@ async def _stream_execute_chat(
             release_session_lock(thread_id)
 
 
+async def stream_turn(
+    request: ExecuteChatRequest,
+    http_request: Request,
+    thread_id: str,
+    session: Any,
+    notebook: Optional[Notebook],
+    model_override: Optional[str],
+    prepared: PreparedTurn,
+    *,
+    background: bool,
+) -> StreamingResponse:
+    """Stream a turn. In the background (the default) the turn outlives the
+    response: leaving stops nothing, `POST …/stop` does; otherwise a client
+    disconnect stops the turn as before."""
+    if not background:
+        return StreamingResponse(
+            _stream_execute_chat(
+                request,
+                http_request.is_disconnected,
+                thread_id,
+                session,
+                notebook,
+                model_override,
+                prepared,
+            ),
+            media_type="text/event-stream",
+            headers=stream_headers(),
+        )
+
+    def frames(is_stopped: Any) -> AsyncGenerator[str, None]:
+        return _stream_execute_chat(
+            request, is_stopped, thread_id, session, notebook, model_override, prepared
+        )
+
+    turn = _chat_turns.start_turn(thread_id, request.message, frames)
+    return StreamingResponse(
+        _chat_turns.subscribe(turn, is_disconnected=http_request.is_disconnected),
+        media_type="text/event-stream",
+        headers=stream_headers(),
+    )
+
+
+class StopTurnResponse(BaseModel):
+    stopped: bool = Field(..., description="A running answer was asked to stop")
+
+
+@router.post("/chat/sessions/{session_id}/stop", response_model=StopTurnResponse)
+async def stop_session_turn(session_id: str):
+    """Stop the answer being generated for a session; the partial answer is kept."""
+    full_session_id, _session = await get_session_or_404(session_id)
+    return StopTurnResponse(stopped=_chat_turns.request_stop(full_session_id))
+
+
+@router.get("/chat/sessions/{session_id}/stream")
+async def resume_session_stream(
+    session_id: str,
+    http_request: Request,
+    from_frame: int = Query(0, ge=0, description="Skip frames already received"),
+):
+    """Follow an answer still being generated: the frames so far, then the rest.
+
+    Ends at once (empty stream) when nothing is being generated.
+    """
+    full_session_id, _session = await get_session_or_404(session_id)
+    turn = _chat_turns.get_turn(full_session_id)
+
+    async def empty() -> AsyncGenerator[str, None]:
+        if False:  # pragma: no cover - an async generator that yields nothing
+            yield ""
+
+    return StreamingResponse(
+        _chat_turns.subscribe(
+            turn, from_frame=from_frame, is_disconnected=http_request.is_disconnected
+        )
+        if turn is not None
+        else empty(),
+        media_type="text/event-stream",
+        headers=stream_headers(),
+    )
+
+
 @router.post("/chat/execute/stream")
 async def execute_chat_stream(request: ExecuteChatRequest, http_request: Request):
     """Execute a chat request and stream the response as SSE.
@@ -670,18 +872,19 @@ async def execute_chat_stream(request: ExecuteChatRequest, http_request: Request
             if request.model_override is not None
             else getattr(session, "model_override", None)
         )
-
-        return StreamingResponse(
-            _stream_execute_chat(
-                request,
-                http_request,
-                full_session_id,
-                session,
-                notebook,
-                model_override,
-            ),
-            media_type="text/event-stream",
-            headers=stream_headers(),
+        prepared = await prepare_chat_turn(
+            request, full_session_id, notebook, model_override
+        )
+        background = (await effective_settings(None)).background_completion
+        return await stream_turn(
+            request,
+            http_request,
+            full_session_id,
+            session,
+            notebook,
+            model_override,
+            prepared,
+            background=background,
         )
     except NotFoundError:
         raise HTTPException(status_code=404, detail="Session not found")

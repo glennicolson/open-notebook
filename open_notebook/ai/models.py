@@ -8,10 +8,16 @@ from esperanto import (
     SpeechToTextModel,
     TextToSpeechModel,
 )
+from esperanto.providers.reranker.base import RerankerModel
 from loguru import logger
 from surrealdb import RecordID
 
 from open_notebook.ai.connection_tester import normalize_anthropic_compatible_base_url
+from open_notebook.ai.openai_compatible_reranker import (
+    HTTP_RERANKER_PROVIDERS,
+    OpenAICompatibleReranker,
+    keep_calibrated_scores,
+)
 from open_notebook.database.repository import ensure_record_id, repo_query
 from open_notebook.domain.base import ObjectModel, RecordModel
 from open_notebook.exceptions import ConfigurationError
@@ -25,7 +31,21 @@ from open_notebook.utils.url_validation import validate_url
 # imports this module first.
 esperanto_hook.install()
 
-ModelType = Union[LanguageModel, EmbeddingModel, SpeechToTextModel, TextToSpeechModel]
+# A reranker is an Esperanto RerankerModel (cohere, jina, voyage) or our own
+# client for self-hosted /rerank endpoints (openai_compatible, omlx). Both
+# expose `arerank(query, documents, top_k) -> RerankResponse`.
+Reranker = Union[RerankerModel, OpenAICompatibleReranker]
+
+ModelType = Union[
+    LanguageModel,
+    EmbeddingModel,
+    SpeechToTextModel,
+    TextToSpeechModel,
+    RerankerModel,
+    OpenAICompatibleReranker,
+]
+
+MODEL_TYPES = ("language", "embedding", "speech_to_text", "text_to_speech", "reranker")
 
 # Config keys from Credential.to_esperanto_config() that may carry a
 # user-configured URL (ollama/azure/openai_compatible/vertex).
@@ -182,6 +202,9 @@ class DefaultModels(RecordModel):
     default_tools_model: Optional[str] = None
     #: image_generation model for Studio outputs (ADR-033); optional.
     default_image_model: Optional[str] = None
+    # Optional; when empty chat keeps its fused retrieval order (or scores
+    # passages with the tools model, see open_notebook/chat/rerank.py).
+    default_reranker_model: Optional[str] = None
 
     @classmethod
     async def get_instance(cls, force_reload: bool = False) -> "DefaultModels":
@@ -222,13 +245,11 @@ class ModelManager:
         except Exception:
             raise ConfigurationError(f"Model with ID {model_id} not found")
 
-        if not model.type or model.type not in [
-            "language",
-            "embedding",
-            "speech_to_text",
-            "text_to_speech",
-        ]:
+        if not model.type or model.type not in MODEL_TYPES:
             raise ConfigurationError(f"Invalid model type: {model.type}")
+
+        if model.type == "reranker" and model.provider in HTTP_RERANKER_PROVIDERS:
+            return await self._build_http_reranker(model, **kwargs)
 
         # Build config from credential if linked, otherwise fall back to env vars
         config: dict = {}
@@ -294,8 +315,52 @@ class ModelManager:
                 provider=provider,
                 config=config,
             )
+        elif model.type == "reranker":
+            return keep_calibrated_scores(
+                AIFactory.create_reranker(
+                    model_name=model.name,
+                    provider=provider,
+                    config=config,
+                )
+            )
         else:
             raise ConfigurationError(f"Invalid model type: {model.type}")
+
+    async def _build_http_reranker(
+        self, model: "Model", **kwargs: Any
+    ) -> OpenAICompatibleReranker:
+        """A reranker on a self-hosted ``/rerank`` endpoint (TEI, Infinity, oMLX)."""
+        config: dict = {}
+        if model.credential:
+            credential = await model.get_credential_obj()
+            if credential:
+                config = credential.to_esperanto_config()
+        if not config.get("base_url"):
+            # Same environment fallback the provider uses for other models.
+            if model.provider == "omlx":
+                config["base_url"] = os.environ.get("OMLX_API_BASE")
+                config["api_key"] = config.get("api_key") or os.environ.get(
+                    "OMLX_API_KEY"
+                )
+            else:
+                config["base_url"] = os.environ.get(
+                    "OPENAI_COMPATIBLE_BASE_URL_RERANKER"
+                ) or os.environ.get("OPENAI_COMPATIBLE_BASE_URL")
+                config["api_key"] = (
+                    config.get("api_key")
+                    or os.environ.get("OPENAI_COMPATIBLE_API_KEY_RERANKER")
+                    or os.environ.get("OPENAI_COMPATIBLE_API_KEY")
+                )
+        config.update(kwargs)
+        base_url = str(config.get("base_url") or "")
+        if base_url:
+            await _revalidate_config_urls({"base_url": base_url}, model.provider)
+        return OpenAICompatibleReranker(
+            model_name=model.name,
+            base_url=base_url,
+            api_key=config.get("api_key"),
+            provider=model.provider,
+        )
 
     async def get_defaults(self) -> DefaultModels:
         """Get the default models configuration from database"""
@@ -340,6 +405,18 @@ class ModelManager:
         )
         return model
 
+    async def get_reranker(self, **kwargs) -> Optional[Reranker]:
+        """Get the default reranker model, or None when no slot is set."""
+        defaults = await self.get_defaults()
+        model_id = defaults.default_reranker_model
+        if not model_id:
+            return None
+        model = await self.get_model(model_id, **kwargs)
+        assert model is None or isinstance(
+            model, (RerankerModel, OpenAICompatibleReranker)
+        ), f"Expected a reranker but got {type(model)}"
+        return model
+
     async def get_default_model(self, model_type: str, **kwargs) -> Optional[ModelType]:
         """
         Get the default model for a specific type.
@@ -367,6 +444,8 @@ class ModelManager:
             model_id = defaults.default_speech_to_text_model
         elif model_type == "large_context":
             model_id = defaults.large_context_model or defaults.default_chat_model
+        elif model_type == "reranker":
+            model_id = defaults.default_reranker_model
 
         if not model_id:
             logger.warning(

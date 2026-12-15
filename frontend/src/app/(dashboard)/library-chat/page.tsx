@@ -12,6 +12,7 @@ import { useNotebooks } from '@/lib/hooks/use-notebooks'
 import { useCollections } from '@/lib/hooks/use-collections'
 import { useTranslation } from '@/lib/hooks/use-translation'
 import { LibraryScope } from '@/lib/types/library-chat'
+import { ExportChatMenu } from '@/components/chat/ExportChatMenu'
 
 export default function LibraryChatPage() {
   const { t } = useTranslation()
@@ -72,7 +73,15 @@ export default function LibraryChatPage() {
               isStreaming={chat.isSending}
               onStop={chat.stopStreaming}
               contextIndicators={null}
-              onSendMessage={(message, modelOverride) => chat.sendMessage(message, modelOverride)}
+              onSendMessage={(message, modelOverride, extras) => chat.sendMessage(message, modelOverride, extras)}
+              onRegenerate={() => chat.regenerate()}
+              allowEditLastQuestion
+              composerOptions={{ web: true, images: true }}
+              headerActions={
+                chat.currentSessionId ? (
+                  <ExportChatMenu sessionId={chat.currentSessionId} disabled={chat.isSending} />
+                ) : undefined
+              }
               modelOverride={chat.currentSession?.model_override ?? chat.pendingModelOverride ?? undefined}
               onModelChange={(model) => chat.setModelOverride(model ?? null)}
               notebookId={singleNotebookId}

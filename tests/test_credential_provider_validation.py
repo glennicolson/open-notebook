@@ -37,6 +37,7 @@ KNOWN_GOOD_PROVIDERS = [
     "ppq",
     "cohere",
     "voyage",
+    "jina",
     "elevenlabs",
     "deepgram",
     "ollama",

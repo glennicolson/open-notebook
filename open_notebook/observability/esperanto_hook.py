@@ -2,7 +2,7 @@
 
 Open Notebook, content-core (speech-to-text) and podcast-creator (outline,
 transcript, text-to-speech) all build their models with
-``esperanto.AIFactory.create_*``. Wrapping those four factory methods is the
+``esperanto.AIFactory.create_*``. Wrapping those five factory methods is the
 one place that sees every model in the process, whoever asked for it.
 
 For each model created, ``install()`` makes the factory:
@@ -12,6 +12,9 @@ For each model created, ``install()`` makes the factory:
    is not local (``LocalOnlyError``);
 3. wrap the instance's call methods so each call records one usage / egress
    event, and re-checks local-only at call time.
+
+Rerankers (``create_reranker``) get the same build-time check and wrappers on
+``rerank`` / ``arerank``.
 
 Language models get a LangChain callback handler on whatever
 ``to_langchain()`` returns, plus wrappers on ``chat_complete`` /
@@ -101,6 +104,18 @@ def _describe_stt(args: tuple, kwargs: dict, result: Any) -> Dict[str, Any]:
     except Exception:
         size = None
     return {"bytes_sent": size or 0}
+
+
+def _describe_rerank(args: tuple, kwargs: dict, result: Any) -> Dict[str, Any]:
+    # rerank(query, documents, top_k): both the query and every document are
+    # sent to the provider.
+    query = args[0] if args else kwargs.get("query")
+    documents = args[1] if len(args) > 1 else kwargs.get("documents")
+    described: Dict[str, Any] = {"input_payload": [query, *(documents or [])]}
+    usage = getattr(result, "usage", None)
+    if usage is not None:
+        described["input_tokens"] = getattr(usage, "prompt_tokens", None)
+    return described
 
 
 def _describe_chat(args: tuple, kwargs: dict, result: Any) -> Dict[str, Any]:
@@ -306,6 +321,9 @@ def govern_model(model: Any, kind: str, provider: Optional[str] = None) -> Any:
         elif kind == "tts":
             _wrap_method(model, "generate_speech", kind, destination, _describe_tts)
             _wrap_method(model, "agenerate_speech", kind, destination, _describe_tts)
+        elif kind == "reranker":
+            _wrap_method(model, "rerank", kind, destination, _describe_rerank)
+            _wrap_method(model, "arerank", kind, destination, _describe_rerank)
         setattr(model, _INSTALLED_FLAG, True)
     except Exception as e:
         # Instrumentation is best effort; the policy check above is not.
@@ -367,6 +385,7 @@ _FACTORY_BY_MODEL_TYPE = {
     "embedding": "create_embedding",
     "speech_to_text": "create_speech_to_text",
     "text_to_speech": "create_text_to_speech",
+    "reranker": "create_reranker",
 }
 
 

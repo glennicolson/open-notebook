@@ -106,6 +106,12 @@ Dictation, spoken answers, voice mode, recordings and the podcast hosts' answers
 
 Recordings are stored under `data/recordings/` while they are transcribed and deleted afterwards; the transcript becomes a source. When files are kept after processing (**Settings → Content Processing**), one copy of the audio is kept with that source.
 
+## Chat features
+
+- **Chat memory** is off by default (Settings → Memory). Saying "remember that …" is recognised by pattern matching, with no model call. A memory is embedded with the Embedding Model (recorded in the ledger with feature `memory`) so it can be found by meaning; in local-only mode a hosted embedding model is refused and the memory is kept without an embedding. Memories leave the machine only as part of chat prompts, to the chat model's provider.
+- **Web search in chat** sends the question to your search services and is off while local-only mode is on.
+- **Reranking** and **knowledge graph building** are model calls like any other: recorded in the ledger and refused in local-only mode when their model is hosted.
+
 ## Known limits
 
 Local-only mode is a guard inside the application. It decides by destination address. It is not a firewall.

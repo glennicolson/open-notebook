@@ -55,6 +55,9 @@ PROVIDER_CONFIG = {
     "voyage": {
         "env_var": "VOYAGE_API_KEY",
     },
+    "jina": {
+        "env_var": "JINA_API_KEY",
+    },
     "elevenlabs": {
         "env_var": "ELEVENLABS_API_KEY",
     },

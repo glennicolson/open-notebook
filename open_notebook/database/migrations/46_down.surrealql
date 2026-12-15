@@ -1,0 +1,8 @@
+-- Rollback of migration 46
+
+REMOVE EVENT IF EXISTS transcript_timing_cleanup ON TABLE source;
+REMOVE TABLE IF EXISTS transcript_timing;
+REMOVE TABLE IF EXISTS chat_memory;
+REMOVE TABLE IF EXISTS chat_preset;
+REMOVE EVENT IF EXISTS notebook_chat_settings_cleanup ON TABLE notebook;
+REMOVE TABLE IF EXISTS notebook_chat_settings;

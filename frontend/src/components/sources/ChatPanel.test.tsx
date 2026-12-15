@@ -260,3 +260,96 @@ describe('ChatPanel sessions button', () => {
     expect(sessionsButton).toBeDisabled()
   })
 })
+
+describe('ChatPanel turn controls', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    modelDefaults.current = { default_chat_model: 'model:chat' }
+    window.HTMLElement.prototype.scrollIntoView = vi.fn()
+  })
+
+  const thread = [
+    { id: 'h1', type: 'human' as const, content: 'What is a quasar?' },
+    {
+      id: 'a1',
+      type: 'ai' as const,
+      content: 'A bright galactic nucleus.',
+      meta: { thinking: 'recall astronomy', retrieval: { mode: 'full', steps: [], low_relevance: false } },
+    },
+  ]
+
+  it('regenerates the last answer', () => {
+    const onRegenerate = vi.fn().mockResolvedValue(true)
+    render(
+      <ChatPanel
+        messages={thread}
+        isStreaming={false}
+        contextIndicators={null}
+        onSendMessage={vi.fn()}
+        onRegenerate={onRegenerate}
+      />
+    )
+    fireEvent.click(screen.getByText('chatFeatures.message.regenerate'))
+    expect(onRegenerate).toHaveBeenCalled()
+    // The answer's details are shown under it.
+    expect(screen.getByTestId('answer-details')).toBeInTheDocument()
+  })
+
+  it('edits and resends the last question, replacing the turn', async () => {
+    const onSendMessage = vi.fn().mockResolvedValue(true)
+    render(
+      <ChatPanel
+        messages={thread}
+        isStreaming={false}
+        contextIndicators={null}
+        onSendMessage={onSendMessage}
+        modelOverride="model:x"
+        allowEditLastQuestion
+      />
+    )
+    fireEvent.click(screen.getByText('chatFeatures.message.edit'))
+    fireEvent.change(screen.getByLabelText('chatFeatures.message.editQuestion'), {
+      target: { value: 'What is a blazar?' },
+    })
+    fireEvent.click(screen.getByText('chatFeatures.message.resend'))
+    await waitFor(() =>
+      expect(onSendMessage).toHaveBeenCalledWith('What is a blazar?', 'model:x', { replaceLastTurn: true })
+    )
+  })
+
+  it('hides regenerate and edit while an answer streams', () => {
+    render(
+      <ChatPanel
+        messages={thread}
+        isStreaming
+        contextIndicators={null}
+        onSendMessage={vi.fn()}
+        onRegenerate={vi.fn()}
+        allowEditLastQuestion
+      />
+    )
+    expect(screen.queryByText('chatFeatures.message.regenerate')).not.toBeInTheDocument()
+    expect(screen.queryByText('chatFeatures.message.edit')).not.toBeInTheDocument()
+  })
+
+  it('sends composer options with the message', async () => {
+    const onSendMessage = vi.fn().mockResolvedValue(true)
+    render(
+      <ChatPanel
+        messages={[]}
+        isStreaming={false}
+        contextIndicators={null}
+        onSendMessage={onSendMessage}
+        composerOptions={{ web: true, images: true }}
+      />
+    )
+    fireEvent.click(screen.getByText('chatFeatures.composer.webSearch'))
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'latest news?' } })
+    fireEvent.click(screen.getByRole('button', { name: 'chat.send' }))
+    await waitFor(() =>
+      expect(onSendMessage).toHaveBeenCalledWith('latest news?', undefined, {
+        options: { web_search: true },
+      })
+    )
+  })
+})

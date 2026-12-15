@@ -65,7 +65,7 @@ dependencies = [
     # pages, Word tracked changes, Excel edits, and MP4 video (ffmpeg ships
     # inside the imageio-ffmpeg wheel, so no system ffmpeg is needed).
     "pypdf>=5.1,<7",
-    "fpdf2>=2.8,<3",
+    "fpdf2>=2.9.0,<3",  # also chat export to PDF (wave/chat)
     # (pillow is declared above by the sources batch)
     "python-docx>=1.1,<2",
     "openpyxl>=3.1,<4",

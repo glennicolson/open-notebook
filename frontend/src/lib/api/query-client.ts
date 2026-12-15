@@ -43,4 +43,6 @@ export const QUERY_KEYS = {
   discoverySettings: ['discovery', 'settings'] as const,
   discoveryRuns: (notebookId: string) => ['discovery', 'runs', notebookId] as const,
   discoveryRun: (runId: string) => ['discovery', 'run', runId] as const,
+  knowledgeGraph: (notebookId: string) => ['knowledge-graph', notebookId] as const,
+  knowledgeGraphStatus: (notebookId: string) => ['knowledge-graph', notebookId, 'status'] as const,
 }

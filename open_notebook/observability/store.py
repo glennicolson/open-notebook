@@ -14,7 +14,7 @@ from open_notebook.database.repository import repo_query
 
 from .recorder import USAGE_TABLE
 
-MODEL_KINDS = ("llm", "embedding", "tts", "stt")
+MODEL_KINDS = ("llm", "embedding", "tts", "stt", "reranker")
 
 _EVENT_FIELDS = (
     "id",

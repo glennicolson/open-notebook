@@ -19,6 +19,7 @@ What each feature needs:
 | Text search | None |
 | Uploaded audio and video files, YouTube videos without a transcript | Speech-to-Text Model (YouTube videos with a transcript don't need one) |
 | Podcasts | The language and text-to-speech models chosen in the episode and speaker profiles |
+| Reranking chat passages (optional) | Reranker Model, see [Rerankers](../5-CONFIGURATION/ai-providers.md#rerankers); without one, passages keep their search order |
 
 ---
 
@@ -39,7 +40,11 @@ What each feature needs:
 | [Content Processing Engines](content-processing-engines.md) | How files and URLs are extracted (Docling, Firecrawl, Jina, Crawl4AI, OCR) |
 | [Transformations](transformations.md) | Generating insights from sources, built-in and custom transformations |
 | [Chat Effectively](chat-effectively.md) | Notebook chat, context levels, sessions, model choice, source chat |
-| [Citations](citations.md) | Reading and checking the references in AI answers |
+| [How Chat Answers](chat-answer-settings.md) | Whole sources or retrieval, relevance scores and threshold, reranking, documents-only mode, custom instructions and presets, regenerate, the thinking trace, answers that finish in the background, export |
+| [Model Routing, Web Search and Images in Chat](chat-routing-web-images.md) | Fast and strong models chosen per question, web results in answers, asking about images |
+| [Chat Memory](chat-memory.md) | Facts the assistant remembers about you across chats, and how to forget them |
+| [Knowledge Graph](knowledge-graph.md) | Building a notebook's entity graph, what graph mode in chat does, time and cost |
+| [Citations](citations.md) | Reading and checking the references in AI answers, opening them in the original PDF or at the timestamp of a recording |
 | [Verified Citations](verified-citations.md) | What the status mark on a citation means, and what it does not |
 | [Studio and Artifacts](studio-artifacts.md) | Mind maps, timelines, slide decks, study guides and your own artifact types |
 | [Study Mode](study-mode.md) | Flashcards with spaced repetition, quizzes, Anki export |

@@ -61,6 +61,7 @@ function DefaultModelSelect({
     if (config.modelType === 'text_to_speech') return t('models.ttsUnsetHint')
     if (config.modelType === 'speech_to_text') return t('models.sttUnsetHint')
     if (config.modelType === 'image_generation') return t('outputs.models.unsetHint')
+    if (config.modelType === 'reranker') return t('chatFeatures.reranker.unsetHint')
     return null
   })()
 
@@ -159,6 +160,7 @@ export function DefaultModelSelectors({
     { key: 'default_tools_model', label: t('models.toolsModelLabel'), description: t('models.toolsModelDesc'), modelType: 'language', fallsBackToChat: true, id: `${generatedId}-tools` },
     { key: 'large_context_model', label: t('models.largeContextModelLabel'), description: t('models.largeContextModelDesc'), modelType: 'language', fallsBackToChat: true, id: `${generatedId}-large` },
     { key: 'default_image_model', label: t('outputs.models.defaultLabel'), description: t('outputs.models.defaultDesc'), modelType: 'image_generation', id: `${generatedId}-image` },
+    { key: 'default_reranker_model', label: t('chatFeatures.reranker.modelLabel'), description: t('chatFeatures.reranker.modelDesc'), modelType: 'reranker', id: `${generatedId}-rerank` },
   ]
 
   const defaultConfigs = [...primaryConfigs, ...advancedConfigs]
@@ -234,7 +236,7 @@ export function DefaultModelSelectors({
           ))}
         </div>
 
-        {/* Advanced models: Transformation, Tools, Large Context, Image */}
+        {/* Advanced models: Transformation, Tools, Large Context, Image, Reranker */}
         <div className="border-t pt-3">
           <p className="text-xs text-muted-foreground mb-3">{t('navigation.advanced')}</p>
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">

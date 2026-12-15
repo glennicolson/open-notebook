@@ -34,6 +34,7 @@ from .embedding_commands import (
     embed_source_command,
     rebuild_embeddings_command,
 )
+from .graph_commands import build_knowledge_graph_command
 from .ingestion_commands import (
     crawl_site_command,
     resync_notebook_command,
@@ -82,6 +83,8 @@ __all__ = [
     "deep_research_command",
     "run_scheduled_research_command",
     "deliver_webhook_command",
+    # Knowledge graph for graph retrieval
+    "build_knowledge_graph_command",
 ]
 
 # Recurring jobs (watchers, briefings): the scheduler loop lives in the worker

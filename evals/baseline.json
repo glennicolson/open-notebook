@@ -18,6 +18,12 @@
     "combined.recall@5": 1.0,
     "combined.mrr": 1.0,
     "combined.ndcg@5": 1.0,
+    "hybrid.recall@1": 0.9681,
+    "hybrid.recall@3": 1.0,
+    "hybrid.recall@5": 1.0,
+    "hybrid.mrr": 1.0,
+    "hybrid.ndcg@5": 1.0,
+    "hybrid.passage_recall@5": 1.0,
     "citations.precision": 0.973,
     "citations.recall": 1.0,
     "citations.accuracy": 0.98

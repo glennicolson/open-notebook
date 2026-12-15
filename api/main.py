@@ -72,18 +72,24 @@ from api.routers import (
 )
 from api.routers import backup as backup_router
 from api.routers import bundles as bundles_router
+from api.routers import chat_export as chat_export_router
+from api.routers import chat_routing as chat_routing_router
+from api.routers import chat_settings as chat_settings_router
 from api.routers import clients as clients_router
 from api.routers import commands as commands_router
 from api.routers import connectors as connectors_router
 from api.routers import health as health_router
 from api.routers import ingestion as ingestion_router
 from api.routers import integrations as integrations_router
+from api.routers import knowledge_graph as knowledge_graph_router
 from api.routers import library_chat as library_chat_router
 from api.routers import mcp_servers as mcp_servers_router
+from api.routers import memory as memory_router
 from api.routers import organization as organization_router
 from api.routers import outputs as outputs_router
 from api.routers import portability as portability_router
 from api.routers import research as research_router
+from api.routers import source_media as source_media_router
 from api.routers import telegram as telegram_router
 from api.routers import voice as voice_router
 from api.routers import widgets as widgets_router
@@ -600,6 +606,9 @@ app.include_router(episode_profiles.router, prefix="/api", tags=["episode-profil
 app.include_router(speaker_profiles.router, prefix="/api", tags=["speaker-profiles"])
 app.include_router(chat.router, prefix="/api", tags=["chat"])
 app.include_router(source_chat.router, prefix="/api", tags=["source-chat"])
+app.include_router(chat_export_router.router, prefix="/api", tags=["chat"])
+app.include_router(chat_routing_router.router, prefix="/api", tags=["chat"])
+app.include_router(chat_settings_router.router, prefix="/api", tags=["chat"])
 app.include_router(credentials.router, prefix="/api", tags=["credentials"])
 app.include_router(providers.router, prefix="/api", tags=["providers"])
 app.include_router(capabilities.router, prefix="/api", tags=["capabilities"])
@@ -617,6 +626,11 @@ app.include_router(backup_router.router, prefix="/api", tags=["backup"])
 app.include_router(library_chat_router.router, prefix="/api", tags=["library-chat"])
 app.include_router(organization_router.router, prefix="/api", tags=["organization"])
 app.include_router(portability_router.router, prefix="/api", tags=["portability"])
+app.include_router(memory_router.router, prefix="/api", tags=["memory"])
+app.include_router(source_media_router.router, prefix="/api", tags=["source-media"])
+app.include_router(
+    knowledge_graph_router.router, prefix="/api", tags=["knowledge-graph"]
+)
 # sources batch: connectors, crawl, paste, Takeout import, re-sync
 app.include_router(connectors_router.router, prefix="/api", tags=["connectors"])
 app.include_router(ingestion_router.router, prefix="/api", tags=["ingestion"])

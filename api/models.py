@@ -109,7 +109,7 @@ class ModelCreate(BaseModel):
     )
     type: str = Field(
         ...,
-        description="Model type (language, embedding, text_to_speech, speech_to_text, image_generation)",
+        description="Model type (language, embedding, text_to_speech, speech_to_text, image_generation, reranker)",
     )
     credential: Optional[str] = Field(
         None, description="Credential ID to link this model to"
@@ -135,6 +135,9 @@ class DefaultModelsResponse(BaseModel):
     default_embedding_model: Optional[str] = None
     default_tools_model: Optional[str] = None
     default_image_model: Optional[str] = None
+    # Optional: reorders retrieved passages before chat answers. Empty means
+    # no reranking model (chat may fall back to LLM scoring).
+    default_reranker_model: Optional[str] = None
 
 
 class ProviderAvailabilityResponse(BaseModel):
@@ -670,6 +673,7 @@ SupportedProvider = Literal[
     "ppq",
     "cohere",
     "voyage",
+    "jina",
     "elevenlabs",
     "deepgram",
     "ollama",
@@ -752,7 +756,7 @@ class CreateCredentialRequest(BaseModel):
     )
     modalities: List[str] = Field(
         default_factory=list,
-        description="Supported modalities (language, embedding, text_to_speech, speech_to_text)",
+        description="Supported modalities (language, embedding, text_to_speech, speech_to_text, reranker)",
     )
     api_key: Optional[str] = Field(None, description="API key (stored encrypted)")
     base_url: Optional[str] = Field(None, description="Base URL")

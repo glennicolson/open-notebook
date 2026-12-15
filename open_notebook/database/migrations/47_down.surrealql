@@ -1,0 +1,8 @@
+-- Rollback of migration 47
+
+REMOVE EVENT IF EXISTS knowledge_graph_source_cleanup ON TABLE source;
+REMOVE EVENT IF EXISTS knowledge_graph_cleanup ON TABLE notebook;
+REMOVE TABLE IF EXISTS kg_build;
+REMOVE TABLE IF EXISTS kg_mention;
+REMOVE TABLE IF EXISTS kg_relation;
+REMOVE TABLE IF EXISTS kg_entity;

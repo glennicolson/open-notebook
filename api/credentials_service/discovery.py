@@ -45,6 +45,19 @@ async def discover_with_config(provider: str, config: dict) -> List[dict]:
             "voyage-finance-2",
             "voyage-law-2",
             "voyage-multilingual-2",
+            # rerankers
+            "rerank-2.5",
+            "rerank-2.5-lite",
+            "rerank-2",
+            "rerank-2-lite",
+        ],
+        "jina": [
+            "jina-embeddings-v3",
+            "jina-embeddings-v4",
+            # rerankers
+            "jina-reranker-v2-base-multilingual",
+            "jina-reranker-m0",
+            "jina-colbert-v2",
         ],
         "elevenlabs": [
             "eleven_multilingual_v2",
@@ -310,7 +323,7 @@ async def discover_with_config(provider: str, config: dict) -> List[dict]:
             return [
                 {"name": m.id, "provider": "cohere"}
                 for m in models
-                if m.type in ("language", "embedding")
+                if m.type in ("language", "embedding", "reranker")
             ]
         except Exception as e:
             logger.warning(f"Failed to discover Cohere models: {e}")

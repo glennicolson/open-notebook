@@ -35,7 +35,7 @@ class DiscoveredModel:
 
     name: str
     provider: str
-    model_type: str  # language, embedding, speech_to_text, text_to_speech
+    model_type: str  # language, embedding, speech_to_text, text_to_speech, reranker
     description: Optional[str] = None
 
 
@@ -215,9 +215,16 @@ def classify_model_type(model_name: str, provider: str) -> str:
     """
     Classify a model into a type based on its name and provider.
 
-    Returns one of: language, embedding, speech_to_text, text_to_speech
+    Returns one of: language, embedding, speech_to_text, text_to_speech,
+    reranker
     """
     name_lower = model_name.lower()
+
+    # Rerankers are named as such on every provider (bge-reranker-v2-m3,
+    # rerank-v3.5, jina-reranker-v2, mxbai-rerank-…), and would otherwise
+    # land in the embedding or language slot.
+    if "rerank" in name_lower:
+        return "reranker"
 
     type_mappings = {
         "openai": OPENAI_MODEL_TYPES,
@@ -595,8 +602,33 @@ async def discover_minimax_models() -> List[DiscoveredModel]:
     return _with_audio_seed("minimax", models)
 
 
+# Reranker models of the API-key providers that have no reranker listing.
+VOYAGE_RERANKER_MODELS = ["rerank-2.5", "rerank-2.5-lite", "rerank-2", "rerank-2-lite"]
+JINA_EMBEDDING_MODELS = ["jina-embeddings-v3", "jina-embeddings-v4"]
+JINA_RERANKER_MODELS = [
+    "jina-reranker-v2-base-multilingual",
+    "jina-reranker-m0",
+    "jina-colbert-v2",
+]
+
+
+async def discover_jina_models() -> List[DiscoveredModel]:
+    """Return a static list of Jina AI embedding and reranker models."""
+    if not os.environ.get("JINA_API_KEY"):
+        return []
+    discovered = [
+        DiscoveredModel(name=m, provider="jina", model_type="embedding")
+        for m in JINA_EMBEDDING_MODELS
+    ]
+    discovered.extend(
+        DiscoveredModel(name=m, provider="jina", model_type="reranker")
+        for m in JINA_RERANKER_MODELS
+    )
+    return discovered
+
+
 async def discover_voyage_models() -> List[DiscoveredModel]:
-    """Return static list of Voyage AI models (embedding only)."""
+    """Return static list of Voyage AI models (embedding and reranker)."""
     api_key = os.environ.get("VOYAGE_API_KEY")
     if not api_key:
         return []
@@ -611,10 +643,15 @@ async def discover_voyage_models() -> List[DiscoveredModel]:
         "voyage-multilingual-2",
     ]
 
-    return [
+    discovered = [
         DiscoveredModel(name=m, provider="voyage", model_type="embedding")
         for m in voyage_models
     ]
+    discovered.extend(
+        DiscoveredModel(name=m, provider="voyage", model_type="reranker")
+        for m in VOYAGE_RERANKER_MODELS
+    )
+    return discovered
 
 
 async def discover_elevenlabs_models() -> List[DiscoveredModel]:
@@ -698,8 +735,8 @@ async def discover_cohere_models() -> List[DiscoveredModel]:
 
     Cohere is not OpenAI-compatible (native /v2 API), so it can't use the
     generic /models table. esperanto's AIFactory.get_provider_models tags each
-    model with a type from its supported endpoints; we surface only the language
-    and embedding models. Reranking is out of scope (tracked at #1087).
+    model with a type from its supported endpoints; we surface the language,
+    embedding and reranker models.
     """
     api_key = os.environ.get("COHERE_API_KEY")
     if not api_key:
@@ -729,9 +766,8 @@ async def discover_cohere_models() -> List[DiscoveredModel]:
 
     discovered: List[DiscoveredModel] = []
     for model in models:
-        # Only language and embedding are supported modalities here; skip
-        # rerank/None-typed models.
-        if model.type not in ("language", "embedding"):
+        # Skip models with no type we can use (classification, None).
+        if model.type not in ("language", "embedding", "reranker"):
             continue
         discovered.append(
             DiscoveredModel(
@@ -958,6 +994,7 @@ PROVIDER_DISCOVERY_FUNCTIONS = {
     "xai": discover_xai_models,
     "openrouter": discover_openrouter_models,
     "voyage": discover_voyage_models,
+    "jina": discover_jina_models,
     "elevenlabs": discover_elevenlabs_models,
     "deepgram": discover_deepgram_models,
     "openai_compatible": discover_openai_compatible_models,
@@ -1117,6 +1154,7 @@ async def get_provider_model_count(provider: str) -> Dict[str, int]:
         "speech_to_text": 0,
         "text_to_speech": 0,
         "image_generation": 0,
+        "reranker": 0,
     }
 
     for row in result:

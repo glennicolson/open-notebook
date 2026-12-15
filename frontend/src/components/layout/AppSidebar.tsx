@@ -52,6 +52,8 @@ import {
   Inbox,
   CircleDot,
   Library,
+  Brain,
+  MessageSquareText,
 } from 'lucide-react'
 
 export const getNavigation = (t: TFunction) => [
@@ -90,6 +92,8 @@ export const getNavigation = (t: TFunction) => [
       { name: t('clients.navIntegrations'), href: '/integrations', icon: Plug, iconClass: undefined },
       { name: t('navigation.settings'), href: '/settings', icon: Settings, iconClass: undefined },
       { name: t('sourcesBatch.navLabel'), href: '/settings/connectors', icon: Plug, iconClass: undefined },
+      { name: t('chatFeatures.memory.navLabel'), href: '/settings/memory', icon: Brain, iconClass: undefined },
+      { name: t('chatFeatures.notebookSettings.navLabel'), href: '/settings/chat', icon: MessageSquareText, iconClass: undefined },
       { name: t('usage.navLabel'), href: '/usage', icon: Activity, iconClass: undefined },
       { name: t('privacy.navLabel'), href: '/privacy', icon: ShieldCheck, iconClass: undefined },
       { name: t('navigation.advanced'), href: '/advanced', icon: Wrench, iconClass: undefined },

@@ -30,6 +30,13 @@ class ChatMessage(BaseModel):
     type: str = Field(..., description="Message type (human|ai)")
     content: str = Field(..., description="Message content")
     timestamp: Optional[str] = Field(None, description="Message timestamp")
+    meta: Optional[Dict[str, Any]] = Field(
+        None,
+        description=(
+            "Turn metadata: passages with relevance scores, retrieval steps, "
+            "thinking, route, web results (answers); images (questions)"
+        ),
+    )
 
 
 class SuccessResponse(BaseModel):
@@ -129,16 +136,46 @@ async def get_verified_source_session(
     return full_source_id, source, full_session_id, session
 
 
+def message_text_and_images(content: Any) -> Tuple[str, List[Dict[str, str]]]:
+    """Text of a message plus the images of a multimodal one."""
+    if isinstance(content, str):
+        return content, []
+    if not isinstance(content, list):
+        return str(content), []
+    texts: List[str] = []
+    images: List[Dict[str, str]] = []
+    for block in content:
+        if isinstance(block, str):
+            texts.append(block)
+        elif isinstance(block, dict):
+            if block.get("type") == "text":
+                texts.append(str(block.get("text") or ""))
+            elif block.get("type") == "image_url":
+                url = block.get("image_url")
+                url = url.get("url") if isinstance(url, dict) else url
+                if isinstance(url, str) and url.startswith("data:image/"):
+                    images.append({"data_url": url})
+    return "".join(texts), images
+
+
 def extract_chat_messages(raw_messages: Iterable[Any]) -> List[ChatMessage]:
     """Convert LangGraph/LangChain state messages into `ChatMessage` models."""
     messages: List[ChatMessage] = []
     for msg in raw_messages:
+        raw = msg.content if hasattr(msg, "content") else str(msg)
+        content, images = message_text_and_images(raw)
+        extra = getattr(msg, "additional_kwargs", None) or {}
+        meta = extra.get("on_meta") if isinstance(extra, dict) else None
+        meta = dict(meta) if isinstance(meta, dict) else None
+        if images:
+            meta = {**(meta or {}), "images": images}
         messages.append(
             ChatMessage(
                 id=getattr(msg, "id", f"msg_{len(messages)}"),
                 type=msg.type if hasattr(msg, "type") else "unknown",
-                content=msg.content if hasattr(msg, "content") else str(msg),
+                content=content,
                 timestamp=None,  # LangChain messages don't have timestamps by default
+                meta=meta,
             )
         )
     return messages

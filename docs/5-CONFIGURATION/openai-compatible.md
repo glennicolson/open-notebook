@@ -86,6 +86,10 @@ Base URL `http://host.docker.internal:8080/v1`. If embeddings fail with null val
 
 Start it with `--api --listen`; its OpenAI-compatible API listens on port 5000. Base URL `http://host.docker.internal:5000/v1`.
 
+## Rerank servers
+
+Text Embeddings Inference, Infinity, vLLM and llama.cpp serve reranker models at `/rerank`. Add the model under type **Reranker** and assign it in **Default Assignments → Advanced → Reranker**. Set-up examples and the request shapes are in [Rerankers](ai-providers.md#rerankers). Without a credential, `OPENAI_COMPATIBLE_BASE_URL_RERANKER` (or `OPENAI_COMPATIBLE_BASE_URL`) and `OPENAI_COMPATIBLE_API_KEY_RERANKER` (or `OPENAI_COMPATIBLE_API_KEY`) are read.
+
 ## Speech servers
 
 For local text-to-speech and speech-to-text with Speaches, see [Local speech with Speaches](local-tts.md).

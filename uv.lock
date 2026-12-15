@@ -2306,7 +2306,7 @@ requires-dist = [
     { name = "defusedxml", specifier = ">=0.7.1" },
     { name = "esperanto", specifier = ">=2.28.0,<3" },
     { name = "fastapi", specifier = ">=0.104.0" },
-    { name = "fpdf2", specifier = ">=2.8,<3" },
+    { name = "fpdf2", specifier = ">=2.9.0,<3" },
     { name = "httpx", extras = ["socks"], specifier = ">=0.27.0" },
     { name = "imageio-ffmpeg", specifier = ">=0.6,<1" },
     { name = "jsonschema", specifier = ">=4.23,<5" },

@@ -138,10 +138,13 @@ class AsyncMigrationManager:
             AsyncMigration.from_file("open_notebook/database/migrations/40.surrealql"),
             AsyncMigration.from_file("open_notebook/database/migrations/41.surrealql"),
             AsyncMigration.from_file("open_notebook/database/migrations/42.surrealql"),
-            # Migrations 43-45 (accounts) and 46-47 (chat) are inserted here
-            # when those branches merge. The version is a count of applied
-            # migrations, so the list must stay in numeric order before any
-            # database runs the later ones. 49 is unused.
+            # Migrations 43-45 (accounts) are inserted here when that branch
+            # merges. The version is a count of applied migrations, so the list
+            # must stay in numeric order before any database runs the later
+            # ones. 49 is unused.
+            # chat batch: chat options, memory, transcript timing, knowledge graph
+            AsyncMigration.from_file("open_notebook/database/migrations/46.surrealql"),
+            AsyncMigration.from_file("open_notebook/database/migrations/47.surrealql"),
             # outputs batch: Studio output versions
             AsyncMigration.from_file("open_notebook/database/migrations/48.surrealql"),
             # sources batch: connectors, re-sync, chunk types
@@ -283,10 +286,17 @@ class AsyncMigrationManager:
             AsyncMigration.from_file(
                 "open_notebook/database/migrations/42_down.surrealql"
             ),
-            # Migrations 43-45 (accounts) and 46-47 (chat) are inserted here
-            # when those branches merge. The version is a count of applied
-            # migrations, so the list must stay in numeric order before any
-            # database runs the later ones. 49 is unused.
+            # Migrations 43-45 (accounts) are inserted here when that branch
+            # merges. The version is a count of applied migrations, so the list
+            # must stay in numeric order before any database runs the later
+            # ones. 49 is unused.
+            # chat batch: chat options, memory, transcript timing, knowledge graph
+            AsyncMigration.from_file(
+                "open_notebook/database/migrations/46_down.surrealql"
+            ),
+            AsyncMigration.from_file(
+                "open_notebook/database/migrations/47_down.surrealql"
+            ),
             # outputs batch: Studio output versions
             AsyncMigration.from_file(
                 "open_notebook/database/migrations/48_down.surrealql"
