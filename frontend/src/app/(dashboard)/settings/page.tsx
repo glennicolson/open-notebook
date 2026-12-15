@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button'
 import { RefreshCw } from 'lucide-react'
 import { useTranslation } from '@/lib/hooks/use-translation'
 import { CitationSettingsCard } from '@/components/citations/CitationSettingsCard'
+import { VoiceSettingsCard } from '@/components/voice/VoiceSettingsCard'
 
 export default function SettingsPage() {
   const { t } = useTranslation()
@@ -19,7 +20,7 @@ export default function SettingsPage() {
   return (
     <AppShell>
       <div className="flex-1 overflow-y-auto">
-        <div className="p-6">
+        <div className="p-4 sm:p-6">
           <div className="max-w-4xl">
             <div className="flex items-center gap-4 mb-6">
               <h1 className="font-display text-2xl font-bold tracking-tight">{t('navigation.settings')}</h1>
@@ -33,6 +34,7 @@ export default function SettingsPage() {
             <SettingsForm />
             <DiscoverySettingsCard />
             <CitationSettingsCard />
+            <VoiceSettingsCard />
             <div className="mt-6"><BackupRestoreCard /></div>
           </div>
         </div>

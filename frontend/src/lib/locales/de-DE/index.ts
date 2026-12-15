@@ -1,4 +1,5 @@
 import type { TranslationShape } from '../en-US';
+import { voice } from './voice';
 
 // German locale.
 // Translate values only; do not change keys, placeholders or structure.
@@ -1703,4 +1704,5 @@ export const deDE = {
     noPasswordDescription: "Jede Person, die Port 8502 oder 5055 erreichen kann, kann diese Instanz ohne Anmeldung verwenden. Setze OPEN_NOTEBOOK_PASSWORD oder binde die veröffentlichten Ports an 127.0.0.1.",
     securityGuide: "Sicherheitsleitfaden lesen",
   },
+  voice,
 } satisfies TranslationShape;

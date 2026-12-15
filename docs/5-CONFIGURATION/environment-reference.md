@@ -192,6 +192,24 @@ Sets up a local provider on first start, with no clicks in the UI. `scripts/inst
 
 ---
 
+## Voice and recordings
+
+| Variable | Default | Read by | Description |
+|----------|---------|---------|-------------|
+| `OPEN_NOTEBOOK_VOICE_CLIP_MAX_MB` | `10` | API | Largest dictated message (voice input) |
+| `OPEN_NOTEBOOK_VOICE_CLIP_MAX_SECONDS` | `120` | UI (via API) | Longest dictated message; the browser stops recording there |
+| `OPEN_NOTEBOOK_VOICE_SPEAK_MAX_CHARS` | `4000` | API | Most text one text-to-speech request may carry |
+| `OPEN_NOTEBOOK_RECORDING_PART_SECONDS` | `300` | UI (via API) | How long each uploaded part of a browser recording is |
+| `OPEN_NOTEBOOK_RECORDING_PART_MAX_MB` | `24` | API | Largest recording part |
+| `OPEN_NOTEBOOK_RECORDING_UPLOAD_MAX_MB` | `100` | API | Largest uploaded recording file (the web server's own upload limit is also 100 MB) |
+| `OPEN_NOTEBOOK_RECORDING_MAX_MINUTES` | `240` | API + UI | Longest recording |
+| `OPEN_NOTEBOOK_STT_CHUNK_SECONDS` | `600` | Worker | Uploaded recordings longer than this are cut into pieces of this length for the speech-to-text model (needs ffmpeg, from the `imageio-ffmpeg` package) |
+| `NEXT_PUBLIC_DISABLE_SERVICE_WORKER` | unset | Frontend build | `true` stops the installable app's service worker from being registered |
+
+Invalid or non-positive values fall back to the default with a warning in the log. See [Voice, Mobile and Quick Capture](../3-USER-GUIDE/voice-and-mobile.md).
+
+---
+
 ## Embeddings and chunking
 
 | Variable | Default | Read by | Description |

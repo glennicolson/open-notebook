@@ -1,4 +1,5 @@
 import type { TranslationShape } from '../en-US';
+import { voice } from './voice';
 
 export const jaJP = {
   common: {
@@ -1700,4 +1701,5 @@ export const jaJP = {
     noPasswordDescription: "ポート 8502 または 5055 にアクセスできる人は誰でも、サインインせずにこのインスタンスを使用できます。OPEN_NOTEBOOK_PASSWORD を設定するか、公開ポートを 127.0.0.1 にバインドしてください。",
     securityGuide: "セキュリティガイドを読む",
   },
+  voice,
 } satisfies TranslationShape;

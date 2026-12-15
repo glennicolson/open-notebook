@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0e1728">
+  <title>Open Notebook — offline</title>
+  <link rel="icon" href="/icons/icon-96.png">
+  <style>
+    :root { color-scheme: light dark; }
+    body {
+      margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
+      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+      background: #f5f5f2; color: #23252a; padding: 24px; box-sizing: border-box;
+    }
+    @media (prefers-color-scheme: dark) { body { background: #17181b; color: #ecedea; } }
+    main { max-width: 360px; text-align: center; }
+    img { width: 72px; height: 72px; border-radius: 16px; }
+    h1 { font-size: 20px; margin: 16px 0 8px; }
+    p { font-size: 15px; line-height: 1.5; opacity: 0.8; margin: 0 0 20px; }
+    button {
+      font: inherit; font-weight: 600; border: 0; border-radius: 8px; padding: 10px 18px;
+      background: #2e6b4f; color: #fff; cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <img src="/icons/icon-192.png" alt="">
+    <h1 id="title">You're offline</h1>
+    <p id="message">Open Notebook needs a connection to your server. Check your network and try again.</p>
+    <button id="retry" type="button">Try again</button>
+  </main>
+  <script>
+    (function () {
+      var strings = {
+        'bn': ['আপনি অফলাইনে আছেন', 'Open Notebook-এর আপনার সার্ভারের সাথে সংযোগ দরকার। নেটওয়ার্ক দেখে আবার চেষ্টা করুন।', 'আবার চেষ্টা করুন'],
+        'ca': ['Esteu fora de línia', 'Open Notebook necessita connexió amb el vostre servidor. Comproveu la xarxa i torneu-ho a provar.', 'Torna-ho a provar'],
+        'de': ['Sie sind offline', 'Open Notebook braucht eine Verbindung zu Ihrem Server. Prüfen Sie das Netzwerk und versuchen Sie es erneut.', 'Erneut versuchen'],
+        'es': ['Sin conexión', 'Open Notebook necesita conexión con tu servidor. Comprueba la red e inténtalo de nuevo.', 'Reintentar'],
+        'fr': ['Vous êtes hors ligne', 'Open Notebook a besoin d’une connexion à votre serveur. Vérifiez le réseau et réessayez.', 'Réessayer'],
+        'it': ['Sei offline', 'Open Notebook ha bisogno di una connessione al tuo server. Controlla la rete e riprova.', 'Riprova'],
+        'ja': ['オフラインです', 'Open Notebook にはサーバーへの接続が必要です。ネットワークを確認して、もう一度お試しください。', '再試行'],
+        'pl': ['Jesteś offline', 'Open Notebook potrzebuje połączenia z Twoim serwerem. Sprawdź sieć i spróbuj ponownie.', 'Spróbuj ponownie'],
+        'pt': ['Você está offline', 'O Open Notebook precisa de conexão com o seu servidor. Verifique a rede e tente novamente.', 'Tentar novamente'],
+        'ru': ['Нет подключения', 'Open Notebook нужно подключение к вашему серверу. Проверьте сеть и попробуйте снова.', 'Повторить'],
+        'tr': ['Çevrimdışısınız', 'Open Notebook’un sunucunuza bağlanması gerekiyor. Ağı kontrol edip tekrar deneyin.', 'Tekrar dene'],
+        'zh-tw': ['您目前離線', 'Open Notebook 需要連線到您的伺服器。請檢查網路後再試一次。', '重試'],
+        'zh': ['您已离线', 'Open Notebook 需要连接到您的服务器。请检查网络后重试。', '重试']
+      };
+      var lang = (navigator.language || 'en').toLowerCase();
+      var pick = strings[lang] || strings[lang.split('-')[0]];
+      if (lang === 'zh-tw' || lang === 'zh-hk') pick = strings['zh-tw'];
+      if (pick) {
+        document.documentElement.lang = lang;
+        document.getElementById('title').textContent = pick[0];
+        document.getElementById('message').textContent = pick[1];
+        document.getElementById('retry').textContent = pick[2];
+      }
+      document.getElementById('retry').addEventListener('click', function () { location.reload(); });
+    })();
+  </script>
+</body>
+</html>

@@ -100,6 +100,12 @@ Everything addressed to a local host is allowed and recorded as local.
 
 ---
 
+## Voice and recordings
+
+Dictation, spoken answers, voice mode, recordings and the podcast hosts' answers send audio or text only to the speech models set in **Manage → Models** (a podcast host uses its speaker profile's model), through the API; the browser does not call a speech service itself and does not use the browser's built-in speech recognition. Each request is a ledger row of kind `stt` or `tts` with the feature `voice_input` (dictation and voice mode), `voice_reply` (answers read aloud), `voice_recording` (recordings and uploads) or `podcast_ask` (Ask the hosts). Local-only mode refuses a speech model that is not on this machine or your network, like any other model.
+
+Recordings are stored under `data/recordings/` while they are transcribed and deleted afterwards; the transcript becomes a source. When files are kept after processing (**Settings → Content Processing**), one copy of the audio is kept with that source.
+
 ## Known limits
 
 Local-only mode is a guard inside the application. It decides by destination address. It is not a firewall.
@@ -112,7 +118,7 @@ Local-only mode is a guard inside the application. It decides by destination add
 - **The `auto` URL engine is listed once.** When local-only mode is off and `auto` falls back from one hosted engine to another, the ledger lists the first engine it tries.
 - **Docling image description** is listed with the size of the whole file, an upper bound on what was sent.
 - **The YouTube proxy** (`CCORE_YOUTUBE_PROXY`), if you set one, is not listed separately.
-- **Your browser** is outside what this switch controls: it governs the API and the worker.
+- **Your browser** is outside what this switch controls: it governs the API and the worker. Voice features send audio from the browser to your Open Notebook server only.
 - **Token counts** marked `~` are estimates. Costs on the Usage page are computed in your browser from prices you type in; Open Notebook ships no prices, and the prices stay in that browser.
 - **Days are UTC** on the Usage page.
 

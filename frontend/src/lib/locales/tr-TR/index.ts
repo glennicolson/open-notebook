@@ -1,4 +1,5 @@
 import type { TranslationShape } from '../en-US';
+import { voice } from './voice';
 
 export const trTR = {
   common: {
@@ -1700,4 +1701,5 @@ export const trTR = {
     noPasswordDescription: "8502 veya 5055 numaralı bağlantı noktalarına erişebilen herkes oturum açmadan bu örneği kullanabilir. OPEN_NOTEBOOK_PASSWORD ayarlayın veya yayımlanan portları 127.0.0.1 adresine bağlayın.",
     securityGuide: "Güvenlik kılavuzunu okuyun",
   },
+  voice,
 } satisfies TranslationShape;

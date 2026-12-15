@@ -22,7 +22,18 @@ const nextConfig: NextConfig = {
   // Anti-framing, no content sniffing, no unused powerful features
   // (see src/lib/security-headers.ts for what is left out and why).
   async headers() {
-    return [{ source: '/:path*', headers: [...SECURITY_HEADERS] }]
+    return [
+      { source: '/:path*', headers: [...SECURITY_HEADERS] },
+      // The service worker must be re-checked on every visit so a fix to
+      // its caching rules reaches browsers at once (ADR-040).
+      {
+        source: '/sw.js',
+        headers: [
+          { key: 'Cache-Control', value: 'no-cache, no-store, must-revalidate' },
+          { key: 'Content-Type', value: 'application/javascript; charset=utf-8' },
+        ],
+      },
+    ]
   },
 
   // Experimental features

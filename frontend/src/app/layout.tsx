@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import {
   Bricolage_Grotesque,
   Instrument_Sans,
@@ -13,6 +13,8 @@ import { ErrorBoundary } from "@/components/common/ErrorBoundary";
 import { ConnectionGuard } from "@/components/common/ConnectionGuard";
 import { themeScript } from "@/lib/theme-script";
 import { I18nProvider } from "@/components/providers/I18nProvider";
+import { ServiceWorkerRegistrar } from "@/components/pwa/ServiceWorkerRegistrar";
+import { InstallPrompt } from "@/components/pwa/InstallPrompt";
 
 const instrumentSans = Instrument_Sans({
   subsets: ["latin"],
@@ -33,6 +35,33 @@ const splineSansMono = Spline_Sans_Mono({
 export const metadata: Metadata = {
   title: "Open Notebook",
   description: "Privacy-focused research and knowledge management",
+  applicationName: "Open Notebook",
+  // Installable app (ADR-040): manifest from app/manifest.ts, home-screen
+  // icon and full-screen launch on iPhone and iPad.
+  appleWebApp: {
+    capable: true,
+    title: "Notebook",
+    statusBarStyle: "default",
+  },
+  icons: {
+    icon: [
+      { url: "/favicon.ico" },
+      { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
+    ],
+    apple: [{ url: "/icons/apple-touch-icon.png", sizes: "180x180" }],
+  },
+  formatDetection: { telephone: false },
+};
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  // Lets the bottom navigation sit above the iPhone home indicator.
+  viewportFit: "cover",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#f5f5f2" },
+    { media: "(prefers-color-scheme: dark)", color: "#17181b" },
+  ],
 };
 
 export default function RootLayout({
@@ -55,6 +84,8 @@ export default function RootLayout({
                 <ConnectionGuard>
                   {children}
                   <Toaster />
+                  <InstallPrompt />
+                  <ServiceWorkerRegistrar />
                 </ConnectionGuard>
               </I18nProvider>
             </QueryProvider>

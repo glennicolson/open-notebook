@@ -35,6 +35,7 @@ import { ScrollArea } from '@/components/ui/scroll-area'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useTranslation } from '@/lib/hooks/use-translation'
 import type { TFunction } from 'i18next'
+import { EpisodePlayer } from '@/components/voice/EpisodePlayer'
 
 interface EpisodeCardProps {
   episode: PodcastEpisode
@@ -311,10 +312,9 @@ export function EpisodeCard({ episode, onDelete, deleting, onRetry, retrying }: 
                 </DialogHeader>
                 <div className="space-y-4 overflow-hidden">
                   {audioSrc ? (
-                    <div className="flex flex-col gap-2 rounded-md border bg-card p-2 sm:flex-row sm:items-center">
-                      <audio controls preload="none" src={audioSrc} className="w-full min-w-0" />
+                    <EpisodePlayer episodeId={episode.id} src={audioSrc}>
                       {downloadButton}
-                    </div>
+                    </EpisodePlayer>
                   ) : audioFailed ? (
                     <p className="text-sm text-destructive">{t('podcasts.audioUnavailable')}</p>
                   ) : null}
@@ -487,9 +487,7 @@ export function EpisodeCard({ episode, onDelete, deleting, onRetry, retrying }: 
         </div>
 
         {audioSrc ? (
-          <div className="rounded-md border bg-card p-2">
-            <audio controls preload="none" src={audioSrc} className="w-full" />
-          </div>
+          <EpisodePlayer episodeId={episode.id} src={audioSrc} />
         ) : audioFailed ? (
           <p className="text-sm text-destructive">{t('podcasts.audioUnavailable')}</p>
         ) : null}

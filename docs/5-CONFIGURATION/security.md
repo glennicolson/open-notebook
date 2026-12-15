@@ -373,7 +373,31 @@ Check that the old password is refused afterwards (`curl -u root:root ... /sql` 
 
 ### Security headers
 
-Every page is sent with `Content-Security-Policy: frame-ancestors 'none'` and `X-Frame-Options: DENY` (no other site can frame the app), `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin` and a `Permissions-Policy` that turns off the camera, microphone, location, payment and USB. Neither the page server nor the API names its software (`X-Powered-By`, `Server`). There is no script policy: the pages stream inline scripts, which a policy could only allow with a per-request nonce.
+Every page is sent with `Content-Security-Policy: frame-ancestors 'none'` and `X-Frame-Options: DENY` (no other site can frame the app), `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin` and a `Permissions-Policy` that turns off the camera, location, payment and USB, and allows the microphone for the app's own pages only (`microphone=(self)`, for dictation, voice mode and the recorder; never for frames from other sites). Taking a photo in Quick capture uses the phone's file picker with the camera, which the policy does not govern, so the camera stays off. Neither the page server nor the API names its software (`X-Powered-By`, `Server`). There is no script policy: the pages stream inline scripts, which a policy could only allow with a per-request nonce.
+
+### Installed app and service worker
+
+The installable app registers a service worker (`/sw.js`, production builds only, and only on `https://` or `localhost`). It keeps the app shell on the device and nothing else:
+
+- **Cached**: Next.js's versioned static files, the icons, the manifest and the offline page.
+- **Never cached**: anything under `/api/` or `/feeds/`, `/config`, page data, requests to other sites, any request other than `GET`, any request carrying an `Authorization` header, and any answer marked `no-store` or `private`, setting a cookie or not `200`. Pages always come from the server; the offline page is shown only when it cannot be reached.
+- **Shared items** (Web Share Target) are kept in a cache only this site can read until Quick capture picks them up, then removed.
+
+These rules are unit tested against the shipped file (`frontend/src/lib/pwa/sw.test.ts`). `/sw.js` is served with `Cache-Control: no-cache` so a change reaches browsers on the next visit. Set `NEXT_PUBLIC_DISABLE_SERVICE_WORKER=true` at build time to not register it (and remove one registered before). See [ADR-040](../7-DEVELOPMENT/decisions/ADR-040-voice-and-mobile-capture.md).
+
+### Voice and recording limits
+
+Audio is accepted only from a signed-in session, only as an audio type, and within limits the API enforces whatever the browser sends:
+
+| Limit | Default | Variable |
+|---|---|---|
+| One dictated message | 10 MB, 120 s | `OPEN_NOTEBOOK_VOICE_CLIP_MAX_MB`, `OPEN_NOTEBOOK_VOICE_CLIP_MAX_SECONDS` |
+| Text read aloud per request | 4000 characters | `OPEN_NOTEBOOK_VOICE_SPEAK_MAX_CHARS` |
+| One recording part | 24 MB | `OPEN_NOTEBOOK_RECORDING_PART_MAX_MB` |
+| An uploaded recording | 100 MB | `OPEN_NOTEBOOK_RECORDING_UPLOAD_MAX_MB` |
+| A whole recording | 240 minutes | `OPEN_NOTEBOOK_RECORDING_MAX_MINUTES` |
+
+Uploads are read in pieces and refused as soon as they pass the limit. Recording parts live under `data/recordings/<id>/` until transcribed. Nothing in the voice features fetches a URL.
 
 ### Other measures
 

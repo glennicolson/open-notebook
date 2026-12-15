@@ -1,4 +1,5 @@
 import type { TranslationShape } from '../en-US';
+import { voice } from './voice';
 
 export const zhTW = {
   common: {
@@ -1700,4 +1701,5 @@ export const zhTW = {
     noPasswordDescription: "任何可連線至 8502 或 5055 連接埠的人都能免登入使用此執行個體。請設定 OPEN_NOTEBOOK_PASSWORD，或將已公開的連接埠繫結至 127.0.0.1。",
     securityGuide: "閱讀安全指南",
   },
+  voice,
 } satisfies TranslationShape;

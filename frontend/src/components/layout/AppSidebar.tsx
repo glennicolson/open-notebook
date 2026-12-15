@@ -46,13 +46,17 @@ import {
   GraduationCap,
   Shapes,
   MessagesSquare,
+  Inbox,
+  CircleDot,
 } from 'lucide-react'
 
-const getNavigation = (t: TFunction) => [
+export const getNavigation = (t: TFunction) => [
   {
     title: t('navigation.collect'),
     items: [
       { name: t('navigation.sources'), href: '/sources', icon: FileText, iconClass: 'text-sage' },
+      { name: t('voice.nav.capture'), href: '/capture', icon: Inbox, iconClass: undefined },
+      { name: t('voice.nav.record'), href: '/record', icon: CircleDot, iconClass: undefined },
     ],
   },
   {
@@ -183,7 +187,7 @@ export function AppSidebar() {
 
         <nav
           className={cn(
-            'flex-1 space-y-1 py-4',
+            'flex-1 space-y-1 py-4 overflow-y-auto',
             isCollapsed ? 'px-2' : 'px-3'
           )}
         >

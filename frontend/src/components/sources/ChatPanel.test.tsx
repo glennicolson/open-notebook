@@ -4,6 +4,11 @@ import { ChatPanel } from './ChatPanel'
 
 // useTranslation is mocked globally in setup.ts (t returns the key string)
 
+// Voice controls look up the speech models; no API in these tests.
+vi.mock('@/components/voice/MicButton', () => ({ MicButton: () => null }))
+vi.mock('@/components/voice/AutoReadToggle', () => ({ AutoReadToggle: () => null }))
+vi.mock('@/components/voice/VoiceMode', () => ({ VoiceMode: () => null, VoiceModeButton: () => null }))
+
 vi.mock('@/lib/hooks/use-modal-manager', () => ({
   useModalManager: () => ({ openModal: vi.fn() }),
 }))

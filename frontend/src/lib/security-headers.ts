@@ -11,6 +11,11 @@
  *   player on a source page refuses to play without the page's origin.
  * - Features the YouTube frame asks for (autoplay, fullscreen, ...): a
  *   top-level `()` would switch them off inside the frame too.
+ *
+ * The microphone is allowed for this site's own pages only (`(self)`), for
+ * dictation, voice mode and the recorder (ADR-040); never for frames from
+ * other sites. The camera stays off: taking a photo in Quick capture uses
+ * a file input with `capture`, which the policy does not govern.
  */
 export const SECURITY_HEADERS: ReadonlyArray<{ key: string; value: string }> = [
   {
@@ -23,6 +28,6 @@ export const SECURITY_HEADERS: ReadonlyArray<{ key: string; value: string }> = [
   { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
   {
     key: 'Permissions-Policy',
-    value: 'camera=(), microphone=(), geolocation=(), payment=(), usb=()',
+    value: 'camera=(), microphone=(self), geolocation=(), payment=(), usb=()',
   },
 ]

@@ -1,4 +1,5 @@
 import type { TranslationShape } from '../en-US';
+import { voice } from './voice';
 
 export const bnIN = {
   common: {
@@ -1701,4 +1702,5 @@ export const bnIN = {
     noPasswordDescription: "8502 বা 5055 পোর্টে পৌঁছাতে পারে এমন যে কেউ সাইন ইন ছাড়াই এই ইনস্ট্যান্স ব্যবহার করতে পারে। OPEN_NOTEBOOK_PASSWORD সেট করুন অথবা প্রকাশিত পোর্টগুলি 127.0.0.1-এ bind করুন।",
     securityGuide: "নিরাপত্তা নির্দেশিকা পড়ুন",
   },
+  voice,
 } satisfies TranslationShape;

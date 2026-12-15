@@ -27,6 +27,11 @@ import { NotebookScopeSelector } from '@/components/search/NotebookScopeSelector
 import { TagFilter } from '@/components/tags/TagFilter'
 import { useTagAssignments } from '@/lib/hooks/use-tags'
 import { filterResultsByTag } from '@/lib/utils/tag-filter'
+import { MicButton } from '@/components/voice/MicButton'
+import { SpeakButton } from '@/components/voice/SpeakButton'
+import { AutoReadToggle } from '@/components/voice/AutoReadToggle'
+import { VoiceMode, VoiceModeButton } from '@/components/voice/VoiceMode'
+import { useAutoRead } from '@/components/voice/use-auto-read'
 
 export default function SearchPage() {
   const { t } = useTranslation()
@@ -120,8 +125,13 @@ export default function SearchPage() {
     }
   }
 
-  const handleAsk = useCallback(() => {
-    if (!askQuestion.trim() || !defaultAskModel) return
+  // Each question gets its own number, so a spoken answer is told apart
+  // from the previous one (auto-read and voice mode).
+  const [askRound, setAskRound] = useState(0)
+  const [askVoiceMode, setAskVoiceMode] = useState(false)
+
+  const runAsk = useCallback((question: string) => {
+    if (!question.trim() || !defaultAskModel) return false
 
     const models = customModels || {
       strategy: defaultAskModel,
@@ -129,8 +139,20 @@ export default function SearchPage() {
       finalAnswer: defaultAskModel
     }
 
-    ask.sendAsk(askQuestion, models, { notebookIds: scopeNotebookIds })
-  }, [askQuestion, defaultAskModel, customModels, scopeNotebookIds, ask])
+    setAskRound((round) => round + 1)
+    ask.sendAsk(question, models, { notebookIds: scopeNotebookIds })
+    return true
+  }, [defaultAskModel, customModels, scopeNotebookIds, ask])
+
+  const handleAsk = useCallback(() => {
+    runAsk(askQuestion)
+  }, [askQuestion, runAsk])
+
+  const askReply = useMemo(
+    () => (ask.finalAnswer ? { id: `ask-${askRound}`, content: ask.finalAnswer } : null),
+    [ask.finalAnswer, askRound]
+  )
+  useAutoRead(askReply, ask.isStreaming, askVoiceMode)
 
   // Auto-trigger search/ask when arriving with URL params
   useEffect(() => {
@@ -231,6 +253,37 @@ export default function SearchPage() {
                     aria-label={t('common.accessibility.enterQuestion')}
                   />
                   {hasEmbeddingModel && (
+                    askVoiceMode ? (
+                      <VoiceMode
+                        onAsk={async (question) => {
+                          setAskQuestion(question)
+                          return runAsk(question)
+                        }}
+                        lastReply={askReply}
+                        isStreaming={ask.isStreaming}
+                        onEnd={() => setAskVoiceMode(false)}
+                      />
+                    ) : (
+                      <div className="flex items-center gap-2">
+                        <MicButton
+                          onText={(text) =>
+                            setAskQuestion((current) =>
+                              current.trim() ? `${current.trimEnd()} ${text}` : text
+                            )
+                          }
+                          disabled={ask.isStreaming}
+                        />
+                        <VoiceModeButton
+                          onClick={() => setAskVoiceMode(true)}
+                          disabled={ask.isStreaming || !defaultAskModel}
+                        />
+                        <div className="ml-auto">
+                          <AutoReadToggle />
+                        </div>
+                      </div>
+                    )
+                  )}
+                  {hasEmbeddingModel && (
                     <p className="text-xs text-muted-foreground">{t('searchPage.pressToSubmit')}</p>
                   )}
                 </div>
@@ -304,6 +357,11 @@ export default function SearchPage() {
                           <Save className="h-4 w-4 mr-2" />
                           {t('searchPage.saveToNotebooks')}
                         </Button>
+                      )}
+                      {ask.finalAnswer && !ask.isStreaming && (
+                        <div className="flex justify-center sm:justify-start">
+                          <SpeakButton content={ask.finalAnswer} owner={`ask-${askRound}`} />
+                        </div>
                       )}
                     </div>
                   </>

@@ -7,13 +7,16 @@ import { Save, Copy, Loader2, Check } from 'lucide-react'
 import { useCreateNote } from '@/lib/hooks/use-notes'
 import { toast } from 'sonner'
 import { useTranslation } from '@/lib/hooks/use-translation'
+import { SpeakButton } from '@/components/voice/SpeakButton'
 
 interface MessageActionsProps {
   content: string
   notebookId?: string
+  /** Shows a read-aloud button; unique per message. */
+  speakOwner?: string
 }
 
-export function MessageActions({ content, notebookId }: MessageActionsProps) {
+export function MessageActions({ content, notebookId, speakOwner }: MessageActionsProps) {
   const { t } = useTranslation()
   const [copySuccess, setCopySuccess] = useState(false)
   const createNote = useCreateNote()
@@ -113,6 +116,7 @@ export function MessageActions({ content, notebookId }: MessageActionsProps) {
             <p>{t('common.copyToClipboard')}</p>
           </TooltipContent>
         </Tooltip>
+        {speakOwner && <SpeakButton content={content} owner={speakOwner} />}
       </div>
     </TooltipProvider>
   )

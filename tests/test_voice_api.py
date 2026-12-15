@@ -395,6 +395,7 @@ async def test_meeting_recording_in_parts_becomes_source_and_note(client):
     ]
     from open_notebook.domain.notebook import Note, Source
 
+    assert recording.source and recording.note
     source = await Source.get(recording.source)
     assert source.title == "Weekly sync"
     assert source.transcript_segments == [
@@ -403,9 +404,10 @@ async def test_meeting_recording_in_parts_becomes_source_and_note(client):
         {"start": 300.0, "end": 304.0, "text": "hello 2", "speaker": "Speaker 1"},
         {"start": 304.0, "end": 309.5, "text": "world 2", "speaker": "Speaker 2"},
     ]
+    assert source.full_text
     assert source.full_text.splitlines()[2] == "[00:05:00] Speaker 1: hello 2"
     note = await Note.get(recording.note)
-    assert note.content.startswith("## Summary")
+    assert note.content and note.content.startswith("## Summary")
     assert "[00:05:00] Speaker 1: hello 2" in str(llm.calls[0])
 
     listed = (await client.get("/api/voice/recordings?notebook_id=notebook:nb")).json()
