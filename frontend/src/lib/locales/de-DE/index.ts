@@ -1703,4 +1703,24 @@ export const deDE = {
     noPasswordDescription: "Jede Person, die Port 8502 oder 5055 erreichen kann, kann diese Instanz ohne Anmeldung verwenden. Setze OPEN_NOTEBOOK_PASSWORD oder binde die veröffentlichten Ports an 127.0.0.1.",
     securityGuide: "Sicherheitsleitfaden lesen",
   },
+  chatFeatures: {
+    retrieval: {
+    },
+    composer: {
+    },
+    message: {
+    },
+    notebookSettings: {
+    },
+    graph: {
+    },
+    memory: {
+    },
+    exportChat: {
+    },
+    media: {
+    },
+    reranker: {
+    },
+  },
 } satisfies TranslationShape;

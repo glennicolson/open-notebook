@@ -1,0 +1,55 @@
+-- Migration 47: per-notebook knowledge graph for graph retrieval (ADR-032)
+--
+-- A background command reads a notebook's source chunks and extracts entities
+-- and the relations between them with the transformation model.
+-- kg_entity: one entity of one notebook (unique by normalized name).
+-- kg_relation: a described link between two entities of the same notebook.
+-- kg_mention: an entity seen in one chunk of a source; points at the source
+-- and the chunk's `order`, so it survives the chunks being re-embedded.
+-- kg_build: the state of the last extraction run for a notebook.
+-- Everything goes with its notebook; mentions go with their source.
+
+DEFINE TABLE IF NOT EXISTS kg_entity SCHEMAFULL;
+DEFINE FIELD IF NOT EXISTS notebook ON TABLE kg_entity TYPE record<notebook>;
+DEFINE FIELD IF NOT EXISTS name ON TABLE kg_entity TYPE string;
+DEFINE FIELD IF NOT EXISTS normalized ON TABLE kg_entity TYPE string;
+DEFINE FIELD IF NOT EXISTS type ON TABLE kg_entity TYPE string DEFAULT "concept";
+DEFINE FIELD IF NOT EXISTS description ON TABLE kg_entity TYPE string DEFAULT "";
+DEFINE FIELD IF NOT EXISTS mention_count ON TABLE kg_entity TYPE int DEFAULT 0;
+DEFINE FIELD IF NOT EXISTS embedding ON TABLE kg_entity TYPE option<array<float>>;
+DEFINE FIELD IF NOT EXISTS created ON TABLE kg_entity DEFAULT time::now() VALUE $before OR time::now();
+DEFINE FIELD IF NOT EXISTS updated ON TABLE kg_entity DEFAULT time::now() VALUE time::now();
+DEFINE INDEX IF NOT EXISTS idx_kg_entity_key ON TABLE kg_entity FIELDS notebook, normalized UNIQUE;
+DEFINE INDEX IF NOT EXISTS idx_kg_entity_search ON TABLE kg_entity COLUMNS name SEARCH ANALYZER my_analyzer BM25;
+
+DEFINE TABLE IF NOT EXISTS kg_relation TYPE RELATION FROM kg_entity TO kg_entity SCHEMAFULL;
+DEFINE FIELD IF NOT EXISTS notebook ON TABLE kg_relation TYPE record<notebook>;
+DEFINE FIELD IF NOT EXISTS description ON TABLE kg_relation TYPE string DEFAULT "";
+DEFINE FIELD IF NOT EXISTS keywords ON TABLE kg_relation TYPE string DEFAULT "";
+DEFINE FIELD IF NOT EXISTS weight ON TABLE kg_relation TYPE float DEFAULT 1.0;
+DEFINE FIELD IF NOT EXISTS created ON TABLE kg_relation DEFAULT time::now() VALUE $before OR time::now();
+DEFINE INDEX IF NOT EXISTS idx_kg_relation_notebook ON TABLE kg_relation FIELDS notebook;
+DEFINE INDEX IF NOT EXISTS idx_kg_relation_unique ON TABLE kg_relation FIELDS in, out UNIQUE;
+DEFINE INDEX IF NOT EXISTS idx_kg_relation_search ON TABLE kg_relation COLUMNS keywords SEARCH ANALYZER my_analyzer BM25;
+
+DEFINE TABLE IF NOT EXISTS kg_mention TYPE RELATION FROM kg_entity TO source SCHEMAFULL;
+DEFINE FIELD IF NOT EXISTS notebook ON TABLE kg_mention TYPE record<notebook>;
+DEFINE FIELD IF NOT EXISTS chunk_order ON TABLE kg_mention TYPE int;
+DEFINE INDEX IF NOT EXISTS idx_kg_mention_unique ON TABLE kg_mention FIELDS in, out, chunk_order UNIQUE;
+DEFINE INDEX IF NOT EXISTS idx_kg_mention_notebook ON TABLE kg_mention FIELDS notebook;
+
+DEFINE TABLE IF NOT EXISTS kg_build SCHEMALESS;
+DEFINE FIELD IF NOT EXISTS notebook ON TABLE kg_build TYPE record<notebook>;
+DEFINE FIELD IF NOT EXISTS updated ON TABLE kg_build DEFAULT time::now() VALUE time::now();
+DEFINE INDEX IF NOT EXISTS idx_kg_build_notebook ON TABLE kg_build FIELDS notebook UNIQUE;
+
+DEFINE EVENT IF NOT EXISTS knowledge_graph_cleanup ON TABLE notebook WHEN $event = "DELETE" THEN {
+    DELETE kg_mention WHERE notebook = $before.id;
+    DELETE kg_relation WHERE notebook = $before.id;
+    DELETE kg_entity WHERE notebook = $before.id;
+    DELETE kg_build WHERE notebook = $before.id;
+};
+
+DEFINE EVENT IF NOT EXISTS knowledge_graph_source_cleanup ON TABLE source WHEN $event = "DELETE" THEN (
+    DELETE kg_mention WHERE out = $before.id
+);

@@ -1,0 +1,50 @@
+-- Migration 46: chat options, instruction presets, long-term memory and
+-- transcript timings (ADR-031)
+--
+-- notebook_chat_settings: one record per notebook with how its chat retrieves
+-- (whole sources, hybrid passages or the knowledge graph), its similarity
+-- threshold, top-k, documents-only switch and custom instructions. Removed
+-- with the notebook.
+-- chat_preset: saved custom instructions ("personas") the user can apply to
+-- any notebook or as the global default.
+-- chat_memory: facts the user asked the assistant to remember. `created_by`
+-- names the user when accounts exist (NONE until then).
+-- transcript_timing: the timed segments of a transcribed audio or video
+-- source, so a cited passage can show its timestamp. Removed with the source.
+
+DEFINE TABLE IF NOT EXISTS notebook_chat_settings SCHEMALESS;
+DEFINE FIELD IF NOT EXISTS notebook ON TABLE notebook_chat_settings TYPE record<notebook>;
+DEFINE FIELD IF NOT EXISTS created ON TABLE notebook_chat_settings DEFAULT time::now() VALUE $before OR time::now();
+DEFINE FIELD IF NOT EXISTS updated ON TABLE notebook_chat_settings DEFAULT time::now() VALUE time::now();
+DEFINE INDEX IF NOT EXISTS idx_notebook_chat_settings_notebook ON TABLE notebook_chat_settings FIELDS notebook UNIQUE;
+
+DEFINE EVENT IF NOT EXISTS notebook_chat_settings_cleanup ON TABLE notebook WHEN $event = "DELETE" THEN (
+    DELETE notebook_chat_settings WHERE notebook = $before.id
+);
+
+DEFINE TABLE IF NOT EXISTS chat_preset SCHEMAFULL;
+DEFINE FIELD IF NOT EXISTS name ON TABLE chat_preset TYPE string;
+DEFINE FIELD IF NOT EXISTS instructions ON TABLE chat_preset TYPE string;
+DEFINE FIELD IF NOT EXISTS created_by ON TABLE chat_preset TYPE option<string>;
+DEFINE FIELD IF NOT EXISTS created ON TABLE chat_preset DEFAULT time::now() VALUE $before OR time::now();
+DEFINE FIELD IF NOT EXISTS updated ON TABLE chat_preset DEFAULT time::now() VALUE time::now();
+
+DEFINE TABLE IF NOT EXISTS chat_memory SCHEMAFULL;
+DEFINE FIELD IF NOT EXISTS content ON TABLE chat_memory TYPE string;
+DEFINE FIELD IF NOT EXISTS enabled ON TABLE chat_memory TYPE bool DEFAULT true;
+DEFINE FIELD IF NOT EXISTS origin ON TABLE chat_memory TYPE option<string>;
+DEFINE FIELD IF NOT EXISTS created_by ON TABLE chat_memory TYPE option<string>;
+DEFINE FIELD IF NOT EXISTS embedding ON TABLE chat_memory TYPE option<array<float>>;
+DEFINE FIELD IF NOT EXISTS created ON TABLE chat_memory DEFAULT time::now() VALUE $before OR time::now();
+DEFINE FIELD IF NOT EXISTS updated ON TABLE chat_memory DEFAULT time::now() VALUE time::now();
+DEFINE INDEX IF NOT EXISTS idx_chat_memory_content ON TABLE chat_memory COLUMNS content SEARCH ANALYZER my_analyzer BM25;
+DEFINE INDEX IF NOT EXISTS idx_chat_memory_created_by ON TABLE chat_memory FIELDS created_by;
+
+DEFINE TABLE IF NOT EXISTS transcript_timing SCHEMALESS;
+DEFINE FIELD IF NOT EXISTS source ON TABLE transcript_timing TYPE record<source>;
+DEFINE FIELD IF NOT EXISTS created ON TABLE transcript_timing DEFAULT time::now() VALUE $before OR time::now();
+DEFINE INDEX IF NOT EXISTS idx_transcript_timing_source ON TABLE transcript_timing FIELDS source UNIQUE;
+
+DEFINE EVENT IF NOT EXISTS transcript_timing_cleanup ON TABLE source WHEN $event = "DELETE" THEN (
+    DELETE transcript_timing WHERE source = $before.id
+);

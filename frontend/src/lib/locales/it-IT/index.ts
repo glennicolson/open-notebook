@@ -1700,4 +1700,24 @@ export const itIT = {
     noPasswordDescription: "Chiunque possa raggiungere le porte 8502 o 5055 può usare questa istanza senza accedere. Imposta OPEN_NOTEBOOK_PASSWORD o associa le porte pubblicate a 127.0.0.1.",
     securityGuide: "Leggi la guida alla sicurezza",
   },
+  chatFeatures: {
+    retrieval: {
+    },
+    composer: {
+    },
+    message: {
+    },
+    notebookSettings: {
+    },
+    graph: {
+    },
+    memory: {
+    },
+    exportChat: {
+    },
+    media: {
+    },
+    reranker: {
+    },
+  },
 } satisfies TranslationShape;

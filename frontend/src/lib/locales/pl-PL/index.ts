@@ -1700,4 +1700,24 @@ export const plPL = {
     noPasswordDescription: "Każda osoba mająca dostęp do portu 8502 lub 5055 może korzystać z tej instancji bez logowania. Ustaw OPEN_NOTEBOOK_PASSWORD lub przypisz opublikowane porty do 127.0.0.1.",
     securityGuide: "Przeczytaj poradnik bezpieczeństwa",
   },
+  chatFeatures: {
+    retrieval: {
+    },
+    composer: {
+    },
+    message: {
+    },
+    notebookSettings: {
+    },
+    graph: {
+    },
+    memory: {
+    },
+    exportChat: {
+    },
+    media: {
+    },
+    reranker: {
+    },
+  },
 } satisfies TranslationShape;

@@ -1700,4 +1700,24 @@ export const caES = {
     noPasswordDescription: "Qualsevol persona que pugui accedir als ports 8502 o 5055 pot utilitzar aquesta instància sense iniciar sessió. Defineix OPEN_NOTEBOOK_PASSWORD o vincula els ports publicats a 127.0.0.1.",
     securityGuide: "Llegeix la guia de seguretat",
   },
+  chatFeatures: {
+    retrieval: {
+    },
+    composer: {
+    },
+    message: {
+    },
+    notebookSettings: {
+    },
+    graph: {
+    },
+    memory: {
+    },
+    exportChat: {
+    },
+    media: {
+    },
+    reranker: {
+    },
+  },
 } satisfies TranslationShape;

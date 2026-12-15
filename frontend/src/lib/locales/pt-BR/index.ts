@@ -1700,4 +1700,24 @@ export const ptBR = {
     noPasswordDescription: "Qualquer pessoa que alcance as portas 8502 ou 5055 pode usar esta instância sem entrar. Defina OPEN_NOTEBOOK_PASSWORD ou vincule as portas publicadas a 127.0.0.1.",
     securityGuide: "Leia o guia de segurança",
   },
+  chatFeatures: {
+    retrieval: {
+    },
+    composer: {
+    },
+    message: {
+    },
+    notebookSettings: {
+    },
+    graph: {
+    },
+    memory: {
+    },
+    exportChat: {
+    },
+    media: {
+    },
+    reranker: {
+    },
+  },
 } satisfies TranslationShape;

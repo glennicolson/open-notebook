@@ -1700,4 +1700,24 @@ export const trTR = {
     noPasswordDescription: "8502 veya 5055 numaralı bağlantı noktalarına erişebilen herkes oturum açmadan bu örneği kullanabilir. OPEN_NOTEBOOK_PASSWORD ayarlayın veya yayımlanan portları 127.0.0.1 adresine bağlayın.",
     securityGuide: "Güvenlik kılavuzunu okuyun",
   },
+  chatFeatures: {
+    retrieval: {
+    },
+    composer: {
+    },
+    message: {
+    },
+    notebookSettings: {
+    },
+    graph: {
+    },
+    memory: {
+    },
+    exportChat: {
+    },
+    media: {
+    },
+    reranker: {
+    },
+  },
 } satisfies TranslationShape;

@@ -1700,4 +1700,24 @@ export const jaJP = {
     noPasswordDescription: "ポート 8502 または 5055 にアクセスできる人は誰でも、サインインせずにこのインスタンスを使用できます。OPEN_NOTEBOOK_PASSWORD を設定するか、公開ポートを 127.0.0.1 にバインドしてください。",
     securityGuide: "セキュリティガイドを読む",
   },
+  chatFeatures: {
+    retrieval: {
+    },
+    composer: {
+    },
+    message: {
+    },
+    notebookSettings: {
+    },
+    graph: {
+    },
+    memory: {
+    },
+    exportChat: {
+    },
+    media: {
+    },
+    reranker: {
+    },
+  },
 } satisfies TranslationShape;
