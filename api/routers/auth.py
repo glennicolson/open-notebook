@@ -69,6 +69,7 @@ from api.models import (
 )
 from api.models_accounts import (
     AccountSetupRequest,
+    AuthStatusResponse,
     ProfileUpdateRequest,
     SessionEntry,
     SessionListResponse,
@@ -101,7 +102,7 @@ _SET_IN_CONFIGURATION = (
 )
 
 
-@router.get("/status")
+@router.get("/status", response_model=AuthStatusResponse)
 async def get_auth_status():
     """
     Whether a login is required, for the sign-in page. Public: it says what

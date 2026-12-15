@@ -210,6 +210,14 @@ Each person can have their own account. The stored login from before this versio
 
 **From a terminal**: `make login` creates an admin or resets an admin's password; `uv run python scripts/login.py passkeys-off --username NAME` removes one account's passkeys, app and recovery codes; `make login-status` lists the accounts.
 
+**What else follows the notebook.** Everything that lives in a notebook is checked against the same roles: Studio artifacts and their versions, podcasts, voice recordings, the knowledge graph, deep-research runs, connector syncs, crawls, captures from the browser extension and other apps, and chat widgets. Library-wide features (Library Chat, Ask, search, deep research over the library, the knowledge graph across notebooks, the client API, the built-in MCP server's tools, asking a podcast's hosts) only see notebooks you can read; tag counts only count what you can read.
+
+**Personal to each account**: chat sessions, chat memory, chat presets, voice recordings in progress, research runs, agent conversations and their approvals, and custom agents and flows (an agent or flow made before accounts, or by the configured login, is shared; others can be passed on by exporting them). The **Usage** page shows each person their own model calls; admins see everyone's.
+
+**Admin-only**: connectors and their sign-ins, MCP servers, plugins and tool settings, webhooks, e-mail and calendar settings, web search keys, the code sandbox and its image build, the Telegram bot, the reranker, chat routing, image and vision model settings, importing prompt and profile bundles, and deep-research schedules that deliver by e-mail. A chat widget is managed by its notebook's owner (or an admin).
+
+A test walks every API route and fails when a new one is neither public by design, admin-only, nor checked against the caller (`tests/test_route_permissions.py`).
+
 A password in the configuration (`OPEN_NOTEBOOK_PASSWORD`) is still one admin without an account row; it takes precedence, and with it nobody else can sign in. Remove it to use accounts.
 
 ### Access keys
@@ -222,7 +230,8 @@ curl -H "Authorization: Bearer onk_..." http://localhost:5055/api/notebooks
 
 - **Scopes**: `read`, `write`, `admin`, never more than your role allows. If your role is lowered or your account disabled, your keys follow at once.
 - A key limited to notebooks sees only those (and nothing outside notebooks that would show others).
-- A key can never manage accounts, keys, passkeys, sessions or single sign-on, read or change credentials, make or restore backups, or share. Those need you, signed in.
+- A key can never manage accounts, keys, passkeys, authenticator apps, sessions or single sign-on, read or change credentials, make or restore backups, share, or manage connectors, webhooks, MCP servers, plugins, e-mail and calendar settings, the Telegram bot or chat widgets. Those need you, signed in.
+- A key's notebook limit also holds for the built-in MCP server's tools and the client API (`/api/clients/*`). A read-only key may use both to read; their writing tools refuse it.
 - The Account page shows when each key was last used. *Revoke* ends it at once. Admins see every key in Settings → Users.
 
 ### Read-only share links
@@ -233,6 +242,7 @@ Editors can make a **read-only link** to a notebook, to one Studio artifact, or 
 - The page tells search engines not to index it, is not cached, and sends no referrer.
 - Requests to links are limited per address: `OPEN_NOTEBOOK_SHARE_RATE_LIMIT` per minute (default 60).
 - Anyone who gets the link can read it and pass it on: share it like a password, and revoke it when it is no longer needed.
+- A link, like a chat widget's key, reads its one notebook and nothing else: the code behind the page runs with only that notebook visible.
 
 ### Authenticator app
 
@@ -510,7 +520,7 @@ Agents, deep research, webhooks, email and calendar make Open Notebook act on it
 - **Webhooks** go only to public addresses unless the operator sets `OPEN_NOTEBOOK_WEBHOOKS_ALLOW_PRIVATE=true`. Each request is signed (HMAC-SHA256 with a per-webhook secret shown once), carries ids and titles rather than content, is limited to 10 seconds and is not redirected. See [Webhooks](webhooks.md).
 - **Email** goes only through the SMTP server you configure, to at most 20 checked addresses per message. Sending from an agent asks first by default.
 - **Saved secrets do not follow a new address.** Changing a web search endpoint, an MCP server address, the SMTP server or the CalDAV address removes the stored key, header or password unless it is entered again in the same save ([ADR-027](../7-DEVELOPMENT/decisions/ADR-027-what-a-stolen-session-cannot-do.md)).
-- **Local-only mode** refuses hosted web search, page downloads, browsing, webhooks, SMTP and CalDAV servers that are not on this machine or your network. Every one of these requests is recorded in the privacy ledger.
+- **Local-only mode** refuses all web search (a SearXNG on your own network included, since it forwards the question to public engines), page downloads, browsing, webhooks, SMTP and CalDAV servers that are not on this machine or your network. Every one of these requests is recorded in the privacy ledger.
 
 - Keep the image current: `docker compose pull && docker compose up -d`.
 - Back up `./notebook_data` and `./surreal_data`, and encrypt the backups if your sources are sensitive.

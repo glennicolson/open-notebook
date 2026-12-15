@@ -2,9 +2,10 @@
 
 from typing import Any, Dict, List, Literal, Optional
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 
+from api.principal import require_admin
 from open_notebook.clients import bundles
 
 router = APIRouter()
@@ -74,7 +75,12 @@ async def preview_bundle(request: PreviewRequest):
     return await bundles.preview_bundle(request.bundle)
 
 
-@router.post("/bundles/import", response_model=List[ImportResult])
+@router.post(
+    "/bundles/import",
+    response_model=List[ImportResult],
+    # Prompts and profiles are instance-wide (ADR-029).
+    dependencies=[Depends(require_admin)],
+)
 async def import_bundle(request: ImportRequest):
     """Import a bundle; returns what happened to each item."""
     return await bundles.import_bundle(

@@ -77,6 +77,8 @@ class PendingEvent:
     notebook_id: Optional[str] = None
     source_id: Optional[str] = None
     note_id: Optional[str] = None
+    # The account whose request made the call (None: worker, no accounts).
+    user_id: Optional[str] = None
     created: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
 
     def apply_context(self, context: UsageContext) -> None:
@@ -181,6 +183,7 @@ def build_row(event: PendingEvent) -> Dict[str, Any]:
         "notebook_id": event.notebook_id,
         "source_id": event.source_id,
         "note_id": event.note_id,
+        "user_id": event.user_id,
     }
     row.update({k: str(v) for k, v in optional.items() if v})
     return row
@@ -334,6 +337,10 @@ def record_event(event: PendingEvent, context: Optional[UsageContext] = None) ->
     """Record ``event``. Never raises and never blocks on I/O."""
     try:
         event.apply_context(context or current_usage_context())
+        if not event.user_id:
+            from open_notebook.access import acting_user_id
+
+            event.user_id = acting_user_id()
         _count_for_metrics(event)
         if tracking_disabled_by_env():
             return

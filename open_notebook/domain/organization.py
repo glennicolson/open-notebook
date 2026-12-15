@@ -6,7 +6,7 @@ tables (migration 39) and never change the records they point at.
 """
 
 import re
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Set
 
 from loguru import logger
 from surrealdb import RecordID
@@ -71,12 +71,18 @@ def _is_duplicate(error: Exception) -> bool:
 # --- tags ---------------------------------------------------------------------
 
 
-async def list_tags() -> List[Dict[str, Any]]:
-    """Every tag with how many notebooks, sources and notes carry it."""
+async def list_tags(readable: Optional[Set[str]] = None) -> List[Dict[str, Any]]:
+    """Every tag with how many notebooks, sources and notes carry it.
+
+    With ``readable`` (item ids), only those items are counted, so the counts
+    say nothing about notebooks the caller cannot open.
+    """
     tags = await repo_query("SELECT id, name, color, created FROM tag ORDER BY name")
-    edges = await repo_query("SELECT out, meta::tb(in) AS kind FROM tagged")
+    edges = await repo_query("SELECT in, out, meta::tb(in) AS kind FROM tagged")
     counts: Dict[str, Dict[str, int]] = {}
     for edge in edges:
+        if readable is not None and str(edge.get("in")) not in readable:
+            continue
         per_tag = counts.setdefault(str(edge["out"]), {})
         per_tag[edge["kind"]] = per_tag.get(edge["kind"], 0) + 1
     return [

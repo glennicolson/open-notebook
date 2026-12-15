@@ -12,12 +12,24 @@ import os
 import tempfile
 from typing import Any, Dict, List, Literal, Optional
 
-from fastapi import APIRouter, File, Form, Query, UploadFile
+from fastapi import APIRouter, Depends, File, Form, Query, UploadFile
 from fastapi.responses import Response
 from loguru import logger
 from pydantic import BaseModel, Field
 
 from api.command_service import CommandService
+from api.permissions import (
+    NB_EDITOR,
+    NB_VIEWER,
+    Principal,
+    accessible_notebook_ids,
+    acting_user_id,
+    can_see_chat_session,
+    get_principal,
+    require_admin,
+    require_episode_role,
+    require_notebook_role,
+)
 from open_notebook.ai.models import DefaultModels, Model
 from open_notebook.exceptions import (
     ConflictError,
@@ -259,12 +271,19 @@ def _recording_response(recording: VoiceRecording) -> RecordingResponse:
     )
 
 
-async def _get_recording(recording_id: str) -> VoiceRecording:
+async def _get_recording(
+    recording_id: str, principal: Principal, needed: str = NB_EDITOR
+) -> VoiceRecording:
+    """A recording is its maker's (like a chat) and lands in a notebook."""
     if not recording_id.startswith("voice_recording:"):
         recording_id = f"voice_recording:{recording_id}"
     recording = await VoiceRecording.get(recording_id)
     if not isinstance(recording, VoiceRecording):
         raise NotFoundError("Recording not found")
+    if not can_see_chat_session(principal, recording.created_by):
+        raise NotFoundError("Recording not found")
+    if recording.notebook:
+        await require_notebook_role(principal, str(recording.notebook), needed)
     return recording
 
 
@@ -325,7 +344,11 @@ async def get_settings():
     return VoiceSettingsResponse(**settings, effective_voice=await default_voice())
 
 
-@router.put("/settings", response_model=VoiceSettingsResponse)
+@router.put(
+    "/settings",
+    response_model=VoiceSettingsResponse,
+    dependencies=[Depends(require_admin)],
+)
 async def update_settings(body: VoiceSettingsBody):
     settings = await save_voice_settings(body.model_dump(exclude_unset=True))
     return VoiceSettingsResponse(**settings, effective_voice=await default_voice())
@@ -394,26 +417,43 @@ async def speak(body: SpeakRequest):
 
 
 @router.get("/recordings", response_model=List[RecordingResponse])
-async def get_recordings(notebook_id: Optional[str] = Query(None)):
-    return [_recording_response(r) for r in await list_recordings(notebook_id)]
+async def get_recordings(
+    notebook_id: Optional[str] = Query(None),
+    principal: Principal = Depends(get_principal),
+):
+    if notebook_id:
+        await require_notebook_role(principal, notebook_id, NB_VIEWER)
+    readable = await accessible_notebook_ids(principal)
+    return [
+        _recording_response(r)
+        for r in await list_recordings(notebook_id)
+        if can_see_chat_session(principal, r.created_by)
+        and (readable is None or str(r.notebook) in readable)
+    ]
 
 
 @router.post("/recordings", response_model=RecordingResponse)
-async def start_recording(body: RecordingCreate):
+async def start_recording(
+    body: RecordingCreate, principal: Principal = Depends(get_principal)
+):
     """Start a browser recording; its audio follows in parts."""
+    await require_notebook_role(principal, body.notebook_id, NB_EDITOR)
     recording = await create_recording(
         title=body.title,
         kind=body.kind,
         notebook_id=body.notebook_id,
         language=body.language,
         mime_type=body.mime_type,
+        created_by=acting_user_id(principal),
     )
     return _recording_response(recording)
 
 
 @router.get("/recordings/{recording_id}", response_model=RecordingResponse)
-async def get_recording(recording_id: str):
-    return _recording_response(await _get_recording(recording_id))
+async def get_recording(
+    recording_id: str, principal: Principal = Depends(get_principal)
+):
+    return _recording_response(await _get_recording(recording_id, principal, NB_VIEWER))
 
 
 @router.put(
@@ -425,10 +465,11 @@ async def upload_part(
     audio: UploadFile = File(...),
     start_seconds: float = Form(..., ge=0),
     duration_seconds: Optional[float] = Form(None, ge=0),
+    principal: Principal = Depends(get_principal),
 ):
     """Store one part of a running recording. Resending an index replaces it."""
     limits = get_voice_limits()
-    recording = await _get_recording(recording_id)
+    recording = await _get_recording(recording_id, principal)
     content_type = _audio_type(audio)
     data = await _read_limited(audio, limits.part_max_bytes)
     recording = await add_part(
@@ -445,9 +486,13 @@ async def upload_part(
 
 
 @router.post("/recordings/{recording_id}/finish", response_model=RecordingResponse)
-async def finish_recording(recording_id: str, body: RecordingFinish):
+async def finish_recording(
+    recording_id: str,
+    body: RecordingFinish,
+    principal: Principal = Depends(get_principal),
+):
     """The recording has ended: transcribe it in the background."""
-    recording = await _get_recording(recording_id)
+    recording = await _get_recording(recording_id, principal)
     if recording.status != "recording":
         raise ConflictError("This recording has already ended")
     if not recording.parts:
@@ -466,8 +511,10 @@ async def upload_recording(
     title: str = Form("", max_length=200),
     kind: Literal["meeting", "note"] = Form("meeting"),
     language: Optional[str] = Form(None, max_length=20),
+    principal: Principal = Depends(get_principal),
 ):
     """Transcribe a recording made elsewhere (a meeting, a lecture)."""
+    await require_notebook_role(principal, notebook_id, NB_EDITOR)
     limits = get_voice_limits()
     content_type = _audio_type(file)
     suffix = extension_for(content_type, file.filename or "")
@@ -479,6 +526,7 @@ async def upload_recording(
             notebook_id=notebook_id,
             language=language,
             mime_type=content_type,
+            created_by=acting_user_id(principal),
         )
     except BaseException:
         os.unlink(temp_path)
@@ -498,18 +546,22 @@ async def upload_recording(
 
 
 @router.post("/recordings/{recording_id}/retry", response_model=RecordingResponse)
-async def retry_recording(recording_id: str):
-    recording = await _get_recording(recording_id)
+async def retry_recording(
+    recording_id: str, principal: Principal = Depends(get_principal)
+):
+    recording = await _get_recording(recording_id, principal)
     if recording.status != "failed":
         raise ConflictError("Only a failed recording can be tried again")
     return _recording_response(await _submit_processing(recording))
 
 
 @router.delete("/recordings/{recording_id}")
-async def remove_recording(recording_id: str):
+async def remove_recording(
+    recording_id: str, principal: Principal = Depends(get_principal)
+):
     """Discard a recording and its audio. A source or note it already made
     stays in the notebook."""
-    recording = await _get_recording(recording_id)
+    recording = await _get_recording(recording_id, principal, NB_VIEWER)
     if recording.status in ("queued", "processing"):
         raise ConflictError("The recording is being transcribed; try again later")
     await delete_recording(recording)
@@ -520,9 +572,14 @@ async def remove_recording(recording_id: str):
 
 
 @router.post("/podcasts/{episode_id}/ask", response_model=AskHostsResponse)
-async def ask_the_hosts(episode_id: str, body: AskHostsRequest):
+async def ask_the_hosts(
+    episode_id: str,
+    body: AskHostsRequest,
+    principal: Principal = Depends(get_principal),
+):
     """The hosts answer a listener's question, grounded in the episode's
     material. The browser then speaks each line with /speak below."""
+    await require_episode_role(principal, episode_id, NB_VIEWER)
     episode = await _get_episode(episode_id)
     lines = await podcast_qa.answer_question(episode, body.question, body.language)
     return AskHostsResponse(
@@ -535,8 +592,13 @@ async def ask_the_hosts(episode_id: str, body: AskHostsRequest):
     response_class=Response,
     responses={200: {"content": {"audio/mpeg": {}}}},
 )
-async def speak_as_host(episode_id: str, body: HostSpeakRequest):
+async def speak_as_host(
+    episode_id: str,
+    body: HostSpeakRequest,
+    principal: Principal = Depends(get_principal),
+):
     """Speak one line in a host's voice."""
+    await require_episode_role(principal, episode_id, NB_VIEWER)
     episode = await _get_episode(episode_id)
     limits = get_voice_limits()
     speech = await podcast_qa.speak_as_host(

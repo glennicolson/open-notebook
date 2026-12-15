@@ -18,12 +18,22 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import List, Literal, Optional
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Depends, Request
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from api.login_rate_limit import client_key
+from api.permissions import (
+    NB_OWNER,
+    Principal,
+    accessible_notebook_ids,
+    acting_user_id,
+    get_principal,
+    notebook_roles,
+    require_notebook_role,
+)
+from api.principal import link_principal, use_principal
 from open_notebook.clients import widgets
 from open_notebook.clients.answering import (
     MAX_QUESTION_CHARS,
@@ -139,36 +149,61 @@ def _with_key(
 
 
 @router.get("/widgets", response_model=List[WidgetResponse])
-async def list_widgets():
-    return [_response(w) for w in await widgets.list_widgets()]
+async def list_widgets(principal: Principal = Depends(get_principal)):
+    """Widgets of the notebooks the caller owns (admins: all of them)."""
+    rows = await widgets.list_widgets()
+    readable = await accessible_notebook_ids(principal)
+    candidates = [w for w in rows if readable is None or str(w.notebook) in readable]
+    roles = await notebook_roles(principal, [str(w.notebook) for w in candidates])
+    return [_response(w) for w in candidates if roles.get(str(w.notebook)) == NB_OWNER]
+
+
+async def _owned_widget(principal: Principal, widget_id: str) -> widgets.Widget:
+    """A widget answers questions about its notebook in public: managing it is
+    for the notebook's owner (and admins)."""
+    widget = await widgets.get_widget(widget_id)
+    await require_notebook_role(principal, str(widget.notebook), NB_OWNER)
+    return widget
 
 
 @router.post("/widgets", response_model=WidgetWithKeyResponse, status_code=201)
-async def create_widget(body: WidgetCreate, request: Request):
-    widget, key = await widgets.create_widget(**body.model_dump())
+async def create_widget(
+    body: WidgetCreate, request: Request, principal: Principal = Depends(get_principal)
+):
+    await require_notebook_role(principal, body.notebook_id, NB_OWNER)
+    widget, key = await widgets.create_widget(
+        **body.model_dump(), created_by=acting_user_id(principal)
+    )
     return _with_key(widget, key, request)
 
 
 @router.get("/widgets/{widget_id}", response_model=WidgetResponse)
-async def get_widget(widget_id: str):
-    return _response(await widgets.get_widget(widget_id))
+async def get_widget(widget_id: str, principal: Principal = Depends(get_principal)):
+    return _response(await _owned_widget(principal, widget_id))
 
 
 @router.patch("/widgets/{widget_id}", response_model=WidgetResponse)
-async def update_widget(widget_id: str, body: WidgetUpdate):
+async def update_widget(
+    widget_id: str, body: WidgetUpdate, principal: Principal = Depends(get_principal)
+):
+    await _owned_widget(principal, widget_id)
     return _response(
         await widgets.update_widget(widget_id, body.model_dump(exclude_unset=True))
     )
 
 
 @router.post("/widgets/{widget_id}/rotate", response_model=WidgetWithKeyResponse)
-async def rotate_widget_key(widget_id: str, request: Request):
+async def rotate_widget_key(
+    widget_id: str, request: Request, principal: Principal = Depends(get_principal)
+):
+    await _owned_widget(principal, widget_id)
     widget, key = await widgets.rotate_key(widget_id)
     return _with_key(widget, key, request)
 
 
 @router.delete("/widgets/{widget_id}")
-async def revoke_widget(widget_id: str):
+async def revoke_widget(widget_id: str, principal: Principal = Depends(get_principal)):
+    await _owned_widget(principal, widget_id)
     await widgets.delete_widget(widget_id)
     return {"message": "Widget revoked"}
 
@@ -223,12 +258,15 @@ async def public_chat(body: PublicChatRequest, request: Request):
     widget = await _widget_for(request)
     today = _today()
     widgets.enforce_rate_limits(widget, client_key(request), today)
-    result = await answer_question(
-        body.message,
-        [widget.notebook],
-        feature="widget",
-        history=[t.model_dump() for t in body.history[-MAX_HISTORY:]],
-    )
+    # A widget key reads its one notebook and nothing else, whatever the
+    # code below searches (open_notebook.access).
+    with use_principal(link_principal(str(widget.notebook))):
+        result = await answer_question(
+            body.message,
+            [widget.notebook],
+            feature="widget",
+            history=[t.model_dump() for t in body.history[-MAX_HISTORY:]],
+        )
     await widgets.record_use(widget, today)
     refs = [c.ref for c in result.citations]
     return PublicChatResponse(

@@ -6,9 +6,12 @@ import { TelegramBotCard } from '@/components/clients/TelegramBotCard'
 import { WidgetsSection } from '@/components/clients/WidgetsSection'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useTranslation } from '@/lib/hooks/use-translation'
+import { useAccountRole } from '@/lib/hooks/use-accounts'
 
 export default function IntegrationsPage() {
   const { t } = useTranslation()
+  // The Telegram bot is instance-wide: admins only (ADR-029).
+  const { canManageInstance } = useAccountRole()
 
   return (
     <AppShell>
@@ -25,15 +28,19 @@ export default function IntegrationsPage() {
             <Tabs defaultValue="widgets">
               <TabsList>
                 <TabsTrigger value="widgets">{t('clients.tabWidgets')}</TabsTrigger>
-                <TabsTrigger value="telegram">{t('clients.tabTelegram')}</TabsTrigger>
+                {canManageInstance && (
+                  <TabsTrigger value="telegram">{t('clients.tabTelegram')}</TabsTrigger>
+                )}
                 <TabsTrigger value="mcp">{t('clients.tabMcp')}</TabsTrigger>
               </TabsList>
               <TabsContent value="widgets" className="pt-4">
                 <WidgetsSection />
               </TabsContent>
-              <TabsContent value="telegram" className="pt-4">
-                <TelegramBotCard />
-              </TabsContent>
+              {canManageInstance && (
+                <TabsContent value="telegram" className="pt-4">
+                  <TelegramBotCard />
+                </TabsContent>
+              )}
               <TabsContent value="mcp" className="pt-4">
                 <McpAppsCard />
               </TabsContent>

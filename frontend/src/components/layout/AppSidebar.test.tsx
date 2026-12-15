@@ -23,6 +23,7 @@ vi.mock('@/lib/hooks/use-privacy', () => ({
 const role = vi.hoisted(() => ({
   multiUser: false,
   isAdmin: false,
+  canManageInstance: true,
   canWrite: true,
 }))
 vi.mock('@/lib/hooks/use-accounts', () => ({
@@ -33,7 +34,7 @@ describe('AppSidebar', () => {
   afterEach(() => {
     vi.mocked(usePathname).mockReturnValue('')
     privacyStatus.data = undefined
-    Object.assign(role, { multiUser: false, isAdmin: false, canWrite: true })
+    Object.assign(role, { multiUser: false, isAdmin: false, canManageInstance: true, canWrite: true })
   })
 
   it('hides Account and Users without user accounts', () => {
@@ -67,6 +68,15 @@ describe('AppSidebar', () => {
 
     expect(container.querySelector('a[href="/usage"]')?.textContent).toBe('usage.navLabel')
     expect(container.querySelector('a[href="/privacy"]')?.textContent).toBe('privacy.navLabel')
+  })
+
+  it('hides instance-wide pages from accounts that are not admins', () => {
+    Object.assign(role, { multiUser: true, isAdmin: false, canManageInstance: false, canWrite: true })
+    const { container } = render(<AppSidebar />)
+
+    expect(container.querySelector('a[href="/usage"]')).not.toBeNull()
+    expect(container.querySelector('a[href="/privacy"]')).toBeNull()
+    expect(container.querySelector('a[href="/settings/connectors"]')).toBeNull()
   })
 
   it('shows the local-only indicator only while the mode is on', () => {

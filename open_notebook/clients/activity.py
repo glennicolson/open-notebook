@@ -56,14 +56,26 @@ async def _rows(query: str, params: Dict[str, Any]) -> List[Dict[str, Any]]:
 
 
 async def finished_since(since: datetime) -> List[Dict[str, Any]]:
+    """What finished since ``since``, in the notebooks the caller can read."""
+    from open_notebook.access import readable_notebook_ids
+
+    readable = await readable_notebook_ids()
+
+    def visible(*notebooks: Any) -> bool:
+        if readable is None:
+            return True
+        return any(str(n) in readable for n in notebooks if n)
+
     params = {"since": since, "finished": FINISHED, "limit": MAX_EVENTS}
     events: List[Dict[str, Any]] = []
     for row in await _rows(
-        "SELECT id, title, command.status AS status, command.updated AS finished "
-        "FROM source WHERE command != NONE AND command.updated > $since "
+        "SELECT id, title, command.status AS status, command.updated AS finished, "
+        "->reference.out AS notebooks FROM source WHERE command != NONE AND command.updated > $since "
         "AND command.status INSIDE $finished LIMIT $limit",
         params,
     ):
+        if not visible(*(row.get("notebooks") or [])):
+            continue
         events.append(
             {
                 "kind": "source",
@@ -81,6 +93,8 @@ async def finished_since(since: datetime) -> List[Dict[str, Any]]:
         "LIMIT $limit",
         params,
     ):
+        if not visible(row.get("notebook")):
+            continue
         events.append(
             {
                 "kind": "podcast",
@@ -97,6 +111,8 @@ async def finished_since(since: datetime) -> List[Dict[str, Any]]:
         params,
     ):
         notebook = str(row.get("notebook") or "")
+        if not visible(notebook):
+            continue
         events.append(
             {
                 "kind": "artifact",

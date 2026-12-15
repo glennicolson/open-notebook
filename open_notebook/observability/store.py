@@ -83,7 +83,9 @@ def _finish(totals: Dict[str, Any]) -> Dict[str, Any]:
     return totals
 
 
-async def usage_summary(start: datetime, end: datetime) -> Dict[str, Any]:
+async def usage_summary(
+    start: datetime, end: datetime, user_id: Optional[str] = None
+) -> Dict[str, Any]:
     """Model-call totals for ``[start, end)``, overall and per day / model / feature.
 
     Days are UTC calendar days. Calls refused by local-only mode never
@@ -102,10 +104,10 @@ async def usage_summary(start: datetime, end: datetime) -> Dict[str, Any]:
             count(tokens_estimated = true) AS estimated_calls
         FROM {USAGE_TABLE}
         WHERE created >= $start AND created < $end AND kind IN $kinds
-            AND blocked = false
+            AND blocked = false AND ($user = NONE OR user_id = $user)
         GROUP BY day, provider, model, feature, kind
         """,
-        {"start": start, "end": end, "kinds": list(MODEL_KINDS)},
+        {"start": start, "end": end, "kinds": list(MODEL_KINDS), "user": user_id},
     )
 
     totals = _empty_totals()
@@ -156,6 +158,7 @@ def _event_filter(
     feature: Optional[str] = None,
     is_local: Optional[bool] = None,
     egress_only: bool = False,
+    user_id: Optional[str] = None,
 ) -> Tuple[str, Dict[str, Any]]:
     """Build a WHERE clause from fixed fragments; every value is bound."""
     clauses: List[str] = []
@@ -178,6 +181,9 @@ def _event_filter(
     if is_local is not None:
         clauses.append("dest_is_local = $is_local")
         params["is_local"] = is_local
+    if user_id:
+        clauses.append("user_id = $user_id")
+        params["user_id"] = user_id
     if egress_only:
         # Blocked attempts are part of the ledger: they show what was refused.
         clauses.append("(egress = true OR blocked = true)")

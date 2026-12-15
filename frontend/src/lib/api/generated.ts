@@ -1765,6 +1765,7 @@ export interface paths {
         /**
          * Ask
          * @description Answer one question from the library or some notebooks, with citations.
+         *     Only notebooks the caller (and an access key's notebook limit) can read.
          */
         post: operations["ask_api_clients_ask_post"];
         delete?: never;
@@ -4117,7 +4118,8 @@ export interface paths {
         };
         /**
          * Get Podcast Job Status
-         * @description Get the status of a podcast generation job
+         * @description Get the status of a podcast generation job (through its episode's
+         *     notebook; a job of no episode: admins only).
          */
         get: operations["get_podcast_job_status_api_podcasts_jobs__job_id__get"];
         put?: never;
@@ -5107,7 +5109,7 @@ export interface paths {
         };
         /**
          * Get Tags
-         * @description All tags with usage counts.
+         * @description All tags, with usage counts over the items the caller can read.
          */
         get: operations["get_tags_api_tags_get"];
         put?: never;
@@ -5357,7 +5359,7 @@ export interface paths {
         };
         /**
          * List Usage Events
-         * @description Recorded model calls, newest first.
+         * @description Recorded model calls, newest first (only the caller's own, unless admin).
          */
         get: operations["list_usage_events_api_usage_events_get"];
         put?: never;
@@ -5984,7 +5986,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List Widgets */
+        /**
+         * List Widgets
+         * @description Widgets of the notebooks the caller owns (admins: all of them).
+         */
         get: operations["list_widgets_api_widgets_get"];
         put?: never;
         /** Create Widget */
@@ -6721,6 +6726,34 @@ export interface components {
         AuditSettingsResponse: {
             /** Retention Days */
             retention_days: number;
+        };
+        /**
+         * AuthStatusResponse
+         * @description GET /api/auth/status: what the sign-in page must ask for. Public, so it
+         *     says nothing about the accounts themselves.
+         */
+        AuthStatusResponse: {
+            /** Auth Enabled */
+            auth_enabled: boolean;
+            /** Message */
+            message: string;
+            /**
+             * Setup Available
+             * @default false
+             */
+            setup_available?: boolean;
+            /**
+             * Sso Available
+             * @default false
+             */
+            sso_available?: boolean;
+            /** Sso Name */
+            sso_name?: string | null;
+            /**
+             * Username Required
+             * @default false
+             */
+            username_required?: boolean;
         };
         /**
          * AutoAssignResult
@@ -15893,7 +15926,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["AuthStatusResponse"];
                 };
             };
         };

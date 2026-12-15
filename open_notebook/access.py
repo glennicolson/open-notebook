@@ -27,12 +27,14 @@ from typing import (
     Optional,
     Set,
     Union,
+    cast,
 )
 
 ScopeResolver = Callable[[], Awaitable[Optional[Set[str]]]]
 
 _UNSET = object()
 _resolver: Optional[ScopeResolver] = None
+_user_resolver: Optional[Callable[[], Optional[str]]] = None
 _explicit: ContextVar[Union[object, Optional[FrozenSet[str]]]] = ContextVar(
     "open_notebook_notebook_scope", default=_UNSET
 )
@@ -42,6 +44,22 @@ def register_scope_resolver(resolver: Optional[ScopeResolver]) -> None:
     """Set how to find the current caller's readable notebooks (the API does)."""
     global _resolver
     _resolver = resolver
+
+
+def register_user_resolver(resolver: Optional[Callable[[], Optional[str]]]) -> None:
+    """Set how to find the current caller's user record id (the API does)."""
+    global _user_resolver
+    _user_resolver = resolver
+
+
+def acting_user_id() -> Optional[str]:
+    """The account the current code works for, if any (usage attribution)."""
+    if _user_resolver is None:
+        return None
+    try:
+        return _user_resolver()
+    except Exception:
+        return None
 
 
 def normalize(notebook_id: str) -> str:
@@ -69,7 +87,7 @@ async def readable_notebook_ids() -> Optional[Set[str]]:
     """The notebooks the current code may read, or None for all of them."""
     explicit = _explicit.get()
     if explicit is not _UNSET:
-        return None if explicit is None else set(explicit)  # type: ignore[arg-type]
+        return None if explicit is None else set(cast(Iterable[str], explicit))
     if _resolver is None:
         return None
     return await _resolver()

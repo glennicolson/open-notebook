@@ -108,11 +108,11 @@ class AgentTool:
 async def _require_role(kind: str, record: str, needed: str) -> None:
     from api import permissions
 
-    check = {
-        "notebook": permissions.require_notebook_role,
-        "source": permissions.require_source_role,
-    }[kind]
-    await check(None, record, needed)  # type: ignore[arg-type]
+    who = permissions.caller(None)
+    if kind == "notebook":
+        await permissions.require_notebook_role(who, record, needed)
+    else:
+        await permissions.require_source_role(who, record, needed)
 
 
 def _require_admin_caller(what: str) -> None:
@@ -124,9 +124,9 @@ def _require_admin_caller(what: str) -> None:
 
 
 async def _set_owner(record_id: str) -> None:
-    from api.permissions import set_owner
+    from api.permissions import caller, set_owner
 
-    await set_owner(record_id, None)  # type: ignore[arg-type]
+    await set_owner(record_id, caller(None))
 
 
 def tool_name(*parts: str) -> str:

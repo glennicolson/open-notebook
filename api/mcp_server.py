@@ -12,7 +12,12 @@ between requests, nothing to clean up on restart, and the auth middleware
 sees ordinary request/response pairs. A fresh session manager is created per
 request (``handle_mcp``), which is cheap and needs no lifespan hook.
 
-The tools call the same domain code and router functions the web UI uses.
+The tools call the same domain code and router functions the web UI uses,
+and act as the request's caller (ADR-029): the auth middleware keeps it in a
+context variable that ``api.permissions.caller`` reads, so a tool sees only
+the notebooks the access key's user can read, never more than the key's own
+notebook limit, and writes only where they are an editor and the key has the
+write scope.
 """
 
 from typing import Any, Dict, List, Optional
@@ -22,6 +27,18 @@ from mcp.server.streamable_http_manager import StreamableHTTPSessionManager
 from mcp.types import ToolAnnotations
 from starlette.types import Receive, Scope, Send
 
+from api.permissions import (
+    NB_EDITOR,
+    NB_VIEWER,
+    Principal,
+    accessible_notebook_ids,
+    caller,
+    require_artifact_role,
+    require_notebook_role,
+    require_source_role,
+    scope_notebook_ids,
+    set_owner,
+)
 from open_notebook.clients.answering import answer_question, web_path_for
 from open_notebook.clients.capture import capture
 from open_notebook.database.repository import ensure_record_id, repo_query
@@ -51,11 +68,17 @@ READ_ONLY = ToolAnnotations(readOnlyHint=True, openWorldHint=False)
 WRITES = ToolAnnotations(readOnlyHint=False, destructiveHint=False)
 
 
+def _me() -> Principal:
+    """The request's caller (set by the auth middleware for ``/mcp``)."""
+    return caller(None)
+
+
 def _limit(value: int, upper: int = MAX_RESULTS) -> int:
     return max(1, min(int(value or 1), upper))
 
 
 async def _notebook_rows(include_archived: bool) -> List[Dict[str, Any]]:
+    readable = await accessible_notebook_ids(_me())
     rows = await repo_query(
         "SELECT id, name, description, archived, updated, "
         "count(<-reference.in) AS source_count, "
@@ -63,6 +86,8 @@ async def _notebook_rows(include_archived: bool) -> List[Dict[str, Any]]:
     )
     result = []
     for row in rows:
+        if readable is not None and str(row["id"]) not in readable:
+            continue
         if row.get("archived") and not include_archived:
             continue
         result.append(
@@ -113,6 +138,8 @@ async def search_library(
     if mode not in ("text", "vector"):
         raise InvalidInputError('mode must be "text" or "vector"')
     scope = await resolve_notebook_scope(list(notebook_ids or []))
+    if scope:
+        await scope_notebook_ids(_me(), scope)
     search = vector_search if mode == "vector" else text_search
     rows = await search(query, _limit(limit), True, True, notebook_ids=scope or None)
     results = []
@@ -142,6 +169,8 @@ async def ask_library(
     The answer marks each claim with ids like [source:abc]; `citations` names
     the cited sources and notes.
     """
+    if notebook_ids:
+        await scope_notebook_ids(_me(), notebook_ids)
     result = await answer_question(question, notebook_ids, feature="mcp")
     return result.as_dict()
 
@@ -151,6 +180,7 @@ async def get_source(source_id: str, max_chars: int = DEFAULT_SOURCE_CHARS) -> D
     """Read one source: title, link, notebooks, insights and its text."""
     if not source_id.startswith("source:"):
         raise InvalidInputError("Expected a source id like source:abc")
+    await require_source_role(_me(), source_id, NB_VIEWER)
     rows = await repo_query(
         "SELECT id, title, asset, topics, created, updated, "
         "string::slice(full_text ?? '', 0, $chars) AS text, "
@@ -199,7 +229,9 @@ async def add_source(
 
     Processing (fetching, extracting, embedding) runs in the background.
     """
+    await require_notebook_role(_me(), notebook_id, NB_EDITOR)
     source_id = await capture(notebook_id, url=url, text=text, title=title)
+    await set_owner(source_id, _me())
     return {"source_id": source_id, "status": "queued"}
 
 
@@ -254,6 +286,7 @@ async def get_artifact(artifact_id: str) -> Dict[str, Any]:
     from open_notebook.artifacts.export import to_markdown
     from open_notebook.domain.artifact import GeneratedArtifact
 
+    await require_artifact_role(_me(), artifact_id, NB_VIEWER)
     artifact = await GeneratedArtifact.get(artifact_id)
     return {
         "id": str(artifact.id),

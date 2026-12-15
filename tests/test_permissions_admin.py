@@ -1,6 +1,6 @@
 """Who may change the instance (ADR-028, ADR-029, ADR-030).
 
-Settings, models, credentials, transformation writes, background jobs, usage,
+Settings, models, credentials, transformation writes, background jobs, all usage,
 the privacy switch and backups are for admins; feeds, briefings and discovery
 runs follow the notebook they belong to. Runs against an embedded SurrealDB
 with every migration (tests/accounts_db.py) behind the real auth middleware.
@@ -126,8 +126,6 @@ async def _key(world: Dict[str, Any], scopes: list) -> dict:
         ),
         ("get", "/api/commands/jobs", None),
         ("delete", "/api/commands/jobs/command:x", None),
-        ("get", "/api/usage/summary", None),
-        ("get", "/api/usage/events", None),
         ("put", "/api/privacy/settings", {"local_only_mode": True}),
         ("get", "/api/privacy/ledger", None),
         ("get", "/api/privacy/summary", None),
@@ -469,3 +467,49 @@ async def test_starting_discovery_in_someone_elses_notebook_is_not_found(
         json={"question": "anything"},
     )
     assert response.status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_usage_shows_each_person_their_own_calls(
+    client: AsyncClient, world: Dict[str, Any]
+) -> None:
+    """Admins see every model call; anyone else only those their requests made."""
+    await world["db"].query(
+        "CREATE usage_event SET kind = 'llm', feature = 'chat', provider = 'p', "
+        "model = 'm', dest_host = 'h', dest_is_local = true, user_id = $ed;"
+        "CREATE usage_event SET kind = 'llm', feature = 'chat', provider = 'p', "
+        "model = 'm', dest_host = 'h', dest_is_local = true, user_id = $vi;"
+        "CREATE usage_event SET kind = 'llm', feature = 'podcast', provider = 'p', "
+        "model = 'm', dest_host = 'h', dest_is_local = true;",
+        {"ed": world["editor"].id, "vi": world["viewer"].id},
+    )
+    totals = {}
+    for who in ("ed", "vi", "admin"):
+        headers = await _as(client, who)
+        events = await client.get("/api/usage/events", headers=headers)
+        assert events.status_code == 200, events.text
+        summary = await client.get("/api/usage/summary", headers=headers)
+        assert summary.status_code == 200, summary.text
+        totals[who] = (events.json()["total"], summary.json()["totals"]["calls"])
+    assert totals == {"ed": (1, 1), "vi": (1, 1), "admin": (3, 3)}
+
+
+def test_a_model_call_is_recorded_with_the_account_that_made_it() -> None:
+    from api.principal import KIND_USER, Principal, use_principal
+    from open_notebook.observability import recorder
+
+    rows: list = []
+    recorder.set_sink(rows.append)
+    try:
+        with use_principal(
+            Principal(kind=KIND_USER, role="editor", user_id="user:ed", username="ed")
+        ):
+            recorder.record_event(
+                recorder.PendingEvent(kind="llm", provider="p", dest_host="h")
+            )
+        recorder.record_event(
+            recorder.PendingEvent(kind="llm", provider="p", dest_host="h")
+        )
+    finally:
+        recorder.set_sink(None)
+    assert [row.get("user_id") for row in rows] == ["user:ed", None]

@@ -14,6 +14,7 @@ from fastapi.responses import JSONResponse
 from api.api_rate_limit import share_link_rate_limiter
 from api.login_rate_limit import client_key
 from api.models_accounts import SharedView
+from api.principal import link_principal, use_principal
 from api.share_links import build_view, resolve_token
 from open_notebook.exceptions import NotFoundError
 
@@ -46,7 +47,9 @@ async def get_shared(token: str, request: Request, response: Response):
             status_code=404, content={"detail": NOT_FOUND}, headers=PRIVATE_HEADERS
         )
     try:
-        view = await build_view(row)
+        # The link reads its one notebook, read-only, and nothing else.
+        with use_principal(link_principal(str(row.get("notebook") or ""))):
+            view = await build_view(row)
     except NotFoundError:
         return JSONResponse(
             status_code=404, content={"detail": NOT_FOUND}, headers=PRIVATE_HEADERS

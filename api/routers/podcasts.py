@@ -209,14 +209,38 @@ async def generate_podcast(
         raise OpenNotebookError("Failed to generate podcast") from e
 
 
+async def _require_job_access(principal: Principal, job_id: str) -> None:
+    from open_notebook.database.repository import ensure_record_id, repo_query
+
+    who = caller(principal)
+    if who.sees_all_notebooks and who.notebook_ids is None:
+        return  # an admin reaches every job
+    command = job_id if job_id.startswith("command:") else f"command:{job_id}"
+    try:
+        rows = await repo_query(
+            "SELECT VALUE id FROM episode WHERE command = $command LIMIT 1",
+            {"command": ensure_record_id(command)},
+        )
+    except Exception as e:
+        raise NotFoundError("Podcast job not found") from e
+    if rows:
+        await require_episode_role(principal, str(rows[0]), NB_VIEWER)
+        return
+    raise NotFoundError("Podcast job not found")
+
+
 @router.get("/podcasts/jobs/{job_id}")
-async def get_podcast_job_status(job_id: str):
-    """Get the status of a podcast generation job"""
+async def get_podcast_job_status(
+    job_id: str, principal: Principal = Depends(get_principal)
+):
+    """Get the status of a podcast generation job (through its episode's
+    notebook; a job of no episode: admins only)."""
     if (
         not _JOB_ID_RE.match(job_id)
         or job_id.lower().removeprefix("command:") in _NOT_AN_ID
     ):
         raise NotFoundError("Podcast job not found")
+    await _require_job_access(principal, job_id)
     try:
         status_data = await PodcastService.get_job_status(job_id)
         return status_data

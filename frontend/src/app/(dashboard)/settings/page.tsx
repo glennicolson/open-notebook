@@ -12,6 +12,7 @@ import { BackupRestoreCard } from './components/BackupRestoreCard'
 import { LoginSettingsCard } from './components/LoginSettingsCard'
 import { PasskeysSettingsCard } from './components/PasskeysSettingsCard'
 import { useSettings } from '@/lib/hooks/use-settings'
+import { useAccountRole } from '@/lib/hooks/use-accounts'
 import { Button } from '@/components/ui/button'
 import { RefreshCw } from 'lucide-react'
 import { useTranslation } from '@/lib/hooks/use-translation'
@@ -22,6 +23,8 @@ import { VoiceSettingsCard } from '@/components/voice/VoiceSettingsCard'
 export default function SettingsPage() {
   const { t } = useTranslation()
   const { refetch } = useSettings()
+  // Instance-wide integrations are admin-only (ADR-029); the API refuses them too.
+  const { canManageInstance } = useAccountRole()
 
   return (
     <AppShell>
@@ -41,9 +44,9 @@ export default function SettingsPage() {
             <DiscoverySettingsCard />
             <WebSearchSettingsCard />
             <AgentToolsSettingsCard />
-            <McpServersCard />
-            <IntegrationsSettingsCard />
-            <WebhooksSettingsCard />
+            {canManageInstance && <McpServersCard />}
+            {canManageInstance && <IntegrationsSettingsCard />}
+            {canManageInstance && <WebhooksSettingsCard />}
             <CitationSettingsCard />
             <OutputSettingsCard />
             <VoiceSettingsCard />

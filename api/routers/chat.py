@@ -863,9 +863,12 @@ class StopTurnResponse(BaseModel):
 
 
 @router.post("/chat/sessions/{session_id}/stop", response_model=StopTurnResponse)
-async def stop_session_turn(session_id: str):
+async def stop_session_turn(
+    session_id: str, principal: Principal = Depends(get_principal)
+):
     """Stop the answer being generated for a session; the partial answer is kept."""
     full_session_id, _session = await get_session_or_404(session_id)
+    await check_chat_session(principal, full_session_id, NB_EDITOR)
     return StopTurnResponse(stopped=_chat_turns.request_stop(full_session_id))
 
 
@@ -874,12 +877,14 @@ async def resume_session_stream(
     session_id: str,
     http_request: Request,
     from_frame: int = Query(0, ge=0, description="Skip frames already received"),
+    principal: Principal = Depends(get_principal),
 ):
     """Follow an answer still being generated: the frames so far, then the rest.
 
     Ends at once (empty stream) when nothing is being generated.
     """
     full_session_id, _session = await get_session_or_404(session_id)
+    await check_chat_session(principal, full_session_id, NB_VIEWER)
     turn = _chat_turns.get_turn(full_session_id)
 
     async def empty() -> AsyncGenerator[str, None]:

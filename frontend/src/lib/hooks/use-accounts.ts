@@ -38,6 +38,9 @@ export function useAccountRole() {
     multiUser,
     role,
     isAdmin: multiUser && role === 'admin',
+    // May manage instance-wide things (connectors, webhooks, MCP servers, the
+    // Telegram bot): an admin account, or the configured login / no login.
+    canManageInstance: !multiUser || role === 'admin',
     canWrite: !multiUser || role !== 'viewer',
   }
 }

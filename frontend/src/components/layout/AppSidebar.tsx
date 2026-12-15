@@ -94,13 +94,13 @@ export const getNavigation = (t: TFunction) => [
       { name: t('clients.navLibrary'), href: '/library', icon: Library, iconClass: undefined },
       { name: t('clients.navIntegrations'), href: '/integrations', icon: Plug, iconClass: undefined },
       { name: t('navigation.settings'), href: '/settings', icon: Settings, iconClass: undefined },
-      { name: t('sourcesBatch.navLabel'), href: '/settings/connectors', icon: Plug, iconClass: undefined },
+      { name: t('sourcesBatch.navLabel'), href: '/settings/connectors', icon: Plug, iconClass: undefined, instanceAdmin: true },
       { name: t('chatFeatures.memory.navLabel'), href: '/settings/memory', icon: Brain, iconClass: undefined },
       { name: t('chatFeatures.notebookSettings.navLabel'), href: '/settings/chat', icon: MessageSquareText, iconClass: undefined },
       { name: t('accounts.navAccount'), href: '/settings/account', icon: UserCircle, iconClass: undefined, accountsOnly: true },
       { name: t('accounts.navUsers'), href: '/settings/users', icon: Users, iconClass: undefined, adminOnly: true },
       { name: t('usage.navLabel'), href: '/usage', icon: Activity, iconClass: undefined },
-      { name: t('privacy.navLabel'), href: '/privacy', icon: ShieldCheck, iconClass: undefined },
+      { name: t('privacy.navLabel'), href: '/privacy', icon: ShieldCheck, iconClass: undefined, instanceAdmin: true },
       { name: t('navigation.advanced'), href: '/advanced', icon: Wrench, iconClass: undefined },
     ],
   },
@@ -121,12 +121,18 @@ type CreateTarget = 'source' | 'notebook' | 'podcast'
 
 export function AppSidebar() {
   const { t } = useTranslation()
-  const { multiUser, isAdmin, canWrite } = useAccountRole()
+  const { multiUser, isAdmin, canManageInstance, canWrite } = useAccountRole()
   // Account pages exist with accounts in the database; Users only for admins.
   const navigation = getNavigation(t).map((section) => ({
     ...section,
     items: section.items.filter(
-      (item) => !(('adminOnly' in item && !isAdmin) || ('accountsOnly' in item && !multiUser))
+      (item) =>
+        !(
+          ('adminOnly' in item && !isAdmin) ||
+          ('accountsOnly' in item && !multiUser) ||
+          // Instance-wide pages (connectors, privacy): admins, or no accounts.
+          ('instanceAdmin' in item && !canManageInstance)
+        )
     ),
   }))
   const pathname = usePathname()

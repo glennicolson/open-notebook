@@ -1,0 +1,2 @@
+REMOVE INDEX IF EXISTS idx_usage_event_user ON TABLE usage_event;
+REMOVE FIELD IF EXISTS user_id ON TABLE usage_event;

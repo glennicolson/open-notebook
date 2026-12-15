@@ -227,7 +227,7 @@ async def list_connector_types():
     return connectors.describe_types()
 
 
-@router.get("/connectors", response_model=List[ConnectorResponse])
+@router.get("/connectors", dependencies=ADMIN, response_model=List[ConnectorResponse])
 async def list_connectors():
     return [_connector_response(row) for row in await connectors.list_connectors()]
 
@@ -240,7 +240,9 @@ async def create_connector(body: ConnectorCreate):
     return _connector_response(row)
 
 
-@router.get("/connectors/{connector_id}", response_model=ConnectorResponse)
+@router.get(
+    "/connectors/{connector_id}", dependencies=ADMIN, response_model=ConnectorResponse
+)
 async def get_connector(connector_id: str):
     return _connector_response(await connectors.get_connector(connector_id))
 

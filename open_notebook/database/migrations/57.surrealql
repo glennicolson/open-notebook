@@ -1,0 +1,9 @@
+-- Migration 57: who made each model call (ADR-029, the permission sweep)
+--
+-- usage_event.user_id is the account whose request made the call, so the
+-- Usage page can show people their own calls (admins still see all). Calls
+-- made by the background worker, by the configured admin login or before
+-- accounts have none.
+
+DEFINE FIELD IF NOT EXISTS user_id ON TABLE usage_event TYPE option<string>;
+DEFINE INDEX IF NOT EXISTS idx_usage_event_user ON TABLE usage_event FIELDS user_id, created;

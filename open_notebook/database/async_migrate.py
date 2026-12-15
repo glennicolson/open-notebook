@@ -158,6 +158,8 @@ class AsyncMigrationManager:
             AsyncMigration.from_file("open_notebook/database/migrations/55.surrealql"),
             # clients batch: client API, widgets, bundles
             AsyncMigration.from_file("open_notebook/database/migrations/56.surrealql"),
+            # permission sweep: usage events per user
+            AsyncMigration.from_file("open_notebook/database/migrations/57.surrealql"),
         ]
         self.down_migrations = [
             AsyncMigration.from_file(
@@ -331,6 +333,9 @@ class AsyncMigrationManager:
             # clients batch: client API, widgets, bundles
             AsyncMigration.from_file(
                 "open_notebook/database/migrations/56_down.surrealql"
+            ),
+            AsyncMigration.from_file(
+                "open_notebook/database/migrations/57_down.surrealql"
             ),
         ]
         self.runner = AsyncMigrationRunner(

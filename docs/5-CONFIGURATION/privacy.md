@@ -1,6 +1,6 @@
 # Privacy: the ledger, local-only mode and usage
 
-Open Notebook keeps a record, in your own database, of every request that carries your content to a model or a content-processing service. You read it on the **Privacy** and **Usage** pages (Manage section of the sidebar). Local-only mode refuses any such request whose destination is not on this machine or your private network.
+Open Notebook keeps a record, in your own database, of every request that carries your content to a model or a content-processing service. You read it on the **Privacy** and **Usage** pages (Manage section of the sidebar). With accounts, the Privacy page is for admins, and the Usage page shows each person the model calls their own requests made (admins see all; calls by background jobs carry no account and appear to admins only). Local-only mode refuses any such request whose destination is not on this machine or your private network.
 
 Nothing described here is sent anywhere. There is no telemetry.
 
@@ -77,7 +77,7 @@ A direct fetch identifies itself as `OpenNotebook/<version> (+https://github.com
 | LangSmith tracing (`LANGSMITH_TRACING=true`) to a non-local endpoint | Switched off in the process, with a warning in the log |
 | Testing a model or a credential from Manage → Models | Refused for a non-local provider before any connection is made, and the test says so. This includes the checks that only call a model-list endpoint (OpenAI-compatible, Anthropic-compatible, Ollama, oMLX, Azure): they would send the API key |
 | Listing a provider's models (the **Models** button on a configuration, and model discovery) | Refused for a non-local provider before any connection is made: the lookup carries no content, but it does send the API key. The list comes back empty and the refusal is in the ledger |
-| Source discovery searches (arXiv, Semantic Scholar, OpenAlex, Crossref, SearXNG) | Refused for every provider that is not on a local address: a search sends your topic, or queries derived from it and from your source titles. The run goes on with the providers that are local (a SearXNG instance of your own) and says which ones it skipped |
+| Web search and source discovery (SearXNG, the hosted search services, arXiv, Semantic Scholar, OpenAlex, Crossref), in chat, agents, deep research and discovery | Refused for every provider, a SearXNG instance on your own machine or network included: a search sends your question (or queries derived from it and from your source titles), and SearXNG forwards it to public search engines. Discovery and deep research say which providers they skipped |
 
 A refused request fails with a configuration error (HTTP 422) that names the provider and the host, for example:
 
@@ -109,7 +109,7 @@ Recordings are stored under `data/recordings/` while they are transcribed and de
 ## Chat features
 
 - **Chat memory** is off by default (Settings → Memory). Saying "remember that …" is recognised by pattern matching, with no model call. A memory is embedded with the Embedding Model (recorded in the ledger with feature `memory`) so it can be found by meaning; in local-only mode a hosted embedding model is refused and the memory is kept without an embedding. Memories leave the machine only as part of chat prompts, to the chat model's provider.
-- **Web search in chat** sends the question to your search services and is off while local-only mode is on.
+- **Web search** (in chat, agents, deep research and discovery) sends the question to your search services and is off while local-only mode is on, a self-hosted SearXNG included.
 - **Reranking** and **knowledge graph building** are model calls like any other: recorded in the ledger and refused in local-only mode when their model is hosted.
 
 ## Known limits

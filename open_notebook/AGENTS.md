@@ -24,11 +24,13 @@ Normative rules for working on the Python backend. Architecture and design ratio
   - `await require_notebook_role(principal, notebook_id, "viewer" | "editor" | "owner")`, or the `notebook_access(role)` dependency for a `{notebook_id}` path. No access raises `NotFoundError` (404, the notebook looks absent); too little raises `PermissionDeniedError` (403).
   - Items: `require_source_role`, `require_note_role`, `require_chat_session`, `require_artifact_role`, `require_episode_role` (and `notebook_of_*` / `notebooks_of_*`) resolve an item to its notebooks first. A source or note in several notebooks is readable through any of them and deletable only with editor on all.
   - Lists, search, ask and library chat: filter with `accessible_notebook_ids(principal)` / `scope_notebook_ids(principal, requested)` (`None` means everything, for admins).
-  - New records: `await set_owner(record_id, principal)`.
-  - Instance-wide things (settings, models, credentials, transformations, profiles, jobs, usage, privacy, backup and restore): `Depends(require_admin)`; account-changing routes also `require_interactive` (no access keys).
+  - New records: `await set_owner(record_id, principal)`; personal records (chats, memory, presets, recordings, runs) store `created_by = acting_user_id(principal)`. Usage is filtered to the caller's own calls unless admin.
+  - Instance-wide things (settings, models, credentials, transformations, profiles, jobs, privacy, backup and restore, connectors, MCP servers, plugins, webhooks, e-mail/calendar settings, the Telegram bot): `Depends(require_admin)`; account-changing routes also `require_interactive` (no access keys).
   - Access keys cannot reach the paths in `KEY_FORBIDDEN_PATTERNS` (`api/auth.py`). A new route that manages accounts, keys, credentials or sharing belongs there; a new read-only POST belongs in `READ_ONLY_POSTS`.
   - Record security-relevant changes with `await audit.record("<area>.<what>", ...)` (`api/audit.py`); never put a secret in `detail`.
   - Tests: `tests/accounts_db.py` gives an embedded database with the real auth middleware (`accounts_app`, `sign_in`, `bearer`).
+  - Code called outside a route signature (MCP tools, agent tools, library searches) is checked as the request's caller through a context variable ([ADR-042](../docs/7-DEVELOPMENT/decisions/ADR-042-permissions-follow-the-request.md)): pass `caller(None)`, never a hand-made principal; searches are cut by `open_notebook/access.py`. Public or link-only code runs under `use_principal(link_principal(notebook_id))`.
+  - `tests/test_route_permissions.py` walks every route: a new route fails it until it depends on the caller or `require_admin`, or is listed there as public or signed-in-only with a reason.
 
 ## AI / model provisioning (`open_notebook/ai/`)
 

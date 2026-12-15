@@ -139,9 +139,10 @@ async def _readable_notebooks_only(
 
 
 @router.get("/tags", response_model=List[TagResponse])
-async def get_tags():
-    """All tags with usage counts."""
-    return [TagResponse(**tag) for tag in await organization.list_tags()]
+async def get_tags(principal: Principal = Depends(get_principal)):
+    """All tags, with usage counts over the items the caller can read."""
+    readable = await _readable_items(principal)
+    return [TagResponse(**tag) for tag in await organization.list_tags(readable)]
 
 
 @router.post("/tags", response_model=TagResponse)

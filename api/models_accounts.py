@@ -18,6 +18,18 @@ _READ: Scope = "read"
 # --- users ------------------------------------------------------------------------
 
 
+class AuthStatusResponse(BaseModel):
+    """GET /api/auth/status: what the sign-in page must ask for. Public, so it
+    says nothing about the accounts themselves."""
+
+    auth_enabled: bool
+    username_required: bool = False
+    setup_available: bool = False
+    sso_available: bool = False
+    sso_name: Optional[str] = None
+    message: str
+
+
 class UserInfo(BaseModel):
     id: str
     username: str

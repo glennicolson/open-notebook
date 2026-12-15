@@ -32,8 +32,12 @@ from api.principal import (
 )
 
 # What an access key may never reach, whatever its scopes (ADR-028): managing
-# users, keys, the login and passkeys, credentials, backups and restore, and
-# sharing. Each pattern matches the start of the path.
+# users, keys, the login, passkeys, TOTP and SSO (all under /api/auth),
+# credentials, backups and restore, sharing and share links, and the secrets
+# of the instance's integrations: connectors and their syncs' sign-in, MCP
+# servers, plugins, webhooks, email and calendar settings, the Telegram bot
+# token, chat widgets and their keys. Each pattern matches the start of the
+# path; tests/test_route_permissions.py checks every such route is covered.
 KEY_FORBIDDEN_PATTERNS = [
     re.compile(pattern)
     for pattern in (
@@ -45,6 +49,13 @@ KEY_FORBIDDEN_PATTERNS = [
         r"^/api/restore(/|$)",
         r"^/api/share-links(/|$)",
         r"^/api/notebooks/[^/]+/(shares|share-links|owner)(/|$)",
+        r"^/api/connectors(/|$)",
+        r"^/api/mcp-servers(/|$)",
+        r"^/api/agents/plugins(/|$)",
+        r"^/api/webhooks(/|$)",
+        r"^/api/integrations/(settings|email)(/|$)",
+        r"^/api/telegram(/|$)",
+        r"^/api/widgets(/|$)",
     )
 ]
 
@@ -57,6 +68,10 @@ READ_ONLY_POSTS = {
     "/api/chat/context",
     "/api/library-chat/context",
     "/api/sources/check-duplicates",
+    # The built-in MCP server: its write tools check the write scope
+    # themselves (an editor role capped to viewer by a read-only key).
+    "/mcp",
+    "/api/clients/ask",
 }
 
 

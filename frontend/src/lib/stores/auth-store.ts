@@ -2,6 +2,7 @@ import axios from 'axios'
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import apiClient from '@/lib/api/client'
+import type { ApiResponse } from '@/lib/api/schema'
 import { getApiUrl } from '@/lib/config'
 import { createPasskey, PasskeyError, PasskeyErrorKind } from '@/lib/webauthn'
 
@@ -253,12 +254,7 @@ export const useAuthStore = create<AuthState>()(
 
       checkAuthRequired: async () => {
         try {
-          const response = await apiClient.get<{
-            auth_enabled?: boolean
-            username_required?: boolean
-            sso_available?: boolean
-            sso_name?: string | null
-          }>('/auth/status', {
+          const response = await apiClient.get<ApiResponse<'AuthStatusResponse'>>('/auth/status', {
             headers: { 'Cache-Control': 'no-store' },
           })
 

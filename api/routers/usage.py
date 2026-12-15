@@ -9,9 +9,9 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from loguru import logger
 from pydantic import BaseModel
 
-from api.principal import require_admin
+from api.principal import Principal, get_principal
 from api.routers._usage_shared import MAX_PAGE_SIZE, resolve_range
-from open_notebook.exceptions import OpenNotebookError
+from open_notebook.exceptions import OpenNotebookError, PermissionDeniedError
 from open_notebook.observability import store
 
 router = APIRouter()
@@ -81,14 +81,20 @@ class UsageEventsResponse(BaseModel):
     offset: int
 
 
-@router.get(
-    "/usage/summary",
-    response_model=UsageSummaryResponse,
-    dependencies=[Depends(require_admin)],
-)
+def _own_calls(principal: Principal) -> Optional[str]:
+    """Admins see every call; anyone else only the calls their requests made."""
+    if principal.is_admin:
+        return None
+    if not principal.user_id:
+        raise PermissionDeniedError("Only an admin can see usage.")
+    return principal.user_id
+
+
+@router.get("/usage/summary", response_model=UsageSummaryResponse)
 async def get_usage_summary(
     start: Optional[str] = Query(None, description="ISO date or date-time (UTC)"),
     end: Optional[str] = Query(None, description="ISO date (inclusive) or date-time"),
+    principal: Principal = Depends(get_principal),
 ) -> Dict[str, Any]:
     """Model-call totals grouped by day, provider/model and feature.
 
@@ -96,7 +102,9 @@ async def get_usage_summary(
     """
     try:
         start_at, end_at = resolve_range(start, end)
-        return await store.usage_summary(start_at, end_at)
+        return await store.usage_summary(
+            start_at, end_at, user_id=_own_calls(principal)
+        )
     except HTTPException:
         raise
     except OpenNotebookError:
@@ -106,11 +114,7 @@ async def get_usage_summary(
         raise HTTPException(status_code=500, detail="Error building usage summary")
 
 
-@router.get(
-    "/usage/events",
-    response_model=UsageEventsResponse,
-    dependencies=[Depends(require_admin)],
-)
+@router.get("/usage/events", response_model=UsageEventsResponse)
 async def list_usage_events(
     start: Optional[str] = Query(None),
     end: Optional[str] = Query(None),
@@ -121,8 +125,9 @@ async def list_usage_events(
     feature: Optional[str] = Query(None),
     limit: int = Query(50, ge=1, le=MAX_PAGE_SIZE),
     offset: int = Query(0, ge=0),
+    principal: Principal = Depends(get_principal),
 ) -> Dict[str, Any]:
-    """Recorded model calls, newest first."""
+    """Recorded model calls, newest first (only the caller's own, unless admin)."""
     try:
         start_at, end_at = resolve_range(start, end)
         return await store.list_events(
@@ -133,6 +138,7 @@ async def list_usage_events(
             kinds=[kind] if kind else list(store.MODEL_KINDS),
             provider=provider,
             feature=feature,
+            user_id=_own_calls(principal),
         )
     except HTTPException:
         raise

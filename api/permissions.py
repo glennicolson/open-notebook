@@ -583,9 +583,10 @@ async def _readable_for_current_caller() -> Optional[Set[str]]:
 
 
 def _register() -> None:
-    from open_notebook.access import register_scope_resolver
+    from open_notebook.access import register_scope_resolver, register_user_resolver
 
     register_scope_resolver(_readable_for_current_caller)
+    register_user_resolver(lambda: (current_principal() or OPEN_PRINCIPAL).user_id)
 
 
 _register()

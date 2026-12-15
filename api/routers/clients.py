@@ -10,9 +10,18 @@ source, and a feed of finished jobs for desktop notifications.
 from datetime import datetime, timezone
 from typing import List, Optional
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field, model_validator
 
+from api.permissions import (
+    NB_EDITOR,
+    Principal,
+    get_principal,
+    require_notebook_role,
+    scope_notebook_ids,
+    set_owner,
+)
+from api.principal import use_principal
 from open_notebook.clients import activity
 from open_notebook.clients.answering import (
     MAX_QUESTION_CHARS,
@@ -115,11 +124,15 @@ async def ping():
 
 
 @router.post("/clients/ask", response_model=ClientAskResponse)
-async def ask(request: ClientAskRequest):
-    """Answer one question from the library or some notebooks, with citations."""
+async def ask(request: ClientAskRequest, principal: Principal = Depends(get_principal)):
+    """Answer one question from the library or some notebooks, with citations.
+    Only notebooks the caller (and an access key's notebook limit) can read."""
+    requested = request.scope()
+    if requested:
+        await scope_notebook_ids(principal, requested)  # 404 for one it cannot read
     result = await answer_question(
         request.question,
-        request.scope(),
+        requested,
         model_id=request.model_id,
         feature="clients",
     )
@@ -127,8 +140,11 @@ async def ask(request: ClientAskRequest):
 
 
 @router.post("/clients/capture", response_model=CaptureResponse)
-async def capture_source(request: CaptureRequest):
+async def capture_source(
+    request: CaptureRequest, principal: Principal = Depends(get_principal)
+):
     """Add a link or some text to a notebook; processing runs in the background."""
+    await require_notebook_role(principal, request.notebook_id, NB_EDITOR)
     source_id = await capture(
         request.notebook_id,
         url=request.url,
@@ -136,6 +152,7 @@ async def capture_source(request: CaptureRequest):
         title=request.title,
         page_url=request.page_url,
     )
+    await set_owner(source_id, principal)
     return CaptureResponse(
         source_id=source_id,
         notebook_id=request.notebook_id,
@@ -147,8 +164,11 @@ async def capture_source(request: CaptureRequest):
 @router.get("/clients/activity", response_model=ActivityResponse)
 async def recent_activity(
     since: Optional[str] = Query(None, description="ISO 8601; the previous `now`"),
+    principal: Principal = Depends(get_principal),
 ):
     """Sources, podcasts and Studio artifacts that finished since `since`."""
     now = _now()
-    events = await activity.finished_since(activity.parse_since(since, now))
+    # Filtered to the caller's readable notebooks (open_notebook.access).
+    with use_principal(principal):
+        events = await activity.finished_since(activity.parse_since(since, now))
     return ActivityResponse(now=_iso(now), events=[ActivityEvent(**e) for e in events])
