@@ -71,7 +71,8 @@ FROM python:3.12-slim-trixie AS runtime-base
 # Install only runtime system dependencies (no build tools)
 # Add Node.js 22.x LTS for running the frontend
 # - fonts-dejavu-core: Unicode fonts for Studio PDF / image exports
-#   (open_notebook/artifacts/render/fonts.py).
+#   (open_notebook/artifacts/render/fonts.py) and chat export to PDF
+#   (open_notebook/chat/export.py); both batches needed it, installed once.
 # - docker-cli: only the `docker` client, for the opt-in code-run sandbox
 #   (Studio data analysis, the agents' Run data analysis tool). No daemon is
 #   installed and no socket is mounted; the operator points DOCKER_HOST at a
