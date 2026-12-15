@@ -72,6 +72,8 @@ backend_env() {
   export OPEN_NOTEBOOK_PUBLIC_URL="$WEB_URL"
   export OPEN_NOTEBOOK_SCHEDULER_INTERVAL="5"
   export OPEN_NOTEBOOK_LOCAL_ONLY=""
+  # Outside RUN_DIR, which `down` deletes: downloaded once, not on every run.
+  export TIKTOKEN_CACHE_DIR="$E2E_DIR/tiktoken-cache"
   export PYTHONPATH="$ROOT"
   export PROMPTS_PATH="$ROOT/prompts"
   export PYTHONUNBUFFERED="1"
@@ -129,7 +131,9 @@ wait_for_http() {
   die "$name did not answer at $url"
 }
 
-# start NAME DIR CMD... : run in the background, record the PID.
+# start NAME DIR CMD... : run in the background, record the PID. The log is
+# appended to: `run` restarts the API and worker between projects, and a failure
+# in the first one must still be readable afterwards (`up` empties the logs).
 start() {
   local name="$1" dir="$2"
   shift 2
@@ -137,7 +141,8 @@ start() {
     log "$name already running (pid $(pid_of "$name"))"
     return 0
   fi
-  (cd "$dir" && exec "$@") >"$LOG_DIR/$name.log" 2>&1 &
+  echo "=== $name started $(date '+%Y-%m-%d %H:%M:%S') ===" >>"$LOG_DIR/$name.log"
+  (cd "$dir" && exec "$@") >>"$LOG_DIR/$name.log" 2>&1 &
   echo $! >"$PID_DIR/$name.pid"
   log "started $name (pid $!)"
 }
@@ -248,6 +253,7 @@ cmd_up() {
   [ -x "$PYTHON" ] || die "no virtualenv at $ROOT/.venv - run 'uv sync' first"
   [ -d "$ROOT/frontend/node_modules" ] || die "run 'npm ci' in frontend/ first"
   prepare_run_dir
+  rm -f "$LOG_DIR"/*.log
   start_db
   start_fake
   start_api

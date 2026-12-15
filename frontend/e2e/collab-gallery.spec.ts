@@ -88,7 +88,8 @@ test.describe('gallery', () => {
 
     await test.step('the owner features the notebook', async () => {
       await ownerPage.goto(`/notebooks/${encodeURIComponent(notebook.id)}`)
-      await ownerPage.getByRole('button', { name: 'Gallery', exact: true }).click()
+      // In the notebook itself: the sidebar has a link to the Gallery page too.
+      await ownerPage.getByRole('main').getByRole('button', { name: 'Gallery', exact: true }).click()
       const dialog = ownerPage.getByRole('dialog', { name: 'Gallery' })
       await dialog.getByRole('checkbox', { name: 'Feature for everyone signed in' }).click()
       await expect(dialog.getByRole('checkbox', { name: 'Feature for everyone signed in' })).toBeChecked()
@@ -121,7 +122,7 @@ test.describe('gallery', () => {
       await dialog.getByRole('button', { name: 'Publish' }).click()
       await dialog.getByLabel('Title').fill(`${name} (public)`)
       await dialog.getByRole('button', { name: 'Publish' }).click()
-      galleryLink = await dialog.getByLabel('Gallery link').inputValue()
+      galleryLink = await dialog.getByRole('textbox', { name: 'Gallery link' }).inputValue()
       expect(galleryLink).toContain('/shared/onl_')
       const response = await request.get(`${API_URL}/api/gallery/public`)
       expect(response.status()).toBe(404)

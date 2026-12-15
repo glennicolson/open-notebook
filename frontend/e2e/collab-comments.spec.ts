@@ -134,9 +134,10 @@ test.describe('comments', () => {
     })
 
     await test.step('the writer is told about the reply', async () => {
-      const listed = await writerApi.get('/notifications')
-      expect(listed.notifications[0].kind).toBe('reply')
-      expect(listed.notifications[0].actor_name).toBe('E2E Commenter')
+      // The reply's text is on screen (in the box) before the server has it.
+      await expect
+        .poll(async () => (await writerApi.get('/notifications')).notifications[0])
+        .toMatchObject({ kind: 'reply', actor_name: 'E2E Commenter' })
     })
 
     await writerContext.close()

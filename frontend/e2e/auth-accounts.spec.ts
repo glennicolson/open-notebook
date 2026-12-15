@@ -74,7 +74,8 @@ test.describe('user accounts', () => {
       await dialog.getByRole('button', { name: 'Create user' }).click()
 
       await expect(dialog.getByText(`${username} was created`)).toBeVisible()
-      setupUrl = await dialog.getByLabel('Setup link').inputValue()
+      // The button beside it is labelled "Copy: Setup link".
+      setupUrl = await dialog.getByRole('textbox', { name: 'Setup link' }).inputValue()
       expect(setupUrl).toContain('/setup-account?')
       expect(setupUrl).toContain(`username=${username}`)
       await dialog.getByRole('button', { name: 'Done' }).click()
@@ -146,7 +147,7 @@ test.describe('user accounts', () => {
 
       const shown = page.getByRole('dialog', { name: 'Copy the key now' })
       await expect(shown.getByText(/bearer token in the Authorization header/)).toBeVisible()
-      accessKey = await shown.getByLabel(keyName).inputValue()
+      accessKey = await shown.getByRole('textbox', { name: keyName }).inputValue()
       expect(accessKey).toMatch(/^onk_[A-Za-z0-9_-]{40,}$/)
       await shown.getByRole('button', { name: 'I have copied it' }).click()
       await expect(page.getByText(keyName)).toBeVisible()

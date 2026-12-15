@@ -171,7 +171,7 @@ scripts/e2e-stack.sh restart-web      # after changing frontend code (rebuilds)
 scripts/e2e-stack.sh down
 ```
 
-`scripts/e2e-stack.sh` starts SurrealDB in memory in a Docker container (so Docker must be running), the fake provider, the API, the worker and the frontend, on ports of their own: database 8028, API 5068, frontend 3068, fake provider 5069. Data, logs and PID files live in `.e2e/` (git-ignored). It does not read your `.env`, does not use the development ports (3000 / 5055 / 8000), and stops only the processes it started, by PID. Logs are in `.e2e/logs/`; a failed test leaves a trace in `frontend/test-results/` (`npx playwright show-trace <trace.zip>`).
+`scripts/e2e-stack.sh` starts SurrealDB in memory in a Docker container (so Docker must be running), the fake provider, the API, the worker and the frontend, on ports of their own: database 8028, API 5068, frontend 3068, fake provider 5069. Data, logs and PID files live in `.e2e/` (git-ignored). It does not read your `.env`, does not use the development ports (3000 / 5055 / 8000), and stops only the processes it started, by PID. Logs are in `.e2e/logs/`, kept across the restarts between projects and emptied by the next `up`; a failed test leaves a trace in `frontend/test-results/` (`npx playwright show-trace <trace.zip>`).
 
 Variables: `E2E_DB_EXTERNAL=1` uses a SurrealDB that is already listening on `E2E_DB_PORT` instead of starting a container; `E2E_DB_CONTAINER` names the container; `E2E_SKIP_BUILD=1` reuses the last frontend build; `E2E_KEEP_DATA=1` keeps `.e2e/run` after `down`; the `E2E_*_PORT` variables move the ports.
 
