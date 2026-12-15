@@ -95,6 +95,8 @@ Set `OPEN_NOTEBOOK_PASSWORD` for anything reachable beyond your own machine. Wit
 | [Database](database.md) | SurrealDB connection settings |
 | [Security](security.md) | Password, credential encryption, CORS, hardening |
 | [Privacy](privacy.md) | The privacy ledger, local-only mode, usage recording, Prometheus metrics |
+| [Webhooks](webhooks.md) | Signed notifications to other services when sources, notes, podcasts or research are ready |
+| [Email and Calendar](email-and-calendar.md) | SMTP for sending email, CalDAV and ICS files for calendar events |
 | [Reverse Proxy](reverse-proxy.md) | nginx, Caddy, Traefik, custom domains, HTTPS |
 | [Advanced](advanced.md) | Concurrency, timeouts, ports, logging, backups |
 | [MCP Integration](mcp-integration.md) | Using Open Notebook from MCP clients |

@@ -3,6 +3,11 @@
 import { AppShell } from '@/components/layout/AppShell'
 import { SettingsForm } from './components/SettingsForm'
 import { DiscoverySettingsCard } from '@/components/settings/DiscoverySettingsCard'
+import { WebSearchSettingsCard } from '@/components/settings/WebSearchSettingsCard'
+import { AgentToolsSettingsCard } from '@/components/settings/AgentToolsSettingsCard'
+import { McpServersCard } from '@/components/settings/McpServersCard'
+import { IntegrationsSettingsCard } from '@/components/settings/IntegrationsSettingsCard'
+import { WebhooksSettingsCard } from '@/components/settings/WebhooksSettingsCard'
 import { BackupRestoreCard } from './components/BackupRestoreCard'
 import { LoginSettingsCard } from './components/LoginSettingsCard'
 import { PasskeysSettingsCard } from './components/PasskeysSettingsCard'
@@ -32,6 +37,11 @@ export default function SettingsPage() {
             <div className="mb-6"><PasskeysSettingsCard /></div>
             <SettingsForm />
             <DiscoverySettingsCard />
+            <WebSearchSettingsCard />
+            <AgentToolsSettingsCard />
+            <McpServersCard />
+            <IntegrationsSettingsCard />
+            <WebhooksSettingsCard />
             <CitationSettingsCard />
             <div className="mt-6"><BackupRestoreCard /></div>
           </div>

@@ -34,6 +34,8 @@ Tick this before **Add selected**. Once the added sources have been processed, O
 | Semantic Scholar | Academic papers across all fields | None. Without an API key it often answers "rate limited"; try again later |
 | SearXNG | The web, through a SearXNG instance you run | The instance's address in Settings |
 
+More web search services (Brave, Tavily, Serper, Exa, Google Programmable Search, DuckDuckGo, Kagi, Jina, Firecrawl, Bing-compatible) can be set up in **Settings → Web search** and then appear here too; see [Web Search Providers](web-search.md).
+
 **What leaves your machine:** only the search words, sent to the services you ticked. The content of your sources and notes is never sent to them. When a service fails or limits requests, the dialog says which one and shows the results of the others.
 
 ---

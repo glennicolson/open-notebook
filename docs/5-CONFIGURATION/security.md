@@ -397,6 +397,21 @@ Open Notebook fetches pages on the server, from inside your network. A link you 
 - Engines that fetch elsewhere are unaffected: Jina and Firecrawl fetch from their own servers. A self-hosted Crawl4AI or Firecrawl fetches from wherever it runs, and only the first address is checked.
 - Feeds, Zotero attachments and search-service answers are size-limited while they download, so a huge or endlessly streaming response is cut off.
 
+### Agents, tools and outgoing requests
+
+Agents, deep research, webhooks, email and calendar make Open Notebook act on its own behalf. Each of these is off or asks first until you change it:
+
+- **Tool permissions.** Every agent tool has a level in **Settings → Agent tools**: always allow, ask each time, or never. Tools that write, send email or contact another service ask by default, with an approval card in the chat; a tool set to never is not offered to the model at all. Flows ask before their first run for every step whose tool is set to ask. See [Agents](../3-USER-GUIDE/agents.md#tools-and-their-permissions).
+- **Untrusted text.** Web pages, search results and MCP tool output reach the model wrapped as untrusted content, with instructions to treat it as data. That lowers the risk of prompt injection; it does not remove it, which is why sending and writing still need approval.
+- **Links chosen by someone else.** Web search results, pages read by deep research and pages opened by the browse tool must be on the public internet (except your own SearXNG host), as described above. Downloads are size-limited (3 MB per page) and time-limited.
+- **Browse.** Off by default and needs the optional `browse` extra. It never submits forms (only GET and HEAD requests leave the page), refuses downloads, blocks requests to this machine and your network, gives a page 20 seconds and allows 10 pages per turn.
+- **MCP servers.** HTTP and SSE servers may be on your network (like a model server, it is your own choice); redirects are not followed and header values are stored encrypted. Local (stdio) servers start a program on the server with the API's rights: they are refused unless the operator names the allowed programs in `OPEN_NOTEBOOK_MCP_STDIO_COMMANDS` (bare names, no paths). Such a program gets only a minimal environment (`HOME`, `LOGNAME`, `PATH`, `SHELL`, `TERM`, `USER`) plus the variables you set for it, not the API's environment (so not its database password or encryption key).
+- **Plugins** run inside the API and worker with full rights. Nothing is loaded unless the operator lists it by name in `OPEN_NOTEBOOK_PLUGINS`; list only code you trust. See [Plugins](../7-DEVELOPMENT/plugins.md).
+- **Webhooks** go only to public addresses unless the operator sets `OPEN_NOTEBOOK_WEBHOOKS_ALLOW_PRIVATE=true`. Each request is signed (HMAC-SHA256 with a per-webhook secret shown once), carries ids and titles rather than content, is limited to 10 seconds and is not redirected. See [Webhooks](webhooks.md).
+- **Email** goes only through the SMTP server you configure, to at most 20 checked addresses per message. Sending from an agent asks first by default.
+- **Saved secrets do not follow a new address.** Changing a web search endpoint, an MCP server address, the SMTP server or the CalDAV address removes the stored key, header or password unless it is entered again in the same save ([ADR-027](../7-DEVELOPMENT/decisions/ADR-027-what-a-stolen-session-cannot-do.md)).
+- **Local-only mode** refuses hosted web search, page downloads, browsing, webhooks, SMTP and CalDAV servers that are not on this machine or your network. Every one of these requests is recorded in the privacy ledger.
+
 - Keep the image current: `docker compose pull && docker compose up -d`.
 - Back up `./notebook_data` and `./surreal_data`, and encrypt the backups if your sources are sensitive.
 
