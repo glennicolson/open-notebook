@@ -521,6 +521,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/bundles/catalog": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Bundle Catalog
+         * @description Everything that can go into a bundle, per kind.
+         */
+        get: operations["bundle_catalog_api_bundles_catalog_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/bundles/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Export Bundle
+         * @description A bundle (JSON) with the selected transformations, types and profiles.
+         */
+        post: operations["export_bundle_api_bundles_export_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/bundles/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Import Bundle
+         * @description Import a bundle; returns what happened to each item.
+         */
+        post: operations["import_bundle_api_bundles_import_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/bundles/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview Bundle
+         * @description What an import would create, and what clashes with existing names.
+         */
+        post: operations["preview_bundle_api_bundles_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/capabilities": {
         parameters: {
             query?: never;
@@ -734,6 +814,86 @@ export interface paths {
          *     marks them as not having been in context.
          */
         post: operations["verify_citations_api_citations_verify_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/clients/activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Recent Activity
+         * @description Sources, podcasts and Studio artifacts that finished since `since`.
+         */
+        get: operations["recent_activity_api_clients_activity_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/clients/ask": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask
+         * @description Answer one question from the library or some notebooks, with citations.
+         */
+        post: operations["ask_api_clients_ask_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/clients/capture": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Capture Source
+         * @description Add a link or some text to a notebook; processing runs in the background.
+         */
+        post: operations["capture_source_api_clients_capture_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/clients/ping": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Ping
+         * @description Connection test for client apps: answers only with a valid credential.
+         */
+        get: operations["ping_api_clients_ping_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3104,6 +3264,68 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/telegram/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Telegram Settings */
+        get: operations["get_telegram_settings_api_telegram_settings_get"];
+        /** Update Telegram Settings */
+        put: operations["update_telegram_settings_api_telegram_settings_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/telegram/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test Telegram Token
+         * @description Ask Telegram who the bot is, with the stored token.
+         */
+        post: operations["test_telegram_token_api_telegram_test_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/telegram/token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Telegram Token
+         * @description Store the bot token (encrypted). It cannot be read back.
+         */
+        put: operations["set_telegram_token_api_telegram_token_put"];
+        post?: never;
+        /**
+         * Clear Telegram Token
+         * @description Forget the token and turn the bot off.
+         */
+        delete: operations["clear_telegram_token_api_telegram_token_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/transformations": {
         parameters: {
             query?: never;
@@ -3331,6 +3553,94 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/widgets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Widgets */
+        get: operations["list_widgets_api_widgets_get"];
+        put?: never;
+        /** Create Widget */
+        post: operations["create_widget_api_widgets_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/widgets/public/chat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Public Chat */
+        post: operations["public_chat_api_widgets_public_chat_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/widgets/public/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Public Config */
+        get: operations["public_config_api_widgets_public_config_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/widgets/{widget_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Widget */
+        get: operations["get_widget_api_widgets__widget_id__get"];
+        put?: never;
+        post?: never;
+        /** Revoke Widget */
+        delete: operations["revoke_widget_api_widgets__widget_id__delete"];
+        options?: never;
+        head?: never;
+        /** Update Widget */
+        patch: operations["update_widget_api_widgets__widget_id__patch"];
+        trace?: never;
+    };
+    "/api/widgets/{widget_id}/rotate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Rotate Widget Key */
+        post: operations["rotate_widget_key_api_widgets__widget_id__rotate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -3352,6 +3662,28 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** ActivityEvent */
+        ActivityEvent: {
+            /** Finished At */
+            finished_at: string;
+            /** Id */
+            id: string;
+            /** Kind */
+            kind: string;
+            /** Status */
+            status: string;
+            /** Title */
+            title: string;
+            /** Web Path */
+            web_path: string;
+        };
+        /** ActivityResponse */
+        ActivityResponse: {
+            /** Events */
+            events: components["schemas"]["ActivityEvent"][];
+            /** Now */
+            now: string;
+        };
         /** AddCandidatesRequest */
         AddCandidatesRequest: {
             /** Urls */
@@ -3883,6 +4215,30 @@ export interface components {
              */
             docling_available: boolean;
         };
+        /** CaptureRequest */
+        CaptureRequest: {
+            /** Notebook Id */
+            notebook_id: string;
+            /** Page Url */
+            page_url?: string | null;
+            /** Text */
+            text?: string | null;
+            /** Title */
+            title?: string | null;
+            /** Url */
+            url?: string | null;
+        };
+        /** CaptureResponse */
+        CaptureResponse: {
+            /** Notebook Id */
+            notebook_id: string;
+            /** Source Id */
+            source_id: string;
+            /** Status */
+            status: string;
+            /** Web Path */
+            web_path: string;
+        };
         /** CardCreate */
         CardCreate: {
             /** Back */
@@ -3950,6 +4306,20 @@ export interface components {
             suspended?: boolean | null;
             /** Tags */
             tags?: string[] | null;
+        };
+        /** CatalogItem */
+        CatalogItem: {
+            /**
+             * Builtin
+             * @default false
+             */
+            builtin?: boolean;
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Title */
+            title: string;
         };
         /** ChatMessage */
         ChatMessage: {
@@ -4066,6 +4436,21 @@ export interface components {
         CitationLookupResponse: {
             /** Results */
             results: (components["schemas"]["VerificationResult"] | null)[];
+        };
+        /** CitationResponse */
+        CitationResponse: {
+            /** Id */
+            id: string;
+            /** Kind */
+            kind: string;
+            /** Notebooks */
+            notebooks?: components["schemas"]["NotebookRef"][];
+            /** Ref */
+            ref: string;
+            /** Title */
+            title: string;
+            /** Web Path */
+            web_path: string;
         };
         /** CitationSettingsResponse */
         CitationSettingsResponse: {
@@ -4214,6 +4599,26 @@ export interface components {
              * @default 1
              */
             version?: string;
+        };
+        /** ClientAskRequest */
+        ClientAskRequest: {
+            /** Model Id */
+            model_id?: string | null;
+            /** Notebook Id */
+            notebook_id?: string | null;
+            /** Notebook Ids */
+            notebook_ids?: string[] | null;
+            /** Question */
+            question: string;
+        };
+        /** ClientAskResponse */
+        ClientAskResponse: {
+            /** Answer */
+            answer: string;
+            /** Citations */
+            citations: components["schemas"]["CitationResponse"][];
+            /** Context Items */
+            context_items: number;
         };
         /** CollectionResponse */
         CollectionResponse: {
@@ -4926,10 +5331,76 @@ export interface components {
              */
             session_id: string;
         };
+        /** ExportRequest */
+        ExportRequest: {
+            /**
+             * Description
+             * @default
+             */
+            description?: string;
+            /**
+             * Name
+             * @default
+             */
+            name?: string;
+            /**
+             * Selection
+             * @description Record ids per kind; omit to export everything
+             */
+            selection?: {
+                [key: string]: string[];
+            } | null;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /** HistoryTurn */
+        HistoryTurn: {
+            /** Content */
+            content: string;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "user" | "assistant";
+        };
+        /** ImportRequest */
+        ImportRequest: {
+            /** Bundle */
+            bundle: {
+                [key: string]: unknown;
+            };
+            /**
+             * On Conflict
+             * @default skip
+             * @enum {string}
+             */
+            on_conflict?: "skip" | "replace" | "rename";
+            /**
+             * Selected
+             * @description "kind:name" entries to import; omit for all
+             */
+            selected?: string[] | null;
+        };
+        /** ImportResult */
+        ImportResult: {
+            /** Error */
+            error?: string | null;
+            /** Id */
+            id?: string | null;
+            /** Kind */
+            kind: string;
+            /** Name */
+            name: string;
+            /** New Name */
+            new_name?: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "created" | "replaced" | "renamed" | "skipped" | "invalid";
         };
         /**
          * InsightCreationResponse
@@ -5472,6 +5943,13 @@ export interface components {
             /** Warnings */
             warnings?: string[];
         };
+        /** NotebookRef */
+        NotebookRef: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+        };
         /** NotebookResponse */
         NotebookResponse: {
             /** Archived */
@@ -5660,6 +6138,15 @@ export interface components {
             /** Second Step Token */
             second_step_token: string;
         };
+        /** PingResponse */
+        PingResponse: {
+            /** Api Version */
+            api_version: string;
+            /** Ok */
+            ok: boolean;
+            /** Server Time */
+            server_time: string;
+        };
         /** PodcastEpisodeResponse */
         PodcastEpisodeResponse: {
             /** Audio File */
@@ -5754,6 +6241,29 @@ export interface components {
             message: string;
             /** Status */
             status: string;
+        };
+        /** PreviewItem */
+        PreviewItem: {
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "create" | "conflict" | "invalid";
+            /** Error */
+            error?: string | null;
+            /** Kind */
+            kind: string;
+            /** Name */
+            name: string;
+            /** Title */
+            title: string;
+        };
+        /** PreviewRequest */
+        PreviewRequest: {
+            /** Bundle */
+            bundle: {
+                [key: string]: unknown;
+            };
         };
         /** PrivacyLedgerResponse */
         PrivacyLedgerResponse: {
@@ -5926,6 +6436,36 @@ export interface components {
             new: number;
             /** Provider */
             provider: string;
+        };
+        /** PublicChatRequest */
+        PublicChatRequest: {
+            /** History */
+            history?: components["schemas"]["HistoryTurn"][];
+            /** Message */
+            message: string;
+        };
+        /** PublicChatResponse */
+        PublicChatResponse: {
+            /** Answer */
+            answer: string;
+            /** Citations */
+            citations: components["schemas"]["PublicCitation"][];
+        };
+        /** PublicCitation */
+        PublicCitation: {
+            /** Number */
+            number: number;
+            /** Title */
+            title: string;
+        };
+        /** PublicConfigResponse */
+        PublicConfigResponse: {
+            /** Notebook Name */
+            notebook_name: string;
+            /** Title */
+            title: string;
+            /** Welcome Message */
+            welcome_message: string;
         };
         /** QuizAnswer */
         QuizAnswer: {
@@ -6860,6 +7400,56 @@ export interface components {
              */
             source_count?: number;
         };
+        /** TelegramSettingsResponse */
+        TelegramSettingsResponse: {
+            /** Allowed User Ids */
+            allowed_user_ids: number[];
+            /**
+             * Answer Scope
+             * @enum {string}
+             */
+            answer_scope: "library" | "notebook";
+            /** Bot Username */
+            bot_username?: string | null;
+            /** Default Notebook Id */
+            default_notebook_id?: string | null;
+            /** Enabled */
+            enabled: boolean;
+            /** Has Token */
+            has_token: boolean;
+            /** Last Error */
+            last_error?: string | null;
+            /** Last Poll */
+            last_poll?: string | null;
+            /** Token Hint */
+            token_hint?: string | null;
+        };
+        /** TelegramSettingsUpdate */
+        TelegramSettingsUpdate: {
+            /** Allowed User Ids */
+            allowed_user_ids?: number[] | null;
+            /** Answer Scope */
+            answer_scope?: ("library" | "notebook") | null;
+            /**
+             * Default Notebook Id
+             * @description A notebook id, or "" to clear
+             */
+            default_notebook_id?: string | null;
+            /** Enabled */
+            enabled?: boolean | null;
+        };
+        /** TelegramTestResponse */
+        TelegramTestResponse: {
+            /** Bot Username */
+            bot_username?: string | null;
+            /** Ok */
+            ok: boolean;
+        };
+        /** TelegramTokenRequest */
+        TelegramTokenRequest: {
+            /** Token */
+            token: string;
+        };
         /** TransformationCreate */
         TransformationCreate: {
             /**
@@ -7482,6 +8072,113 @@ export interface components {
             path?: string | null;
             /** Url */
             url?: string | null;
+        };
+        /** WidgetCreate */
+        WidgetCreate: {
+            /** Allowed Origins */
+            allowed_origins: string[];
+            /**
+             * Daily Limit
+             * @default 500
+             */
+            daily_limit?: number;
+            /** Name */
+            name: string;
+            /** Notebook Id */
+            notebook_id: string;
+            /**
+             * Rate Limit Per Minute
+             * @default 10
+             */
+            rate_limit_per_minute?: number;
+            /** Title */
+            title?: string | null;
+            /** Welcome Message */
+            welcome_message?: string | null;
+        };
+        /** WidgetResponse */
+        WidgetResponse: {
+            /** Allowed Origins */
+            allowed_origins: string[];
+            /** Created */
+            created?: string | null;
+            /** Daily Limit */
+            daily_limit: number;
+            /** Id */
+            id: string;
+            /** Key Hint */
+            key_hint: string;
+            /** Last Used */
+            last_used?: string | null;
+            /** Name */
+            name: string;
+            /** Notebook Id */
+            notebook_id: string;
+            /** Notebook Name */
+            notebook_name: string;
+            /** Rate Limit Per Minute */
+            rate_limit_per_minute: number;
+            /** Title */
+            title?: string | null;
+            /** Usage Count */
+            usage_count: number;
+            /** Used Today */
+            used_today: number;
+            /** Welcome Message */
+            welcome_message?: string | null;
+        };
+        /** WidgetUpdate */
+        WidgetUpdate: {
+            /** Allowed Origins */
+            allowed_origins?: string[] | null;
+            /** Daily Limit */
+            daily_limit?: number | null;
+            /** Name */
+            name?: string | null;
+            /** Rate Limit Per Minute */
+            rate_limit_per_minute?: number | null;
+            /** Title */
+            title?: string | null;
+            /** Welcome Message */
+            welcome_message?: string | null;
+        };
+        /** WidgetWithKeyResponse */
+        WidgetWithKeyResponse: {
+            /** Allowed Origins */
+            allowed_origins: string[];
+            /** Created */
+            created?: string | null;
+            /** Daily Limit */
+            daily_limit: number;
+            /** Embed Snippet */
+            embed_snippet: string;
+            /** Id */
+            id: string;
+            /**
+             * Key
+             * @description Shown once; only its hash is stored
+             */
+            key: string;
+            /** Key Hint */
+            key_hint: string;
+            /** Last Used */
+            last_used?: string | null;
+            /** Name */
+            name: string;
+            /** Notebook Id */
+            notebook_id: string;
+            /** Notebook Name */
+            notebook_name: string;
+            /** Rate Limit Per Minute */
+            rate_limit_per_minute: number;
+            /** Title */
+            title?: string | null;
+            /** Usage Count */
+            usage_count: number;
+            /** Used Today */
+            used_today: number;
+            /** Welcome Message */
+            welcome_message?: string | null;
         };
         /** WorkerHealth */
         WorkerHealth: {
@@ -8458,6 +9155,129 @@ export interface operations {
             };
         };
     };
+    bundle_catalog_api_bundles_catalog_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: components["schemas"]["CatalogItem"][];
+                    };
+                };
+            };
+        };
+    };
+    export_bundle_api_bundles_export_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExportRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    import_bundle_api_bundles_import_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportResult"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_bundle_api_bundles_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PreviewRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PreviewItem"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_capabilities_api_capabilities_get: {
         parameters: {
             query?: never;
@@ -8918,6 +9738,124 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    recent_activity_api_clients_activity_get: {
+        parameters: {
+            query?: {
+                /** @description ISO 8601; the previous `now` */
+                since?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ask_api_clients_ask_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClientAskRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientAskResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    capture_source_api_clients_capture_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CaptureRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaptureResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ping_api_clients_ping_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PingResponse"];
                 };
             };
         };
@@ -13573,6 +14511,132 @@ export interface operations {
             };
         };
     };
+    get_telegram_settings_api_telegram_settings_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TelegramSettingsResponse"];
+                };
+            };
+        };
+    };
+    update_telegram_settings_api_telegram_settings_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TelegramSettingsUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TelegramSettingsResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    test_telegram_token_api_telegram_test_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TelegramTestResponse"];
+                };
+            };
+        };
+    };
+    set_telegram_token_api_telegram_token_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TelegramTokenRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TelegramSettingsResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    clear_telegram_token_api_telegram_token_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TelegramSettingsResponse"];
+                };
+            };
+        };
+    };
     get_transformations_api_transformations_get: {
         parameters: {
             query?: never;
@@ -14047,6 +15111,240 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RunResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_widgets_api_widgets_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WidgetResponse"][];
+                };
+            };
+        };
+    };
+    create_widget_api_widgets_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WidgetCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WidgetWithKeyResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    public_chat_api_widgets_public_chat_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PublicChatRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicChatResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    public_config_api_widgets_public_config_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicConfigResponse"];
+                };
+            };
+        };
+    };
+    get_widget_api_widgets__widget_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                widget_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WidgetResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    revoke_widget_api_widgets__widget_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                widget_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_widget_api_widgets__widget_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                widget_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WidgetUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WidgetResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rotate_widget_key_api_widgets__widget_id__rotate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                widget_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WidgetWithKeyResponse"];
                 };
             };
             /** @description Validation Error */

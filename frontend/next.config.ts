@@ -63,6 +63,9 @@ const nextConfig: NextConfig = {
         source: '/feeds/:path*',
         destination: `${internalApiUrl}/feeds/:path*`,
       },
+      // Built-in MCP server and the embeddable chat widget's script (ADR-041).
+      { source: '/mcp', destination: `${internalApiUrl}/mcp` },
+      { source: '/widget.js', destination: `${internalApiUrl}/widget.js` },
     ]
   },
 
