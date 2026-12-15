@@ -1,5 +1,6 @@
 """Artifact types (user-editable definitions) and generated artifacts."""
 
+import asyncio
 import json
 from typing import Any, Dict, List, Literal, Optional
 
@@ -9,7 +10,13 @@ from pydantic import BaseModel, Field
 
 from api.command_service import CommandService
 from open_notebook.ai.models import Model
-from open_notebook.artifacts.export import export_artifact, export_formats
+from open_notebook.artifacts import files as artifact_files
+from open_notebook.artifacts.export import (
+    ALL_EXPORT_FORMATS,
+    export_artifact,
+    export_formats,
+)
+from open_notebook.artifacts.producers import FILE_RENDERERS
 from open_notebook.artifacts.validation import (
     OUTPUT_FORMATS,
     RENDERERS_BY_FORMAT,
@@ -22,6 +29,7 @@ from open_notebook.domain.artifact import (
 )
 from open_notebook.domain.notebook import Notebook
 from open_notebook.exceptions import (
+    ConfigurationError,
     DatabaseOperationError,
     InvalidInputError,
     NotFoundError,
@@ -29,6 +37,15 @@ from open_notebook.exceptions import (
 )
 
 router = APIRouter()
+
+
+def content_disposition(filename: str) -> str:
+    """An attachment header that survives non-ASCII names."""
+    from urllib.parse import quote
+
+    ascii_name = filename.encode("ascii", "replace").decode().replace('"', "_")
+    return f"attachment; filename=\"{ascii_name}\"; filename*=UTF-8''{quote(filename)}"
+
 
 NAME_PATTERN = r"^[a-z][a-z0-9_]{1,39}$"
 
@@ -40,7 +57,7 @@ class ArtifactTypeBody(BaseModel):
     title: str = Field(..., min_length=1, max_length=80)
     description: str = Field("", max_length=400)
     prompt: str = Field(..., min_length=1, max_length=20_000)
-    output_format: Literal["markdown", "mermaid", "json"]
+    output_format: Literal["markdown", "mermaid", "json", "html"]
     renderer: str = Field(..., min_length=1, max_length=40)
     json_schema: Optional[Dict[str, Any]] = None
     model_id: Optional[str] = None
@@ -50,7 +67,7 @@ class ArtifactTypeUpdate(BaseModel):
     title: Optional[str] = Field(None, min_length=1, max_length=80)
     description: Optional[str] = Field(None, max_length=400)
     prompt: Optional[str] = Field(None, min_length=1, max_length=20_000)
-    output_format: Optional[Literal["markdown", "mermaid", "json"]] = None
+    output_format: Optional[Literal["markdown", "mermaid", "json", "html"]] = None
     renderer: Optional[str] = Field(None, min_length=1, max_length=40)
     json_schema: Optional[Dict[str, Any]] = None
     model_id: Optional[str] = None
@@ -86,6 +103,33 @@ class ArtifactGenerateRequest(BaseModel):
     title: Optional[str] = Field(None, max_length=200)
     instructions: Optional[str] = Field(None, max_length=4000)
     model_id: Optional[str] = None
+    options: Optional["ArtifactOptions"] = None
+
+
+class ArtifactOptions(BaseModel):
+    """Choices for the outputs that produce files (ADR-033)."""
+
+    image_model_id: Optional[str] = None
+    image_size: Optional[Literal["1024x1024", "1536x1024", "1024x1536"]] = None
+    image_quality: Optional[Literal["auto", "low", "medium", "high"]] = None
+    illustrate: Optional[bool] = Field(
+        None, description="Infographics: add a generated illustration"
+    )
+    format: Optional[Literal["explainer", "short"]] = Field(
+        None, description="Video overviews: explainer (3-6 min) or short (vertical)"
+    )
+    tts_model_id: Optional[str] = None
+    voice: Optional[str] = Field(None, max_length=100)
+    input_source_id: Optional[str] = Field(
+        None, description="Data analysis and file edits: the source whose file to use"
+    )
+
+
+class ArtifactFile(BaseModel):
+    name: str
+    media_type: str
+    size: int
+    role: str
 
 
 class ArtifactResponse(BaseModel):
@@ -106,6 +150,11 @@ class ArtifactResponse(BaseModel):
     error_message: Optional[str] = None
     command_id: Optional[str] = None
     export_formats: List[str] = []
+    options: Dict[str, Any] = {}
+    files: List[ArtifactFile] = []
+    meta: Dict[str, Any] = {}
+    progress: Optional[Dict[str, Any]] = None
+    version: int = 0
     created: str
     updated: str
 
@@ -149,9 +198,61 @@ def _artifact_response(
         error_message=artifact.error_message,
         command_id=artifact.command,
         export_formats=export_formats(artifact) if completed else [],
+        options=public_options(artifact.options),
+        files=[
+            ArtifactFile(
+                name=str(f.get("name")),
+                media_type=str(f.get("media_type")),
+                size=int(f.get("size") or 0),
+                role=str(f.get("role")),
+            )
+            for f in artifact.files or []
+        ],
+        meta=artifact.meta or {},
+        progress=artifact.progress,
+        version=artifact.version,
         created=str(artifact.created),
         updated=str(artifact.updated),
     )
+
+
+def public_options(options: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+    """Options without the stored path of an uploaded input file."""
+    shown = dict(options or {})
+    upload = shown.get("input_file")
+    if isinstance(upload, dict):
+        shown["input_file"] = {
+            "name": upload.get("original_name") or upload.get("name")
+        }
+    return shown
+
+
+async def check_prerequisites(renderer: str, options: Dict[str, Any]) -> None:
+    """Refuse up front, with a clear message, what the worker would refuse."""
+    if renderer == "comic":
+        from open_notebook.ai.image_generation import require_image_model
+
+        await require_image_model(options.get("image_model_id"))
+    elif renderer == "video":
+        from open_notebook.ai.models import DefaultModels
+
+        if not options.get("tts_model_id"):
+            defaults = await DefaultModels.get_instance()
+            if not defaults.default_text_to_speech_model:
+                raise ConfigurationError(
+                    "A video overview needs a text-to-speech model for the narration. "
+                    "Set a default text-to-speech model under Settings → Models."
+                )
+    elif renderer == "analysis":
+        from open_notebook.artifacts.settings import load_output_settings
+
+        if not (await load_output_settings()).sandbox_enabled:
+            raise ConfigurationError(
+                "Data analysis runs AI-written code in a sandbox, which is off. Turn it "
+                "on under Settings → Studio outputs (Docker is required)."
+            )
+    for key in ("image_model_id", "tts_model_id"):
+        await _check_model(options.get(key))
 
 
 async def _check_model(model_id: Optional[str]) -> None:
@@ -286,9 +387,22 @@ async def generate_artifact(body: ArtifactGenerateRequest):
     notebook = await Notebook.get(body.notebook_id)
     artifact_type = await _resolve_type(body.type_id)
     await _check_model(body.model_id)
+    options = body.options.model_dump(exclude_none=True) if body.options else {}
+    await check_prerequisites(artifact_type.renderer, options)
 
     in_notebook = [str(source.id) for source in await notebook.get_sources()]
-    if body.source_ids is None:
+    if artifact_type.renderer in FILE_RENDERERS:
+        source_id = options.get("input_source_id")
+        if not source_id:
+            raise InvalidInputError(
+                "Choose the source whose file to use, or upload a file"
+            )
+        if source_id not in in_notebook:
+            raise InvalidInputError(f"Not a source of this notebook: {source_id}")
+        if not (body.instructions or "").strip():
+            raise InvalidInputError("Say what you want to know or change")
+        source_ids = [source_id]
+    elif body.source_ids is None:
         source_ids = in_notebook
     else:
         unknown = [
@@ -316,6 +430,7 @@ async def generate_artifact(body: ArtifactGenerateRequest):
         source_ids=source_ids,
         instructions=(body.instructions or "").strip() or None,
         model_id=body.model_id,
+        options=options,
     )
     return _artifact_response(await _submit(artifact))
 
@@ -342,21 +457,32 @@ async def regenerate_artifact(artifact_id: str):
 async def delete_artifact(artifact_id: str):
     artifact = await GeneratedArtifact.get(artifact_id)
     await artifact.delete()
+    artifact_files.remove_artifact_files(str(artifact.id))
     return {"message": "Artifact deleted"}
 
 
 @router.get("/artifacts/{artifact_id}/export")
 async def export_artifact_file(
     artifact_id: str,
-    format: Literal["markdown", "html", "csv", "json", "pptx"] = Query("markdown"),
+    format: str = Query("markdown", description=", ".join(ALL_EXPORT_FORMATS)),
 ):
+    if format not in ALL_EXPORT_FORMATS:
+        raise InvalidInputError(
+            f"format must be one of: {', '.join(ALL_EXPORT_FORMATS)}"
+        )
     artifact = await GeneratedArtifact.get(artifact_id)
-    body, media_type, filename = export_artifact(artifact, format)
+    # Word, PDF and file reads are blocking work: keep them off the loop.
+    body, media_type, filename = await asyncio.to_thread(
+        export_artifact, artifact, format
+    )
     return Response(
         content=body,
         media_type=media_type,
         headers={
-            "Content-Disposition": f'attachment; filename="{filename}"',
+            "Content-Disposition": content_disposition(filename),
             "X-Content-Type-Options": "nosniff",
         },
     )
+
+
+ArtifactGenerateRequest.model_rebuild()

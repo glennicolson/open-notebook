@@ -26,6 +26,7 @@ from urllib.parse import urlsplit
 import httpx
 from loguru import logger
 
+from open_notebook.artifacts import files as artifact_files
 from open_notebook.backup.archive import (
     extract_archive,
     is_contained,
@@ -111,6 +112,8 @@ def _file_roots() -> Dict[str, str]:
         "uploads": UPLOADS_FOLDER,
         "podcasts": PODCASTS_FOLDER,
         "sqlite-db": _SQLITE_FOLDER,
+        # Studio output files (images, videos, edited documents; ADR-033).
+        "artifacts": artifact_files.ARTIFACTS_FOLDER,
     }
 
 

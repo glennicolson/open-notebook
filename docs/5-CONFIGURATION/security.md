@@ -461,6 +461,56 @@ This is the login page failing to reach the API, not a wrong password. See [Conn
 
 ---
 
+## Code-run sandbox (data analysis)
+
+Data analysis lets the AI write Python (pandas, matplotlib) and run it on files you choose. That code was written by a model, possibly steered by text inside your sources, so it is treated as hostile: it never runs inside the Open Notebook process or directly on the host. Each run starts a fresh, throwaway Docker container that is removed when the run ends.
+
+**Off by default.** Turn it on in **Settings**. While it is off, nothing is run. When it is on but Docker can't be reached (no daemon, no permission, wrong `DOCKER_HOST`), or the sandbox image hasn't been built, the run is refused with a message saying so; there is no fallback to running the code any other way.
+
+### What the code can and cannot do
+
+The threat model: the code may try to read your other data, reach your network or the internet, exhaust the machine, or escape the container. Every run gets:
+
+| Limit | Value |
+|---|---|
+| Network | None (`--network none`): no internet, no LAN, no other containers |
+| Files it can see | Only the files you selected, copied into `/work/input`. No volumes or bind mounts at all: the inputs and the code are sent on standard input, which is stricter than mounting a folder because nothing on the host is shared with the container |
+| Root filesystem | Read-only (`--read-only`) |
+| Writable space | `/work`, 128 MB in memory, private to the sandbox user (`mode=0700`), and `/tmp`, 16 MB; both vanish with the container |
+| User | Non-root, uid/gid `10001` |
+| Privileges | All Linux capabilities dropped, `no-new-privileges`, no shared IPC |
+| CPU | 1 CPU (`OPEN_NOTEBOOK_SANDBOX_CPUS`, 0.25–8) |
+| Memory | 512 MB, no swap (`OPEN_NOTEBOOK_SANDBOX_MEMORY_MB`, 128–8192); going over stops the run |
+| Processes | 64 (`--pids-limit`), so a fork bomb stops there |
+| Time | 60 seconds (`OPEN_NOTEBOOK_SANDBOX_TIMEOUT`, 5–600), plus a few seconds to start the container; then the container is killed and removed |
+| Input size | 20 MB of selected files per run; the code itself at most 100 KB |
+| Output | Printed text and errors are cut at 200,000 characters each; at most 4 PNG charts of 5 MB each (anything that is not a real PNG is dropped); a result table of at most 200 rows |
+
+Out-of-range values in the variables above are clamped to the range, and invalid ones are ignored.
+
+### Building the image
+
+The sandbox uses its own small image, `open-notebook-sandbox:<hash>`, built from `open_notebook/sandbox/image/` (`python:3.12-slim` plus pinned pandas, numpy, matplotlib and openpyxl, installed from wheels only). Build it from **Settings** once Docker is reachable; the tag changes whenever the Dockerfile or requirements change, so an outdated image is never used. To build by hand, use the tag that Settings shows:
+
+```bash
+docker build -t open-notebook-sandbox:<hash> open_notebook/sandbox/image
+```
+
+`OPEN_NOTEBOOK_SANDBOX_IMAGE` names a different image to use instead; it must provide `python` and run correctly as uid `10001` with a read-only root.
+
+### Warning: Docker access is root access
+
+To start containers, Open Notebook needs the `docker` command (`DOCKER_BIN`, default `docker`) and access to a Docker daemon. **Giving the app access to the Docker socket is equivalent to giving it root on the host**: anything that can talk to the daemon can start a privileged container that mounts the host's disk. The sandbox flags above protect you from the analysis code, not from a compromised Open Notebook process holding the socket. In particular, mounting `/var/run/docker.sock` into the Open Notebook container hands that root access to the app.
+
+Prefer one of these:
+
+- **Rootless Docker** (or rootless Podman with its Docker-compatible socket), so the daemon itself runs without root.
+- **A dedicated Docker host** that holds nothing else of value, reached by setting `DOCKER_HOST` (for example `ssh://sandbox@analysis-host`, or `tcp://…` with TLS).
+
+If you can do neither, leave the feature off.
+
+---
+
 ## Reporting Security Issues
 
 Don't open a public issue. Use GitHub's private vulnerability reporting, as described in [SECURITY.md](../../SECURITY.md).

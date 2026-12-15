@@ -4,9 +4,18 @@ from typing import List, Optional
 from loguru import logger
 from surreal_commands import CommandInput, CommandOutput, command
 
-from open_notebook.artifacts.generate import SourceText, generate_content
+from open_notebook.artifacts.generate import SourceText
+from open_notebook.artifacts.producers import (
+    FILE_RENDERERS,
+    ProduceContext,
+    producer_for,
+)
 from open_notebook.database.repository import ensure_record_id, repo_query
-from open_notebook.domain.artifact import ArtifactType, GeneratedArtifact
+from open_notebook.domain.artifact import (
+    ArtifactType,
+    ArtifactVersion,
+    GeneratedArtifact,
+)
 from open_notebook.exceptions import NotFoundError, OpenNotebookError
 from open_notebook.observability.context import usage_scope
 from open_notebook.utils.error_classifier import classify_error
@@ -61,18 +70,55 @@ async def run_artifact_generation(artifact_id: str) -> GeneratedArtifact:
             raise NotFoundError(
                 f"Artifact type '{artifact.type_name}' no longer exists"
             )
-        sources = await load_source_texts(artifact.source_ids)
+        sources = (
+            []
+            if artifact_type.renderer in FILE_RENDERERS
+            else await load_source_texts(artifact.source_ids)
+        )
+        previous = (
+            await ArtifactVersion.get_number(str(artifact.id), artifact.version)
+            if artifact.version
+            else None
+        )
+        number = await next_version_number(str(artifact.id))
+
+        async def progress(step: str, done: int, total: int) -> None:
+            artifact.progress = {"step": step, "done": done, "total": total}
+            await artifact.save()
+
+        context = ProduceContext(
+            artifact=artifact,
+            artifact_type=artifact_type,
+            sources=sources,
+            version=number,
+            previous=previous,
+            progress=progress,
+        )
         # Attribute the model calls in the usage log and the privacy ledger
         # (ADR-017); without a scope they show up as a bare "llm".
         with usage_scope(feature="artifact", notebook_id=str(artifact.notebook)):
-            artifact.content = await generate_content(
-                artifact_type,
-                sources,
-                instructions=artifact.instructions,
-                model_id=artifact.model_id,
-            )
+            produced = await producer_for(artifact_type.renderer)(context)
+        artifact.content = produced.content
+        artifact.files = produced.files
+        artifact.meta = produced.meta
         artifact.output_format = artifact_type.output_format
         artifact.renderer = artifact_type.renderer
+        await ArtifactVersion(
+            artifact=str(artifact.id),
+            number=number,
+            title=artifact.title,
+            content=artifact.content,
+            files=artifact.files,
+            meta=artifact.meta,
+            options=artifact.options,
+            instructions=artifact.instructions,
+            revision_instruction=artifact.revision_instruction,
+            model_id=artifact.model_id,
+            created_by=artifact.created_by,
+        ).save()
+        artifact.version = number
+        artifact.revision_instruction = None
+        artifact.progress = None
         artifact.status = "completed"
         await artifact.save()
 
@@ -85,8 +131,19 @@ async def run_artifact_generation(artifact_id: str) -> GeneratedArtifact:
         logger.error(f"Artifact generation failed for {artifact_id}: {e}")
         artifact.status = "failed"
         artifact.error_message = message
+        artifact.progress = None
+        artifact.revision_instruction = None
         await artifact.save()
     return artifact
+
+
+async def next_version_number(artifact_id: str) -> int:
+    rows = await repo_query(
+        "SELECT number FROM artifact_version WHERE artifact = $artifact "
+        "ORDER BY number DESC LIMIT 1",
+        {"artifact": ensure_record_id(artifact_id)},
+    )
+    return (int(rows[0]["number"]) if rows else 0) + 1
 
 
 # One attempt, like podcast generation: a retry would bill a second model run

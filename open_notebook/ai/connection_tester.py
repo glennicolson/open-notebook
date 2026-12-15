@@ -550,6 +550,22 @@ async def test_individual_model(model) -> Tuple[bool, str]:
     """
     from open_notebook.ai.models import ModelManager
 
+    if model.type == "image_generation":
+        # Not an Esperanto model: open_notebook/ai/image_generation.py.
+        from open_notebook.ai.image_generation import load_image_model
+
+        try:
+            image_model = await load_image_model(model.id)
+            image = await image_model.generate(
+                "A small red circle on a white background", quality="low"
+            )
+            return (
+                True,
+                f"Generated a {image.media_type} image ({len(image.data)} bytes)",
+            )
+        except Exception as e:
+            return False, str(e)[:300]
+
     try:
         manager = ModelManager()
         esp_model = await manager.get_model(model.id)

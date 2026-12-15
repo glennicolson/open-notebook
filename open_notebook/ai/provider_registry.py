@@ -83,13 +83,15 @@ class ProviderSpec:
 
 _LANGUAGE_ONLY = ("language",)
 _ALL_MODALITIES = ("language", "embedding", "speech_to_text", "text_to_speech")
+# Providers whose image API open_notebook/ai/image_generation.py speaks.
+_WITH_IMAGES = (*_ALL_MODALITIES, "image_generation")
 
 
 _PROVIDER_SPECS: Tuple[ProviderSpec, ...] = (
     ProviderSpec(
         name="openai",
         display_name="OpenAI",
-        modalities=_ALL_MODALITIES,
+        modalities=_WITH_IMAGES,
         required_env=("OPENAI_API_KEY",),
         test_model="gpt-3.5-turbo",
         docs_url="https://platform.openai.com/api-keys",
@@ -106,7 +108,7 @@ _PROVIDER_SPECS: Tuple[ProviderSpec, ...] = (
     ProviderSpec(
         name="google",
         display_name="Google AI",
-        modalities=_ALL_MODALITIES,
+        modalities=_WITH_IMAGES,
         required_any_env=("GOOGLE_API_KEY", "GEMINI_API_KEY"),
         test_model="gemini-flash-latest",
         docs_url="https://aistudio.google.com/app/apikey",
@@ -318,7 +320,7 @@ _PROVIDER_SPECS: Tuple[ProviderSpec, ...] = (
     ProviderSpec(
         name="openai_compatible",
         display_name="OpenAI Compatible",
-        modalities=_ALL_MODALITIES,
+        modalities=_WITH_IMAGES,
         required_any_env=("OPENAI_COMPATIBLE_BASE_URL", "OPENAI_COMPATIBLE_API_KEY"),
         test_model=None,  # Dynamic - uses first available model
         docs_url="https://github.com/lfnovo/open-notebook/blob/main/docs/5-CONFIGURATION/openai-compatible.md",
