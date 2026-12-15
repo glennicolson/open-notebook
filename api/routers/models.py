@@ -141,7 +141,7 @@ def _check_azure_support(mode: str) -> bool:
     Check if Azure OpenAI provider is available for a specific mode.
 
     Args:
-        mode: One of 'LLM', 'EMBEDDING', 'STT', 'TTS'
+        mode: One of 'LLM', 'EMBEDDING', 'STT', 'TTS', 'RERANKER'
 
     Returns:
         bool: True if either generic or mode-specific env vars are set
@@ -217,7 +217,13 @@ async def create_model(model_data: ModelCreate):
     """Create a new model configuration."""
     try:
         # Validate model type
-        valid_types = ["language", "embedding", "text_to_speech", "speech_to_text"]
+        valid_types = [
+            "language",
+            "embedding",
+            "text_to_speech",
+            "speech_to_text",
+            "reranker",
+        ]
         if model_data.type not in valid_types:
             raise HTTPException(
                 status_code=400,
@@ -328,6 +334,7 @@ async def get_default_models():
             default_speech_to_text_model=defaults.default_speech_to_text_model,  # type: ignore[attr-defined]
             default_embedding_model=defaults.default_embedding_model,  # type: ignore[attr-defined]
             default_tools_model=defaults.default_tools_model,  # type: ignore[attr-defined]
+            default_reranker_model=defaults.default_reranker_model,  # type: ignore[attr-defined]
         )
     except HTTPException:
         raise
@@ -382,6 +389,7 @@ async def update_default_models(defaults_data: DefaultModelsResponse):
             default_speech_to_text_model=defaults.default_speech_to_text_model,  # type: ignore[attr-defined]
             default_embedding_model=defaults.default_embedding_model,  # type: ignore[attr-defined]
             default_tools_model=defaults.default_tools_model,  # type: ignore[attr-defined]
+            default_reranker_model=defaults.default_reranker_model,  # type: ignore[attr-defined]
         )
     except HTTPException:
         raise
@@ -412,6 +420,7 @@ async def get_provider_availability():
             "xai": "XAI_API_KEY",
             "openrouter": "OPENROUTER_API_KEY",
             "voyage": "VOYAGE_API_KEY",
+            "jina": "JINA_API_KEY",
             "elevenlabs": "ELEVENLABS_API_KEY",
             "deepgram": "DEEPGRAM_API_KEY",
             "ollama": "OLLAMA_API_BASE",
@@ -499,6 +508,10 @@ async def get_provider_availability():
                     ):
                         if has_db_cred or _check_openai_compatible_support(mode):
                             supported_types[provider].append(model_type)
+                # A /rerank endpoint (TEI, Infinity, vLLM) is served by our
+                # own client, not by Esperanto.
+                if has_db_cred or _check_openai_compatible_support("RERANKER"):
+                    supported_types[provider].append("reranker")
             # Special handling for azure to check mode-specific availability
             elif provider == "azure":
                 has_db_cred = await _check_provider_has_credential("azure")
@@ -520,6 +533,12 @@ async def get_provider_availability():
                 for model_type, providers in esperanto_available.items():
                     if provider in providers:
                         supported_types[provider].append(model_type)
+
+        # oMLX rerankers are served by our own /rerank client, not by
+        # Esperanto, so Esperanto's provider list cannot report them.
+        omlx_types = supported_types.get("omlx")
+        if omlx_types is not None and "reranker" not in omlx_types:
+            omlx_types.append("reranker")
 
         return ProviderAvailabilityResponse(
             available=available_providers,

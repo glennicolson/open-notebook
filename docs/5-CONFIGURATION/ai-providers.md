@@ -25,7 +25,7 @@ You can add several configurations per provider (for example separate keys for w
 
 ## Providers and what they offer
 
-The modalities are what a new configuration offers by default. If your main provider has no embedding or speech models, add a second provider for those.
+The modalities are what a new configuration offers by default. If your main provider has no embedding or speech models, add a second provider for those. Cohere, Voyage AI, Jina AI, oMLX and OpenAI Compatible also offer **reranker** models; see [Rerankers](#rerankers).
 
 | Provider (as shown in the UI) | Language | Embedding | Speech-to-text | Text-to-speech | Get a key |
 |-------------------------------|:-:|:-:|:-:|:-:|-----------|
@@ -47,6 +47,7 @@ The modalities are what a new configuration offers by default. If your main prov
 | PayPerQ | ✓ | ✓ | ✓ | ✓ | [ppq.ai](https://ppq.ai) |
 | Cohere | ✓ | ✓ | | | [dashboard.cohere.com](https://dashboard.cohere.com/api-keys) |
 | Voyage AI | | ✓ | | | [dash.voyageai.com](https://dash.voyageai.com/api-keys) |
+| Jina AI | | ✓ | | | [jina.ai](https://jina.ai/api-dashboard/) |
 | ElevenLabs | | | ✓ | ✓ | [elevenlabs.io](https://elevenlabs.io/app/settings/api-keys) |
 | Deepgram | | | ✓ | ✓ | [console.deepgram.com](https://console.deepgram.com/) |
 | Ollama | ✓ | ✓ | | | local, see [Ollama](ollama.md) |
@@ -129,11 +130,15 @@ A pay-as-you-go gateway offering language, embedding and speech models. Discover
 
 ### Cohere
 
-Language (`command-a-03-2025` is used for the connection test) and embedding models through Cohere's own v2 API. Reranking is not used by Open Notebook.
+Language (`command-a-03-2025` is used for the connection test), embedding and reranker models (`rerank-v3.5`, `rerank-v4.0-pro`) through Cohere's own v2 API.
 
 ### Voyage AI
 
-Embedding models only. A common choice next to a language-only provider such as Anthropic.
+Embedding and reranker models (`rerank-2.5`, `rerank-2.5-lite`). A common choice next to a language-only provider such as Anthropic.
+
+### Jina AI
+
+Embedding (`jina-embeddings-v3` is used for the connection test) and reranker models (`jina-reranker-v2-base-multilingual`, `jina-reranker-m0`). Jina has no model-listing API, so **Discover Models** offers a fixed list; type any other model id in the search box to add it.
 
 ### ElevenLabs
 
@@ -164,6 +169,28 @@ Use the **OpenAI Compatible** provider with **Base URL** `http://host.docker.int
 ### Other OpenAI-compatible servers
 
 vLLM, llama.cpp, LocalAI, Text Generation WebUI and Speaches all work through **OpenAI Compatible**. See [OpenAI-Compatible](openai-compatible.md) and, for speech, [Local speech with Speaches](local-tts.md).
+
+---
+
+## Rerankers
+
+A reranker reads the question and each retrieved passage together and scores how well the passage answers it. Chat can use one to put the most relevant passages first before the model answers. It is optional: assign it under **Manage → Models → Default Assignments → Advanced → Reranker**. With the slot empty, passages keep the order search gave them (or, if chat is set to do so, the tools model scores them in one extra prompt).
+
+Scores from the provider are kept as they are (0 to 1); a self-hosted server that returns raw logits is mapped through a sigmoid. When the reranker fails or times out, chat goes on with the original order. Reranker calls appear in the usage log and are refused in local-only mode when the endpoint is not local.
+
+**Cloud rerankers** (Cohere, Voyage AI, Jina AI):
+
+1. Add a configuration for the provider with its API key (or edit an existing one) and make sure **Reranker** is ticked among its model types.
+2. **Discover Models**, choose model type **Reranker**, and add for example `rerank-v3.5` (Cohere), `rerank-2.5` (Voyage) or `jina-reranker-v2-base-multilingual` (Jina).
+3. Test it with the plug icon next to the model, then pick it in the **Reranker** slot.
+
+**Self-hosted rerankers** (Hugging Face Text Embeddings Inference, Infinity, vLLM, llama.cpp, oMLX): add an **OpenAI Compatible** (or **oMLX**) configuration whose **Base URL** points at the server, add the model under type **Reranker**, and assign it. Open Notebook sends `POST {Base URL}/rerank`, first in the Cohere shape (`model`, `query`, `documents`, `top_n`; Infinity, vLLM, llama.cpp, oMLX) and, if the server rejects that, in the TEI shape (`query`, `texts`). If the Base URL ends in `/v1` and `/v1/rerank` does not exist, `/rerank` at the server root is tried (TEI). Examples:
+
+- **TEI**: `docker run -p 8080:80 ghcr.io/huggingface/text-embeddings-inference:cpu-1.7 --model-id BAAI/bge-reranker-v2-m3`, Base URL `http://host.docker.internal:8080`, model name `BAAI/bge-reranker-v2-m3`.
+- **Infinity**: `infinity_emb v2 --model-id mixedbread-ai/mxbai-rerank-base-v1 --port 7997`, Base URL `http://host.docker.internal:7997`, model name `mixedbread-ai/mxbai-rerank-base-v1`.
+- **vLLM**: `vllm serve BAAI/bge-reranker-v2-m3 --task score --port 8001` (port 8000 is SurrealDB's), Base URL `http://host.docker.internal:8001/v1`.
+
+These servers download the model when they start; Open Notebook itself never downloads reranker models (Esperanto's local `transformers` reranker is not offered). The Base URL is checked like every other configured address before each call, and responses over 2 MB or slower than 30 seconds are refused.
 
 ---
 

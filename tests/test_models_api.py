@@ -184,7 +184,9 @@ class TestModelsProviderAvailability:
         assert "embedding" in supported
         assert "speech_to_text" in supported
         assert "text_to_speech" in supported
-        assert len(supported) == 4
+        # ...plus a /rerank endpoint, served by our own client
+        assert "reranker" in supported
+        assert len(supported) == 5
 
     @patch("api.routers.models.os.environ.get")
     @patch("api.routers.models.AIFactory.get_available_providers")
@@ -297,7 +299,9 @@ class TestModelsProviderAvailability:
         assert "embedding" in supported
         assert "speech_to_text" in supported
         assert "text_to_speech" in supported
-        assert len(supported) == 4
+        # ...plus a /rerank endpoint, served by our own client
+        assert "reranker" in supported
+        assert len(supported) == 5
 
     @patch("api.routers.models.os.environ.get")
     @patch("api.routers.models.AIFactory.get_available_providers")
@@ -442,6 +446,7 @@ class TestUpdateDefaultModels:
         defaults.default_speech_to_text_model = None
         defaults.default_embedding_model = "model:embed"
         defaults.default_tools_model = "model:tools"
+        defaults.default_reranker_model = None
         defaults.update = AsyncMock()
         return defaults
 

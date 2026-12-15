@@ -1,4 +1,4 @@
-import { MessageSquare, Code, Mic, Volume2, Box } from 'lucide-react'
+import { MessageSquare, Code, Mic, Volume2, Box, ListOrdered } from 'lucide-react'
 
 // Provider metadata (names, display names, modalities, docs links) comes
 // from the backend registry via GET /api/providers — see useProviders()
@@ -10,13 +10,14 @@ import { MessageSquare, Code, Mic, Volume2, Box } from 'lucide-react'
 // instead of breaking. Adding a provider must never require a frontend
 // edit.
 
-export type ModelType = 'language' | 'embedding' | 'text_to_speech' | 'speech_to_text'
+export type ModelType = 'language' | 'embedding' | 'text_to_speech' | 'speech_to_text' | 'reranker'
 
 export const MODEL_TYPES: ModelType[] = [
   'language',
   'embedding',
   'text_to_speech',
   'speech_to_text',
+  'reranker',
 ]
 
 const TYPE_ICONS: Record<ModelType, React.ReactNode> = {
@@ -24,6 +25,7 @@ const TYPE_ICONS: Record<ModelType, React.ReactNode> = {
   embedding: <Code className="h-3 w-3" />,
   text_to_speech: <Volume2 className="h-3 w-3" />,
   speech_to_text: <Mic className="h-3 w-3" />,
+  reranker: <ListOrdered className="h-3 w-3" />,
 }
 
 // Mandatory fallback for modality strings the frontend doesn't know yet.
@@ -34,6 +36,7 @@ const TYPE_COLORS: Record<ModelType, string> = {
   embedding: 'bg-plum-tint text-plum',
   text_to_speech: 'bg-gold-tint text-gold',
   speech_to_text: 'bg-sage-tint text-sage',
+  reranker: 'bg-mauve-tint text-mauve',
 }
 
 export const TYPE_COLOR_INACTIVE = 'bg-muted text-muted-foreground opacity-50'
@@ -45,6 +48,7 @@ const TYPE_LABELS: Record<ModelType, string> = {
   embedding: 'Embedding',
   text_to_speech: 'TTS',
   speech_to_text: 'STT',
+  reranker: 'Rerank',
 }
 
 export function getTypeIcon(type: string): React.ReactNode {

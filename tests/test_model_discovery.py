@@ -79,6 +79,7 @@ class TestOpenAICompatTable:
             "xai",
             "openrouter",
             "voyage",
+            "jina",
             "elevenlabs",
             "deepgram",
             "openai_compatible",
@@ -449,9 +450,7 @@ class TestNewEsperantoProviders:
         assert await discover_cohere_models() == []
 
     @pytest.mark.asyncio
-    async def test_cohere_discovery_filters_to_language_and_embedding(
-        self, monkeypatch
-    ):
+    async def test_cohere_discovery_filters_to_usable_types(self, monkeypatch):
         from types import SimpleNamespace
 
         from open_notebook.ai import model_discovery as md
@@ -480,4 +479,5 @@ class TestNewEsperantoProviders:
         assert got == {
             ("command-a-03-2025", "language"),
             ("embed-v4.0", "embedding"),
+            ("rerank-v3.5", "reranker"),
         }

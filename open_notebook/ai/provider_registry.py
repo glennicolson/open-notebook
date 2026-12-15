@@ -226,8 +226,8 @@ _PROVIDER_SPECS: Tuple[ProviderSpec, ...] = (
         display_name="Cohere",
         # Native v2 API (/v2/chat, /v2/embed) — NOT OpenAI-compatible, so no
         # openai_compat_discovery_url; discovery is bespoke (esperanto's
-        # AIFactory.get_provider_models). Reranking is out of scope (#1087).
-        modalities=("language", "embedding"),
+        # AIFactory.get_provider_models). Reranking uses /v2/rerank.
+        modalities=("language", "embedding", "reranker"),
         required_env=("COHERE_API_KEY",),
         test_model="command-a-03-2025",
         docs_url="https://dashboard.cohere.com/api-keys",
@@ -235,11 +235,22 @@ _PROVIDER_SPECS: Tuple[ProviderSpec, ...] = (
     ProviderSpec(
         name="voyage",
         display_name="Voyage AI",
-        modalities=("embedding",),
+        modalities=("embedding", "reranker"),
         required_env=("VOYAGE_API_KEY",),
         test_model="voyage-3-lite",
         test_model_type="embedding",
         docs_url="https://dash.voyageai.com/api-keys",
+    ),
+    ProviderSpec(
+        name="jina",
+        display_name="Jina AI",
+        # Esperanto ships Jina embedding and reranker providers. No model
+        # listing API: discovery is a static list.
+        modalities=("embedding", "reranker"),
+        required_env=("JINA_API_KEY",),
+        test_model="jina-embeddings-v3",
+        test_model_type="embedding",
+        docs_url="https://jina.ai/api-dashboard/",
     ),
     ProviderSpec(
         name="elevenlabs",
@@ -269,7 +280,9 @@ _PROVIDER_SPECS: Tuple[ProviderSpec, ...] = (
     ProviderSpec(
         name="omlx",
         display_name="oMLX",
-        modalities=("language", "embedding"),
+        # Reranker: POST {base_url}/rerank (Cohere-style), served by our own
+        # client (open_notebook/ai/openai_compatible_reranker.py).
+        modalities=("language", "embedding", "reranker"),
         required_env=("OMLX_API_BASE",),
         optional_env=("OMLX_API_KEY",),
         test_model=None,  # Dynamic - uses first available model via /v1/models
@@ -318,7 +331,9 @@ _PROVIDER_SPECS: Tuple[ProviderSpec, ...] = (
     ProviderSpec(
         name="openai_compatible",
         display_name="OpenAI Compatible",
-        modalities=_ALL_MODALITIES,
+        # Reranker: a TEI / Infinity / vLLM / llama.cpp POST {base_url}/rerank
+        # endpoint, served by open_notebook/ai/openai_compatible_reranker.py.
+        modalities=_ALL_MODALITIES + ("reranker",),
         required_any_env=("OPENAI_COMPATIBLE_BASE_URL", "OPENAI_COMPATIBLE_API_KEY"),
         test_model=None,  # Dynamic - uses first available model
         docs_url="https://github.com/lfnovo/open-notebook/blob/main/docs/5-CONFIGURATION/openai-compatible.md",

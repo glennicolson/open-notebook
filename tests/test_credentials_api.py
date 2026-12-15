@@ -562,7 +562,7 @@ class TestOmlxDiscovery:
         from api.credentials_service import PROVIDER_ENV_CONFIG, PROVIDER_MODALITIES
         from open_notebook.ai.connection_tester import TEST_MODELS
 
-        assert PROVIDER_MODALITIES["omlx"] == ["language", "embedding"]
+        assert PROVIDER_MODALITIES["omlx"] == ["language", "embedding", "reranker"]
         assert PROVIDER_ENV_CONFIG["omlx"]["required"] == ["OMLX_API_BASE"]
         assert PROVIDER_ENV_CONFIG["omlx"]["optional"] == ["OMLX_API_KEY"]
         assert TEST_MODELS["omlx"] == (None, "language")

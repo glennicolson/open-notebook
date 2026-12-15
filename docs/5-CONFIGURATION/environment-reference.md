@@ -308,6 +308,7 @@ If you have them set, **Manage → Models** shows **Environment Variables Detect
 | `PPQ_API_KEY` | PayPerQ | yes |
 | `COHERE_API_KEY` | Cohere | yes |
 | `VOYAGE_API_KEY` | Voyage AI | yes |
+| `JINA_API_KEY` | Jina AI | yes |
 | `ELEVENLABS_API_KEY` | ElevenLabs | yes |
 | `DEEPGRAM_API_KEY` | Deepgram | yes |
 | `OLLAMA_API_BASE` | Ollama | yes |
