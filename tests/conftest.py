@@ -23,6 +23,16 @@ os.environ["OPEN_NOTEBOOK_METRICS_ENABLED"] = "false"
 # from the request unless a test sets this itself.
 os.environ["OPEN_NOTEBOOK_PUBLIC_URL"] = ""
 
+# A test never reaches a database it did not set up (tests/memdb.py patches the
+# connection). Set, not defaulted, and before any .env is read: load_dotenv()
+# does not override, but it does search the parent folders, so a checkout or
+# worktree inside another one would otherwise connect to that one's database.
+# Nothing listens on port 9. Tests that need a real database take a throwaway
+# one from OPEN_NOTEBOOK_TEST_SURREAL_URL.
+os.environ["SURREAL_URL"] = "ws://127.0.0.1:9/rpc"
+os.environ["SURREAL_USER"] = "test"
+os.environ["SURREAL_PASSWORD"] = "test"
+
 # Load environment variables from .env file
 # This must be done BEFORE any imports that depend on environment variables
 from dotenv import load_dotenv
@@ -34,12 +44,6 @@ if dotenv_path.exists():
     print(f"Loaded environment variables from {dotenv_path}")
 else:
     print(f"Warning: .env file not found at {dotenv_path}")
-
-# A test never reaches a database it did not set up (tests/memdb.py patches the
-# connection). Without a configured URL the default address, localhost:8000,
-# may belong to another local service, so point stray connections at a port
-# nothing listens on.
-os.environ.setdefault("SURREAL_URL", "ws://127.0.0.1:9/rpc")
 
 # Add the project root to the Python path
 project_root = Path(__file__).parent.parent
