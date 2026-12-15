@@ -465,7 +465,7 @@ This is the login page failing to reach the API, not a wrong password. See [Conn
 
 Data analysis lets the AI write Python (pandas, matplotlib) and run it on files you choose. That code was written by a model, possibly steered by text inside your sources, so it is treated as hostile: it never runs inside the Open Notebook process or directly on the host. Each run starts a fresh, throwaway Docker container that is removed when the run ends.
 
-**Off by default.** Turn it on in **Settings**. While it is off, nothing is run. When it is on but Docker can't be reached (no daemon, no permission, wrong `DOCKER_HOST`), or the sandbox image hasn't been built, the run is refused with a message saying so; there is no fallback to running the code any other way.
+**Off by default.** Turn it on in **Settings → Studio outputs** (a confirmation explains the risk). While it is off, nothing is run. When it is on but Docker can't be reached (no daemon, no permission, wrong `DOCKER_HOST`), or the sandbox image hasn't been built, the run is refused with a message saying so; there is no fallback to running the code any other way.
 
 ### What the code can and cannot do
 
@@ -508,6 +508,25 @@ Prefer one of these:
 - **A dedicated Docker host** that holds nothing else of value, reached by setting `DOCKER_HOST` (for example `ssh://sandbox@analysis-host`, or `tcp://…` with TLS).
 
 If you can do neither, leave the feature off.
+
+The analysis itself runs from the background worker, so the worker (not only the API) needs Docker access. Runs are not queued against each other: several analyses at once start several containers.
+
+## Interactive pages from the Studio
+
+An **interactive page** is HTML and JavaScript written by the model, so it is treated like the analysis code: as hostile. It is shown in an `<iframe sandbox="allow-scripts">` loaded with `srcdoc`:
+
+- **No same origin.** The frame is a unique, opaque origin: its scripts cannot read the app's page, its storage, cookies or session token, or call the API as you.
+- **No network.** Before saving, the server puts a Content-Security-Policy first in the page's `<head>`: `default-src 'none'` with inline scripts and styles only, `connect-src 'none'`, images and fonts only from `data:`/`blob:`, `form-action 'none'`, `base-uri 'none'`. A policy the page adds itself can only narrow this, never widen it. `<meta http-equiv="refresh">` and `<base>` are removed. The page cannot fetch, post, load scripts or images from anywhere, or send what it shows to anyone.
+- **No popups, forms or top navigation**: the sandbox grants scripts only.
+
+Residual risk: the page can draw anything inside its frame, including text that imitates the app (for example a fake sign-in form, which could not send what is typed anywhere). The downloaded `.html` file keeps the same policy when opened from disk.
+
+Other produced files (images, SVG, video) are served by `GET /api/artifacts/{id}/files/{name}` behind the normal login, with `X-Content-Type-Options: nosniff` and a `Content-Security-Policy: sandbox` header so an SVG opened directly cannot run scripts. The app shows them through `<img>`/`<video>`, where SVG scripts never run.
+
+## Image generation and file edits
+
+- **Image prompts leave the machine** for a cloud image model: comic panel prompts contain the scene, the style and character descriptions taken from your sources. Local-only mode refuses cloud image models; the privacy ledger records each image request (kind *image*).
+- **File edits never change the original.** The uploaded file, or a copy of the source's file, is stored with the output, and the edited version is a new file (Word: tracked changes; Excel: cell values, with formulas kept unless the request replaces them; PDF: form fields only). Uploads for analysis and edits are capped at 50 MB and limited to `.csv .tsv .txt .xlsx` and `.docx .xlsx .pdf`; files are opened by python-docx, openpyxl and pypdf, never executed.
 
 ---
 

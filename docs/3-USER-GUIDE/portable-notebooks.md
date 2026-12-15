@@ -12,7 +12,7 @@ Open the notebook's menu and choose **Export notebook**. You get `<notebook name
 |------------|-----------|
 | `notebook.json` | Everything in a versioned, machine-readable form: the notebook, its sources (metadata, full text, insights), notes, chat sessions with their messages, tags, Studio artifacts and flashcards |
 | `files/` | The original uploaded files, where they still exist |
-| `README.md`, `sources/*.md`, `notes/*.md`, `chats/*.md`, `studio/*.md` | The same content as Markdown, with YAML front matter and `[[wiki links]]`. `studio/` holds the Studio artifacts that are text (guides, briefings, mind maps); flashcards, quizzes and tables are data and live in `notebook.json` |
+| `README.md`, `sources/*.md`, `notes/*.md`, `chats/*.md`, `studio/*.md` | The same content as Markdown, with YAML front matter and `[[wiki links]]`. `studio/` holds the Studio artifacts that are text (guides, briefings, mind maps); flashcards, quizzes and tables are data and live in `notebook.json`. `studio-files/` holds the files of the current version of each output (infographic SVG, comic page, video, diagram, edited document) |
 
 The Markdown tree is there for people and for other tools: unzip it and open the folder as an [Obsidian](https://obsidian.md) vault. Citations in notes and chats (`[source:abc]`) become links to the source's page.
 

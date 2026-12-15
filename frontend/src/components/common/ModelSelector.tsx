@@ -4,12 +4,13 @@ import { Label } from '@/components/ui/label'
 import { useModels } from '@/lib/hooks/use-models'
 import { LoadingSpinner } from '@/components/common/LoadingSpinner'
 import { useTranslation } from '@/lib/hooks/use-translation'
+import type { ModelType } from '@/lib/providers'
 
 interface ModelSelectorProps {
   id?: string
   name?: string
   label?: string
-  modelType: 'language' | 'embedding' | 'speech_to_text' | 'text_to_speech'
+  modelType: ModelType
   value: string
   onChange: (value: string) => void
   placeholder?: string

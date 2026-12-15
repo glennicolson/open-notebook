@@ -8,8 +8,16 @@ import { PassageLink } from '@/components/artifacts/PassageLink'
 import { Button } from '@/components/ui/button'
 import { MarkdownRenderer } from '@/components/ui/markdown-renderer'
 import { useTranslation } from '@/lib/hooks/use-translation'
+import { AnalysisRenderer } from './AnalysisRenderer'
+import { ComicRenderer } from './ComicRenderer'
+import { DiagramRenderer } from './DiagramRenderer'
+import { FileEditRenderer } from './FileEditRenderer'
+import { InfographicRenderer } from './InfographicRenderer'
 import { QuizRenderer } from './QuizRenderer'
+import { SiteRenderer } from './SiteRenderer'
 import { SlidesRenderer } from './SlidesRenderer'
+import { VideoRenderer } from './VideoRenderer'
+import { DataTable } from './shared'
 import type { ArtifactRendererProps } from './types'
 import { asArray, asString } from './types'
 
@@ -48,38 +56,7 @@ function TimelineArtifact({ artifact }: ArtifactRendererProps) {
 function TableArtifact({ artifact }: ArtifactRendererProps) {
   const columns = asArray<unknown>(artifact.data?.columns).map(column => asString(column))
   const rows = asArray<unknown>(artifact.data?.rows).map(row => asArray<unknown>(row).map(cell => asString(cell)))
-  return (
-    <div className="overflow-x-auto">
-      <table className="min-w-full border-collapse border border-border text-sm">
-        <thead className="bg-muted">
-          <tr>
-            {columns.map((column, index) => (
-              <th key={index} scope="col" className="border border-border px-3 py-2 text-left font-semibold">
-                {column}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row, index) => (
-            <tr key={index} className="border-b border-border">
-              {row.map((cell, position) =>
-                position === 0 ? (
-                  <th key={position} scope="row" className="border border-border px-3 py-2 text-left font-medium">
-                    {cell}
-                  </th>
-                ) : (
-                  <td key={position} className="border border-border px-3 py-2 align-top">
-                    {cell}
-                  </td>
-                )
-              )}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  )
+  return <DataTable columns={columns} rows={rows} />
 }
 
 function FlashcardsArtifact({ artifact }: ArtifactRendererProps) {
@@ -123,11 +100,21 @@ export const ARTIFACT_RENDERERS: Record<string, ComponentType<ArtifactRendererPr
   table: TableArtifact,
   flashcards: FlashcardsArtifact,
   quiz: QuizRenderer,
+  infographic: InfographicRenderer,
+  comic: ComicRenderer,
+  video: VideoRenderer,
+  site: SiteRenderer,
+  diagram: DiagramRenderer,
+  analysis: AnalysisRenderer,
+  file_edit: FileEditRenderer,
 }
+
+// Output formats whose fallback renderer has another id than the format.
+const FORMAT_FALLBACK: Record<string, string> = { html: 'site' }
 
 /** Draws an artifact with its type's renderer; unknown ids fall back by output format. */
 export function ArtifactView({ artifact }: ArtifactRendererProps) {
-  const Renderer =
-    ARTIFACT_RENDERERS[artifact.renderer] ?? ARTIFACT_RENDERERS[artifact.output_format] ?? JsonArtifact
+  const fallback = FORMAT_FALLBACK[artifact.output_format] ?? artifact.output_format
+  const Renderer = ARTIFACT_RENDERERS[artifact.renderer] ?? ARTIFACT_RENDERERS[fallback] ?? JsonArtifact
   return <Renderer artifact={artifact} />
 }

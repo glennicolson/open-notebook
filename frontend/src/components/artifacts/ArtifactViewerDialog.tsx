@@ -1,9 +1,11 @@
 'use client'
 
 import { useState } from 'react'
-import { AlertCircle, Download, RefreshCw, Trash2 } from 'lucide-react'
+import { AlertCircle, Download, History, RefreshCw, Trash2 } from 'lucide-react'
 
 import { ARTIFACT_EXPORT_KEYS, ARTIFACT_STATUS_KEYS } from '@/components/artifacts/artifact-labels'
+import { progressLabel } from '@/components/artifacts/artifact-progress'
+import { ArtifactVersionsPanel } from '@/components/artifacts/ArtifactVersionsPanel'
 import { ArtifactView } from '@/components/artifacts/renderers/registry'
 import { ConfirmDialog } from '@/components/common/ConfirmDialog'
 import { LoadingSpinner } from '@/components/common/LoadingSpinner'
@@ -11,6 +13,7 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -33,11 +36,17 @@ export function ArtifactViewerDialog({ artifactId, onClose }: ArtifactViewerDial
   const remove = useDeleteArtifact()
   const exportArtifact = useExportArtifact()
   const [confirmDelete, setConfirmDelete] = useState(false)
+  const [view, setView] = useState<'output' | 'versions'>('output')
   const busy = artifact?.status === 'queued' || artifact?.status === 'running'
+  const progress = busy ? progressLabel(artifact?.progress, t) : null
+  const close = () => {
+    setView('output')
+    onClose()
+  }
 
   return (
     <>
-      <Dialog open={!!artifactId} onOpenChange={open => !open && onClose()}>
+      <Dialog open={!!artifactId} onOpenChange={open => !open && close()}>
         <DialogContent className="flex max-h-[90vh] max-w-4xl flex-col">
           <DialogHeader>
             <DialogTitle className="pr-8">{artifact?.title ?? t('common.loading')}</DialogTitle>
@@ -50,27 +59,49 @@ export function ArtifactViewerDialog({ artifactId, onClose }: ArtifactViewerDial
                       {t(ARTIFACT_STATUS_KEYS[artifact.status])}
                     </Badge>
                     <span className="text-xs">{t('artifacts.fromSources', { count: artifact.source_ids.length })}</span>
+                    {!!artifact.version && artifact.version > 0 && (
+                      <span className="text-xs">{t('outputs.versions.versionNumber', { number: artifact.version })}</span>
+                    )}
                   </>
                 )}
               </div>
             </DialogDescription>
           </DialogHeader>
 
+          {artifact && (
+            <Tabs value={view} onValueChange={value => setView(value as 'output' | 'versions')}>
+              <TabsList>
+                <TabsTrigger value="output">{t('outputs.versions.output')}</TabsTrigger>
+                <TabsTrigger value="versions">
+                  <History className="mr-1.5 size-4" aria-hidden="true" />
+                  {t('outputs.versions.title')}
+                </TabsTrigger>
+              </TabsList>
+            </Tabs>
+          )}
+
           <div className="min-h-0 flex-1 overflow-y-auto py-2">
-            {(isPending || busy) && (
-              <div className="flex flex-col items-center gap-3 py-12 text-sm text-muted-foreground" role="status">
-                <LoadingSpinner size="lg" />
-                {busy && t('artifacts.generating')}
-              </div>
+            {artifact && view === 'versions' ? (
+              <ArtifactVersionsPanel artifact={artifact} onChanged={() => setView('output')} />
+            ) : (
+              <>
+                {(isPending || busy) && (
+                  <div className="flex flex-col items-center gap-3 py-12 text-sm text-muted-foreground" role="status">
+                    <LoadingSpinner size="lg" />
+                    {busy && t('artifacts.generating')}
+                    {progress && <span data-testid="artifact-progress">{progress}</span>}
+                  </div>
+                )}
+                {artifact?.status === 'failed' && (
+                  <Alert variant="destructive">
+                    <AlertCircle className="size-4" />
+                    <AlertTitle>{t('artifacts.failedTitle')}</AlertTitle>
+                    <AlertDescription className="break-words">{artifact.error_message}</AlertDescription>
+                  </Alert>
+                )}
+                {artifact?.status === 'completed' && <ArtifactView artifact={artifact} />}
+              </>
             )}
-            {artifact?.status === 'failed' && (
-              <Alert variant="destructive">
-                <AlertCircle className="size-4" />
-                <AlertTitle>{t('artifacts.failedTitle')}</AlertTitle>
-                <AlertDescription className="break-words">{artifact.error_message}</AlertDescription>
-              </Alert>
-            )}
-            {artifact?.status === 'completed' && <ArtifactView artifact={artifact} />}
           </div>
 
           {artifact && (
@@ -123,7 +154,7 @@ export function ArtifactViewerDialog({ artifactId, onClose }: ArtifactViewerDial
           remove.mutate(artifact, {
             onSuccess: () => {
               setConfirmDelete(false)
-              onClose()
+              close()
             },
           })
         }}

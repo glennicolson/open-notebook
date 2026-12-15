@@ -54,6 +54,8 @@ The modalities are what a new configuration offers by default. If your main prov
 | OpenAI Compatible | ✓ | ✓ | ✓ | ✓ | your server, see [OpenAI-Compatible](openai-compatible.md) |
 | Anthropic Compatible | ✓ | | | | your server |
 
+Image generation (for comics and infographic illustrations in the [Studio](../3-USER-GUIDE/studio-artifacts.md)) works with **OpenAI** (`gpt-image-1`, `dall-e-3`), **Google AI** (Imagen models such as `imagen-4.0-generate-001`, and Gemini image models such as `gemini-2.5-flash-image`) and any **OpenAI Compatible** server that implements `POST /images/generations` with base64 output (for example a ComfyUI, Stable Diffusion or FLUX server behind an OpenAI-style API). See [Image generation](#image-generation).
+
 This page doesn't list models or prices: they change faster than the docs. **Discover Models** shows what your key can access, and each provider's site has current pricing.
 
 ---
@@ -164,6 +166,18 @@ Use the **OpenAI Compatible** provider with **Base URL** `http://host.docker.int
 ### Other OpenAI-compatible servers
 
 vLLM, llama.cpp, LocalAI, Text Generation WebUI and Speaches all work through **OpenAI Compatible**. See [OpenAI-Compatible](openai-compatible.md) and, for speech, [Local speech with Speaches](local-tts.md).
+
+---
+
+## Image generation
+
+Comics need an image model; infographics use one, when set, for an optional illustration. Nothing is downloaded: the model runs at the provider or on your own image server.
+
+1. Add (or reuse) a credential for OpenAI, Google AI or OpenAI Compatible.
+2. **Settings → Models**: add a model of type **Image generation** (Discover Models finds `gpt-image`, `dall-e`, `imagen` and `*-image` models), then pick it as the **Image generation** default.
+3. **Test** on the model generates one small image to check the setup (it costs one image at the provider).
+
+Size (square, landscape, portrait) and quality defaults are under **Settings → Studio outputs**; the generate dialog can override them. For an OpenAI-compatible server, the credential's base URL is used, or `OPENAI_COMPATIBLE_BASE_URL_IMAGE` (falling back to `OPENAI_COMPATIBLE_BASE_URL`) when the model has no credential. The server must return `b64_json`; servers that only return an image link are not supported. Image requests time out after `OPEN_NOTEBOOK_IMAGE_TIMEOUT` seconds (default 300) and appear in the usage log and the privacy ledger as kind *image*; with local-only mode on, a cloud image model is refused like any other cloud call.
 
 ---
 

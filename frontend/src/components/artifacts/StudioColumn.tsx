@@ -6,6 +6,7 @@ import { formatDistanceToNow } from 'date-fns'
 import { ChevronDown, Loader2, Settings2, Sparkles } from 'lucide-react'
 
 import { ARTIFACT_STATUS_KEYS } from '@/components/artifacts/artifact-labels'
+import { progressLabel } from '@/components/artifacts/artifact-progress'
 import { ArtifactViewerDialog } from '@/components/artifacts/ArtifactViewerDialog'
 import { GenerateArtifactDialog } from '@/components/artifacts/GenerateArtifactDialog'
 import { EmptyState } from '@/components/common/EmptyState'
@@ -81,6 +82,7 @@ export function StudioColumn({ notebookId, sources }: StudioColumnProps) {
           <ul className="space-y-2">
             {artifacts.map(artifact => {
               const busy = artifact.status === 'queued' || artifact.status === 'running'
+              const progress = busy ? progressLabel(artifact.progress, t) : null
               return (
                 <li key={artifact.id}>
                   <button
@@ -107,6 +109,11 @@ export function StudioColumn({ notebookId, sources }: StudioColumnProps) {
                         })}
                       </span>
                     </span>
+                    {progress && (
+                      <span className="mt-1 block text-xs text-muted-foreground" data-testid="artifact-progress">
+                        {progress}
+                      </span>
+                    )}
                   </button>
                 </li>
               )

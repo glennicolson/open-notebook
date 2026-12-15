@@ -16,6 +16,9 @@ vi.mock('@/lib/hooks/use-artifacts', () => ({
   useArtifactTypes: () => ({ data: types }),
   useArtifacts: () => ({ data: artifacts, isLoading: false }),
   useGenerateArtifact: () => ({ mutate: generate, isPending: false }),
+  useGenerateFromUpload: () => ({ mutate: vi.fn(), isPending: false }),
+  useOutputCapabilities: () => ({ data: undefined }),
+  useOutputSettings: () => ({ data: undefined }),
 }))
 vi.mock('./ArtifactViewerDialog', () => ({
   ArtifactViewerDialog: ({ artifactId }: { artifactId: string | null }) => <div data-testid="viewer">{artifactId}</div>,
@@ -56,6 +59,17 @@ describe('StudioColumn', () => {
 
     fireEvent.click(within(rows[0]).getByRole('button'))
     expect(screen.getByTestId('viewer')).toHaveTextContent('generated_artifact:1')
+  })
+
+  it('shows the step and count of a running output', () => {
+    artifacts = [
+      {
+        id: 'generated_artifact:4', title: 'Tides comic', type_title: 'Comic', status: 'running',
+        created: '2026-01-01 10:00:00', progress: { step: 'panels', done: 2, total: 6 },
+      },
+    ]
+    render(<StudioColumn notebookId="notebook:n" sources={sources} />)
+    expect(screen.getByTestId('artifact-progress')).toHaveTextContent('outputs.progress.steps.panels · outputs.progress.count')
   })
 
   it('lists every type in the Generate menu, with a link to manage them', () => {
