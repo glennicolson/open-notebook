@@ -37,3 +37,31 @@ describe('DefaultModelSelectors reranker slot', () => {
     expect(getTypeLabel('reranker')).toBe('Rerank')
   })
 })
+
+describe('DefaultModelSelectors with the outputs and chat slots together', () => {
+  it('shows the image and reranker slots once each, beside the others', () => {
+    render(
+      <DefaultModelSelectors
+        models={[
+          model('chat', 'language'),
+          model('embed', 'embedding'),
+          model('gpt-image-1', 'image_generation'),
+          model('rerank-v3.5', 'reranker'),
+        ]}
+        defaults={{ default_chat_model: 'chat', default_embedding_model: 'embed' }}
+      />
+    )
+    expect(screen.getAllByText('outputs.models.defaultLabel')).toHaveLength(1)
+    expect(screen.getAllByText('chatFeatures.reranker.modelLabel')).toHaveLength(1)
+    expect(screen.getAllByText('outputs.models.unsetHint')).toHaveLength(1)
+    expect(screen.getAllByText('chatFeatures.reranker.unsetHint')).toHaveLength(1)
+  })
+
+  it('lists every model type once', () => {
+    expect(new Set(MODEL_TYPES).size).toBe(MODEL_TYPES.length)
+    expect(MODEL_TYPES).toEqual(
+      expect.arrayContaining(['image_generation', 'reranker'])
+    )
+    expect(getTypeLabel('image_generation')).toBe('Image')
+  })
+})

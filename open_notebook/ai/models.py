@@ -45,6 +45,9 @@ ModelType = Union[
     OpenAICompatibleReranker,
 ]
 
+# Model types ModelManager.get_model builds through Esperanto. The other model
+# type, image_generation (Studio outputs), is built by
+# open_notebook/ai/image_generation.py instead.
 MODEL_TYPES = ("language", "embedding", "speech_to_text", "text_to_speech", "reranker")
 
 # Config keys from Credential.to_esperanto_config() that may carry a
@@ -245,6 +248,11 @@ class ModelManager:
         except Exception:
             raise ConfigurationError(f"Model with ID {model_id} not found")
 
+        if model.type == "image_generation":
+            raise ConfigurationError(
+                "Image generation models are not chat or embedding models; "
+                "Studio outputs load them (open_notebook/ai/image_generation.py)"
+            )
         if not model.type or model.type not in MODEL_TYPES:
             raise ConfigurationError(f"Invalid model type: {model.type}")
 

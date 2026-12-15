@@ -119,7 +119,7 @@ def test_usage_summary_groups_by_day_model_and_feature(client):
     assert "blocked = false" in sql
     assert params["start"] == datetime(2026, 3, 1, tzinfo=timezone.utc)
     assert params["end"] == datetime(2026, 3, 3, tzinfo=timezone.utc)
-    assert params["kinds"] == ["llm", "embedding", "tts", "stt", "reranker"]
+    assert params["kinds"] == ["llm", "embedding", "tts", "stt", "image", "reranker"]
 
 
 def test_usage_summary_of_nothing_is_zeroes(client):
@@ -559,3 +559,36 @@ def test_metrics_require_the_password_when_one_is_set(monkeypatch):
     app.add_middleware(PasswordAuthMiddleware)
     response = TestClient(app).get("/metrics")
     assert response.status_code == 401
+
+
+@pytest.mark.asyncio
+async def test_usage_summary_counts_image_and_reranker_calls():
+    """Both model kinds added by the outputs and chat batches are counted."""
+    from datetime import datetime, timedelta, timezone
+
+    from open_notebook.observability import store
+    from tests.memdb import memory_database
+
+    now = datetime.now(timezone.utc)
+    async with memory_database() as db:
+        for kind, model in (
+            ("image", "gpt-image-1"),
+            ("reranker", "rerank-v3.5"),
+            ("llm", "gpt-test"),
+            ("fetch", "-"),  # not a model call: left out
+        ):
+            await db.query(
+                "CREATE usage_event SET created = $now, kind = $kind, "
+                "provider = 'openai', model = $model, feature = 'test', "
+                "success = true, blocked = false, latency_ms = 5, "
+                "dest_host = 'api.example.com', dest_is_local = false",
+                {"now": now, "kind": kind, "model": model},
+            )
+        summary = await store.usage_summary(
+            now - timedelta(hours=1), now + timedelta(hours=1)
+        )
+    assert {item["kind"] for item in summary["by_model"]} == {
+        "image",
+        "reranker",
+        "llm",
+    }

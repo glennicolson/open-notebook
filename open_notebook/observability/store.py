@@ -14,7 +14,10 @@ from open_notebook.database.repository import repo_query
 
 from .recorder import USAGE_TABLE
 
-MODEL_KINDS = ("llm", "embedding", "tts", "stt", "reranker")
+# Kinds of model call counted in the usage summary: language models,
+# embeddings, speech, image generation (Studio outputs, ADR-033) and
+# reranking (chat, ADR-031).
+MODEL_KINDS = ("llm", "embedding", "tts", "stt", "image", "reranker")
 
 _EVENT_FIELDS = (
     "id",
