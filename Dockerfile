@@ -70,10 +70,19 @@ FROM python:3.12-slim-trixie AS runtime-base
 
 # Install only runtime system dependencies (no build tools)
 # Add Node.js 22.x LTS for running the frontend
+# - fonts-dejavu-core: Unicode fonts for Studio PDF / image exports
+#   (open_notebook/artifacts/render/fonts.py).
+# - docker-cli: only the `docker` client, for the opt-in code-run sandbox
+#   (Studio data analysis, the agents' Run data analysis tool). No daemon is
+#   installed and no socket is mounted; the operator points DOCKER_HOST at a
+#   rootless or dedicated Docker host. See
+#   docs/5-CONFIGURATION/security.md#code-run-sandbox-data-analysis.
 RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-recommends \
     ffmpeg \
     supervisor \
     curl \
+    fonts-dejavu-core \
+    docker-cli \
     && curl -fsSL https://deb.nodesource.com/setup_22.x | bash - \
     && apt-get install -y --no-install-recommends nodejs \
     && rm -rf /var/lib/apt/lists/*
