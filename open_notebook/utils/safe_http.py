@@ -18,7 +18,16 @@ Callers may pass their own ``httpx.AsyncClient`` (tests pass one built on
 
 from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import AsyncIterator, Awaitable, Callable, Dict, Mapping, Optional, Union
+from typing import (
+    Any,
+    AsyncIterator,
+    Awaitable,
+    Callable,
+    Dict,
+    Mapping,
+    Optional,
+    Union,
+)
 from urllib.parse import urljoin, urlparse
 
 import httpx
@@ -272,3 +281,71 @@ async def download_to_file(
             path.unlink(missing_ok=True)
             raise NetworkError(f"{purpose}: the download failed ({e})") from e
         return response.headers.get("content-type", "")
+
+
+async def safe_post(
+    url: str,
+    purpose: str,
+    *,
+    client: Optional[httpx.AsyncClient] = None,
+    json: Any = None,
+    content: Optional[bytes] = None,
+    data: Optional[Mapping[str, str]] = None,
+    params: Optional[Mapping[str, Union[str, int]]] = None,
+    headers: Optional[Dict[str, str]] = None,
+    max_bytes: int = MAX_RESPONSE_BYTES,
+    allow_statuses: tuple[int, ...] = (),
+    timeout: float = DEFAULT_TIMEOUT_SECONDS,
+) -> httpx.Response:
+    """POST to a URL after the same address check as ``safe_get``.
+
+    Redirects are not followed: a POST that answers with a redirect is an
+    error (re-sending a body to another address is never what a search API
+    or a webhook receiver means). The body is read up to ``max_bytes``.
+    """
+    await _check(url, purpose)
+    async with http_client(client, timeout=timeout) as session:
+        request = session.build_request(
+            "POST",
+            url,
+            json=json,
+            content=content,
+            data=data,
+            params=params,
+            headers=headers,
+        )
+        try:
+            response = await session.send(request, stream=True)
+        except httpx.TimeoutException as e:
+            raise NetworkError(f"{purpose}: the request timed out") from e
+        except httpx.HTTPError as e:
+            raise NetworkError(f"{purpose}: could not connect ({e})") from e
+        try:
+            if 300 <= response.status_code < 400:
+                raise ExternalServiceError(
+                    f"{purpose}: the server answered with a redirect "
+                    f"({response.status_code}), which is not followed for POST"
+                )
+            if response.status_code not in allow_statuses:
+                _raise_for_status(response, purpose)
+            try:
+                body = await _read_capped(response, max_bytes)
+            except _TooLarge:
+                raise ExternalServiceError(
+                    f"{purpose}: the response is too large (over {_size(max_bytes)})"
+                ) from None
+            except httpx.HTTPError as e:
+                raise NetworkError(f"{purpose}: the download failed ({e})") from e
+            response_headers = [
+                (key, value)
+                for key, value in response.headers.multi_items()
+                if key.lower() not in ("content-encoding", "content-length")
+            ]
+            return httpx.Response(
+                response.status_code,
+                headers=response_headers,
+                content=body,
+                request=response.request,
+            )
+        finally:
+            await response.aclose()

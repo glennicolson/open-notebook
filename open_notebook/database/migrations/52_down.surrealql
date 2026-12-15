@@ -1,0 +1,6 @@
+-- Migration 52 rollback: remove deep research and scheduled research
+
+REMOVE EVENT IF EXISTS research_cleanup ON TABLE notebook;
+DELETE schedule WHERE kind = "research";
+REMOVE TABLE IF EXISTS research_schedule;
+REMOVE TABLE IF EXISTS research_run;

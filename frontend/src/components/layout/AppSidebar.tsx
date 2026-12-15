@@ -28,6 +28,8 @@ import type { TFunction } from 'i18next'
 import { useTranslation } from '@/lib/hooks/use-translation'
 import { Separator } from '@/components/ui/separator'
 import {
+  Sparkles,
+  Telescope,
   Book,
   Search,
   Mic,
@@ -63,6 +65,8 @@ const getNavigation = (t: TFunction) => [
       { name: t('navigation.askAndSearch'), href: '/search', icon: Search, iconClass: undefined },
       { name: t('study.navTitle'), href: '/study', icon: GraduationCap, iconClass: undefined },
       { name: t('libraryChat.navLabel'), href: '/library-chat', icon: MessagesSquare, iconClass: 'text-teal' },
+      { name: t('agents.navLabel'), href: '/agents', icon: Sparkles, iconClass: 'text-teal' },
+      { name: t('agents.researchNavLabel'), href: '/research', icon: Telescope, iconClass: undefined },
     ],
   },
   {

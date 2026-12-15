@@ -133,6 +133,16 @@ async def ingest_source(
         )
         source.command = ensure_record_id(str(command_id))
         await source.save()
+        from open_notebook.integrations.webhooks import emit_event
+
+        await emit_event(
+            "source.added",
+            {
+                "source_id": str(source.id),
+                "notebook_ids": [notebook_id],
+                "title": title,
+            },
+        )
     except Exception:
         try:
             await source.delete()

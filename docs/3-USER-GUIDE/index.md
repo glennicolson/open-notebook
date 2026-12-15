@@ -33,6 +33,9 @@ What each feature needs:
 | [Feeds and Briefings](feeds-and-briefings.md) | RSS, folder and Zotero feeds that add sources on their own, scheduled briefings |
 | [Connectors](connectors.md) | Google Drive, Notion, GitHub, GitLab, Confluence, Paperless-ngx, Obsidian, Dropbox and OneDrive: setup step by step, syncing |
 | [More Ways to Add Sources](more-ways-to-add-sources.md) | Website crawl, rich paste, folders, images and Kindle books, checking sources for updates, Google Takeout import |
+| [Web Search Providers](web-search.md) | Brave, Tavily, Serper, Exa, Google, DuckDuckGo, Kagi, Jina, Firecrawl and SearXNG: keys, order, privacy |
+| [Deep Research](deep-research.md) | Multi-round cited research reports, scheduled research with podcast, email and webhook delivery |
+| [Agents, Tools and Flows](agents.md) | Tool-using chat with approval cards, custom agents, flows, MCP servers, browsing, email and calendar |
 | [Content Processing Engines](content-processing-engines.md) | How files and URLs are extracted (Docling, Firecrawl, Jina, Crawl4AI, OCR) |
 | [Transformations](transformations.md) | Generating insights from sources, built-in and custom transformations |
 | [Chat Effectively](chat-effectively.md) | Notebook chat, context levels, sessions, model choice, source chat |

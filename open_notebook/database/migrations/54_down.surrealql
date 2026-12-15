@@ -1,0 +1,4 @@
+-- Migration 54 rollback: remove outgoing webhooks
+
+REMOVE TABLE IF EXISTS webhook_delivery;
+REMOVE TABLE IF EXISTS webhook;

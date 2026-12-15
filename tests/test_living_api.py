@@ -271,8 +271,11 @@ class TestDiscoveryApi:
 
     def test_settings_update_validates_the_url_and_provider_names(self, client):
         current = settings()
-        with patch(
-            "api.routers.discovery._settings", new=AsyncMock(return_value=current)
+        with (
+            patch(
+                "api.routers.discovery._settings", new=AsyncMock(return_value=current)
+            ),
+            patch("api.routers.discovery.secret_names", new=AsyncMock(return_value=[])),
         ):
             ok = client.put(
                 "/api/discovery/settings",
@@ -285,6 +288,9 @@ class TestDiscoveryApi:
             assert ok.json() == {
                 "searxng_url": "http://localhost:8888",
                 "enabled_providers": ["searxng", "arxiv"],
+                "provider_options": {},
+                "web_providers": None,
+                "keys_set": [],
             }
             current.update.assert_awaited_once()
             assert (
@@ -303,7 +309,7 @@ class TestDiscoveryApi:
             )
             assert (
                 client.put(
-                    "/api/discovery/settings", json={"enabled_providers": ["bing"]}
+                    "/api/discovery/settings", json={"enabled_providers": ["altavista"]}
                 ).status_code
                 == 400
             )
@@ -344,7 +350,7 @@ class TestDiscoveryApi:
         ):
             unknown = client.post(
                 "/api/notebooks/notebook:n1/discovery",
-                json={"question": "t", "providers": ["bing"]},
+                json={"question": "t", "providers": ["altavista"]},
             )
             unconfigured = client.post(
                 "/api/notebooks/notebook:n1/discovery",

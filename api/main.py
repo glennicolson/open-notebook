@@ -34,6 +34,7 @@ from api.cors import (
 from api.local_preset import start_local_preset
 from api.metrics import install_metrics
 from api.middleware import MaxBodySizeMiddleware, get_max_upload_size_bytes
+from api.routers import agents as agents_router
 from api.routers import (
     artifacts,
     auth,
@@ -70,10 +71,13 @@ from api.routers import commands as commands_router
 from api.routers import connectors as connectors_router
 from api.routers import health as health_router
 from api.routers import ingestion as ingestion_router
+from api.routers import integrations as integrations_router
 from api.routers import library_chat as library_chat_router
+from api.routers import mcp_servers as mcp_servers_router
 from api.routers import organization as organization_router
 from api.routers import outputs as outputs_router
 from api.routers import portability as portability_router
+from api.routers import research as research_router
 from open_notebook.database.async_migrate import AsyncMigrationManager
 from open_notebook.exceptions import (
     AuthenticationError,
@@ -601,6 +605,10 @@ app.include_router(portability_router.router, prefix="/api", tags=["portability"
 app.include_router(connectors_router.router, prefix="/api", tags=["connectors"])
 app.include_router(ingestion_router.router, prefix="/api", tags=["ingestion"])
 app.include_router(outputs_router.router, prefix="/api", tags=["outputs"])
+app.include_router(research_router.router, prefix="/api", tags=["research"])
+app.include_router(agents_router.router, prefix="/api", tags=["agents"])
+app.include_router(mcp_servers_router.router, prefix="/api", tags=["mcp-servers"])
+app.include_router(integrations_router.router, prefix="/api", tags=["integrations"])
 
 
 @app.get("/")

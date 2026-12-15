@@ -61,6 +61,7 @@ from api.models import (
 )
 from open_notebook.database.repository import ensure_record_id, repo_delete, repo_query
 from open_notebook.domain.credential import Credential
+from open_notebook.domain.service_secret import is_service_provider
 from open_notebook.exceptions import (
     InvalidInputError,
     NotFoundError,
@@ -165,6 +166,10 @@ async def list_credentials(
 
         result = []
         for cred in credentials:
+            if is_service_provider(cred.provider):
+                # Search keys, SMTP passwords and the like: not model
+                # credentials, managed on their own settings pages.
+                continue
             models = await cred.get_linked_models()
             result.append(credential_to_response(cred, len(models)))
 

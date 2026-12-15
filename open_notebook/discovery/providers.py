@@ -9,81 +9,20 @@ access to source content, and all requests go through ``safe_get`` (URL
 validation on every hop).
 """
 
-import re
-from dataclasses import asdict, dataclass
 from typing import Any, Dict, List, Optional
 
-import httpx
 from defusedxml import ElementTree as SafeET
 
+from open_notebook.discovery.base import (  # noqa: F401  (re-exported)
+    MAX_RESULTS_PER_QUERY,
+    Candidate,
+    SearchProvider,
+    _authors,
+    clean_text,
+)
+from open_notebook.discovery.web_providers import WEB_PROVIDERS
 from open_notebook.exceptions import ConfigurationError, ExternalServiceError
 from open_notebook.utils.safe_http import safe_get
-
-MAX_RESULTS_PER_QUERY = 10
-_TAG_RE = re.compile(r"<[^>]+>")
-_SPACE_RE = re.compile(r"\s+")
-
-
-@dataclass
-class Candidate:
-    title: str
-    url: str
-    snippet: str = ""
-    provider: str = ""
-    date: Optional[str] = None
-    authors: Optional[str] = None
-    query: Optional[str] = None
-    score: float = 0.0
-    added_source_id: Optional[str] = None
-
-    def to_dict(self) -> Dict[str, Any]:
-        return asdict(self)
-
-
-def clean_text(value: Any, limit: int = 500) -> str:
-    """Plain, single-spaced, length-capped text from a provider field."""
-    text = _SPACE_RE.sub(" ", _TAG_RE.sub(" ", str(value or ""))).strip()
-    return text if len(text) <= limit else text[: limit - 1].rstrip() + "…"
-
-
-def _authors(names: List[str]) -> Optional[str]:
-    names = [name for name in names if name]
-    if not names:
-        return None
-    return ", ".join(names[:3]) + (" et al." if len(names) > 3 else "")
-
-
-class SearchProvider:
-    """Base class. Subclasses implement ``search``."""
-
-    name: str = ""
-    label: str = ""
-    description: str = ""
-    requires_config: bool = False
-
-    def is_configured(self, settings: Dict[str, Any]) -> bool:
-        return True
-
-    def endpoint(self, settings: Dict[str, Any]) -> Optional[str]:
-        """The address a search is sent to, for the privacy ledger and
-        local-only mode. None when the provider is not configured."""
-        return getattr(self, "URL", None)
-
-    async def search(
-        self,
-        query: str,
-        limit: int,
-        settings: Dict[str, Any],
-        client: Optional[httpx.AsyncClient] = None,
-    ) -> List[Candidate]:
-        raise NotImplementedError
-
-    def _candidate(self, title: Any, url: Any, **fields: Any) -> Optional[Candidate]:
-        title_text = clean_text(title, 300)
-        url_text = str(url or "").strip()
-        if not title_text or not url_text.startswith(("http://", "https://")):
-            return None
-        return Candidate(title=title_text, url=url_text, provider=self.name, **fields)
 
 
 class SearxngProvider(SearchProvider):
@@ -93,6 +32,7 @@ class SearxngProvider(SearchProvider):
     label = "SearXNG"
     description = "Web search through your own SearXNG instance"
     requires_config = True
+    kind = "web"
 
     def is_configured(self, settings: Dict[str, Any]) -> bool:
         return bool(str(settings.get("searxng_url") or "").strip())
@@ -354,7 +294,9 @@ PROVIDERS: Dict[str, SearchProvider] = {
         SemanticScholarProvider(),
         OpenAlexProvider(),
         CrossrefProvider(),
+        *WEB_PROVIDERS,
     )
 }
+WEB_SEARCH_PROVIDERS = [name for name, p in PROVIDERS.items() if p.kind == "web"]
 # Used until the user chooses in Settings. SearXNG joins once it has a URL.
 DEFAULT_ENABLED_PROVIDERS = ["arxiv", "openalex", "crossref"]

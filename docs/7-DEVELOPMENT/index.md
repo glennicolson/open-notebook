@@ -19,6 +19,7 @@ The normative rules for coding agents (and humans in a hurry) are in the `AGENTS
 | [Content Processing](content-processing.md) | Chunking, embedding, context building, encryption utility |
 | [Podcasts](podcasts.md) | Episode and speaker profiles, model resolution, job lifecycle |
 | [Prompts](prompts.md) | Prompt templates and `Prompter` |
+| [Plugins](plugins.md) | Custom agent tools in Python: loading, the `register(api)` interface, risk classes |
 | [Frontend](frontend.md) | Next.js layers and data flows |
 | [API Reference](api-reference.md) | `/api` prefix, auth, async jobs, streaming, errors; the live schema is at `/docs` |
 | [Code Standards](code-standards.md) | Tooling, async, database access, error handling |

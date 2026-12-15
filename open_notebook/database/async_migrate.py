@@ -147,6 +147,10 @@ class AsyncMigrationManager:
             # sources batch: connectors, re-sync, chunk types
             AsyncMigration.from_file("open_notebook/database/migrations/50.surrealql"),
             AsyncMigration.from_file("open_notebook/database/migrations/51.surrealql"),
+            # agents batch: agents, research, MCP servers, webhooks
+            AsyncMigration.from_file("open_notebook/database/migrations/52.surrealql"),
+            AsyncMigration.from_file("open_notebook/database/migrations/53.surrealql"),
+            AsyncMigration.from_file("open_notebook/database/migrations/54.surrealql"),
         ]
         self.down_migrations = [
             AsyncMigration.from_file(
@@ -289,6 +293,16 @@ class AsyncMigrationManager:
             ),
             AsyncMigration.from_file(
                 "open_notebook/database/migrations/51_down.surrealql"
+            ),
+            # agents batch: agents, research, MCP servers, webhooks
+            AsyncMigration.from_file(
+                "open_notebook/database/migrations/52_down.surrealql"
+            ),
+            AsyncMigration.from_file(
+                "open_notebook/database/migrations/53_down.surrealql"
+            ),
+            AsyncMigration.from_file(
+                "open_notebook/database/migrations/54_down.surrealql"
             ),
         ]
         self.runner = AsyncMigrationRunner(

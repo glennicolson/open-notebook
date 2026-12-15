@@ -485,6 +485,12 @@ async def generate_podcast_command(
         logger.info(
             f"Successfully generated podcast episode: {episode.id} in {processing_time:.2f}s"
         )
+        from open_notebook.integrations.webhooks import emit_event
+
+        await emit_event(
+            "podcast.ready",
+            {"episode_id": str(episode.id), "name": getattr(episode, "name", None)},
+        )
 
         return PodcastGenerationOutput(
             success=True,

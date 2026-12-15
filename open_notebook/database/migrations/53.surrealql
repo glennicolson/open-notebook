@@ -1,0 +1,82 @@
+-- Migration 53: agents, tool approvals, flows and MCP servers (ADR-038)
+--
+-- agent            a custom agent: instructions, model, allowed tools and an
+--                  optional notebook scope. Shareable as JSON.
+-- agent_run        one agent conversation. `messages` holds the LangChain
+--                  message dicts; `status` is "awaiting_approval" while a
+--                  risky tool call waits for the person.
+-- agent_approval   one tool call that needs a yes or no before it runs.
+-- agent_flow       a saved sequence of steps (prompt -> tool -> prompt).
+-- mcp_server       an external MCP server the app may use as tools. Header
+--                  values are stored as credentials, never here.
+
+DEFINE TABLE IF NOT EXISTS agent SCHEMAFULL;
+DEFINE FIELD IF NOT EXISTS name ON TABLE agent TYPE string;
+DEFINE FIELD IF NOT EXISTS description ON TABLE agent TYPE option<string>;
+DEFINE FIELD IF NOT EXISTS instructions ON TABLE agent TYPE string DEFAULT "";
+DEFINE FIELD IF NOT EXISTS model_id ON TABLE agent TYPE option<string>;
+DEFINE FIELD IF NOT EXISTS allowed_tools ON TABLE agent TYPE array<string> DEFAULT [];
+DEFINE FIELD IF NOT EXISTS notebook_ids ON TABLE agent TYPE array<string> DEFAULT [];
+DEFINE FIELD IF NOT EXISTS max_steps ON TABLE agent TYPE int DEFAULT 8;
+DEFINE FIELD IF NOT EXISTS created_by ON TABLE agent TYPE option<string>;
+DEFINE FIELD IF NOT EXISTS created ON TABLE agent TYPE datetime DEFAULT time::now();
+DEFINE FIELD IF NOT EXISTS updated ON TABLE agent TYPE datetime DEFAULT time::now();
+
+DEFINE TABLE IF NOT EXISTS agent_run SCHEMAFULL;
+DEFINE FIELD IF NOT EXISTS agent ON TABLE agent_run TYPE option<record<agent>>;
+DEFINE FIELD IF NOT EXISTS notebook ON TABLE agent_run TYPE option<record<notebook>>;
+DEFINE FIELD IF NOT EXISTS title ON TABLE agent_run TYPE string DEFAULT "";
+DEFINE FIELD IF NOT EXISTS status ON TABLE agent_run TYPE string DEFAULT "idle";
+DEFINE FIELD IF NOT EXISTS messages ON TABLE agent_run FLEXIBLE TYPE array<object> DEFAULT [];
+DEFINE FIELD IF NOT EXISTS events ON TABLE agent_run FLEXIBLE TYPE array<object> DEFAULT [];
+DEFINE FIELD IF NOT EXISTS model_id ON TABLE agent_run TYPE option<string>;
+DEFINE FIELD IF NOT EXISTS error ON TABLE agent_run TYPE option<string>;
+DEFINE FIELD IF NOT EXISTS created_by ON TABLE agent_run TYPE option<string>;
+DEFINE FIELD IF NOT EXISTS created ON TABLE agent_run TYPE datetime DEFAULT time::now();
+DEFINE FIELD IF NOT EXISTS updated ON TABLE agent_run TYPE datetime DEFAULT time::now();
+DEFINE INDEX IF NOT EXISTS idx_agent_run_notebook ON TABLE agent_run COLUMNS notebook;
+
+DEFINE TABLE IF NOT EXISTS agent_approval SCHEMAFULL;
+DEFINE FIELD IF NOT EXISTS run ON TABLE agent_approval TYPE record<agent_run>;
+DEFINE FIELD IF NOT EXISTS tool_call_id ON TABLE agent_approval TYPE string;
+DEFINE FIELD IF NOT EXISTS tool ON TABLE agent_approval TYPE string;
+DEFINE FIELD IF NOT EXISTS risk ON TABLE agent_approval TYPE string;
+DEFINE FIELD IF NOT EXISTS args ON TABLE agent_approval FLEXIBLE TYPE object DEFAULT {};
+DEFINE FIELD IF NOT EXISTS summary ON TABLE agent_approval TYPE string DEFAULT "";
+DEFINE FIELD IF NOT EXISTS status ON TABLE agent_approval TYPE string DEFAULT "pending" ASSERT $value IN ["pending", "approved", "denied", "expired"];
+DEFINE FIELD IF NOT EXISTS decided_by ON TABLE agent_approval TYPE option<string>;
+DEFINE FIELD IF NOT EXISTS decided_at ON TABLE agent_approval TYPE option<datetime>;
+DEFINE FIELD IF NOT EXISTS created ON TABLE agent_approval TYPE datetime DEFAULT time::now();
+DEFINE INDEX IF NOT EXISTS idx_agent_approval_run ON TABLE agent_approval COLUMNS run;
+
+DEFINE TABLE IF NOT EXISTS agent_flow SCHEMAFULL;
+DEFINE FIELD IF NOT EXISTS name ON TABLE agent_flow TYPE string;
+DEFINE FIELD IF NOT EXISTS description ON TABLE agent_flow TYPE option<string>;
+DEFINE FIELD IF NOT EXISTS steps ON TABLE agent_flow FLEXIBLE TYPE array<object> DEFAULT [];
+DEFINE FIELD IF NOT EXISTS model_id ON TABLE agent_flow TYPE option<string>;
+DEFINE FIELD IF NOT EXISTS created_by ON TABLE agent_flow TYPE option<string>;
+DEFINE FIELD IF NOT EXISTS created ON TABLE agent_flow TYPE datetime DEFAULT time::now();
+DEFINE FIELD IF NOT EXISTS updated ON TABLE agent_flow TYPE datetime DEFAULT time::now();
+
+DEFINE TABLE IF NOT EXISTS mcp_server SCHEMAFULL;
+DEFINE FIELD IF NOT EXISTS name ON TABLE mcp_server TYPE string;
+DEFINE FIELD IF NOT EXISTS transport ON TABLE mcp_server TYPE string ASSERT $value IN ["stdio", "http", "sse"];
+DEFINE FIELD IF NOT EXISTS command ON TABLE mcp_server TYPE option<string>;
+DEFINE FIELD IF NOT EXISTS args ON TABLE mcp_server TYPE array<string> DEFAULT [];
+DEFINE FIELD IF NOT EXISTS url ON TABLE mcp_server TYPE option<string>;
+DEFINE FIELD IF NOT EXISTS header_names ON TABLE mcp_server TYPE array<string> DEFAULT [];
+DEFINE FIELD IF NOT EXISTS enabled ON TABLE mcp_server TYPE bool DEFAULT true;
+DEFINE FIELD IF NOT EXISTS tools ON TABLE mcp_server FLEXIBLE TYPE array<object> DEFAULT [];
+DEFINE FIELD IF NOT EXISTS enabled_tools ON TABLE mcp_server TYPE array<string> DEFAULT [];
+DEFINE FIELD IF NOT EXISTS last_error ON TABLE mcp_server TYPE option<string>;
+DEFINE FIELD IF NOT EXISTS last_listed_at ON TABLE mcp_server TYPE option<datetime>;
+DEFINE FIELD IF NOT EXISTS created_by ON TABLE mcp_server TYPE option<string>;
+DEFINE FIELD IF NOT EXISTS created ON TABLE mcp_server TYPE datetime DEFAULT time::now();
+DEFINE FIELD IF NOT EXISTS updated ON TABLE mcp_server TYPE datetime DEFAULT time::now();
+DEFINE INDEX IF NOT EXISTS idx_mcp_server_name ON TABLE mcp_server COLUMNS name UNIQUE;
+
+DEFINE EVENT IF NOT EXISTS agent_run_cleanup ON TABLE notebook WHEN $event = "DELETE" THEN {
+    LET $runs = (SELECT VALUE id FROM agent_run WHERE notebook = $before.id);
+    DELETE agent_approval WHERE $runs CONTAINS run;
+    DELETE agent_run WHERE notebook = $before.id;
+};

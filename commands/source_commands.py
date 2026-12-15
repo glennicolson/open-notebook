@@ -184,6 +184,16 @@ async def process_source_command(
             f"Successfully processed source: {processed_source.id} in {processing_time:.2f}s"
         )
         logger.info(f"Created {insights_created} insights, embedding {embed_status}")
+        from open_notebook.integrations.webhooks import emit_event
+
+        await emit_event(
+            "source.processed",
+            {
+                "source_id": str(processed_source.id),
+                "title": processed_source.title,
+                "notebook_ids": list(input_data.notebook_ids or []),
+            },
+        )
 
         return SourceProcessingOutput(
             success=True,

@@ -811,7 +811,16 @@ class Note(ObjectModel):
                 otherwise (either no content to embed, or submission failed)
         """
         # Call parent save (without embedding)
+        is_new = self.id is None
         await super().save()
+        if is_new and self.id:
+            from open_notebook.integrations.webhooks import emit_event
+
+            # Never raises: a webhook problem must not fail the save.
+            await emit_event(
+                "note.created",
+                {"note_id": str(self.id), "title": self.title, "type": self.note_type},
+            )
 
         # Submit embedding command (fire-and-forget) if note has content.
         # Unlike Source.vectorize()/add_insight() (explicit, dedicated calls

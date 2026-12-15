@@ -37,6 +37,7 @@ SCHEDULED_COMMANDS: Dict[str, tuple[str, str]] = {
     "briefing": ("run_briefing", "briefing_id"),
     "connector_sync": ("run_connector_sync", "sync_id"),
     "resync": ("resync_notebook", "notebook_id"),
+    "research": ("run_scheduled_research", "schedule_id"),
 }
 
 Dispatcher = Callable[[Dict[str, Any]], Awaitable[None]]

@@ -74,6 +74,10 @@ Variables read by the frontend (`API_URL`, `INTERNAL_API_URL`, `NEXT_PUBLIC_*`, 
 | `OPEN_NOTEBOOK_LOCAL_ONLY_ALLOWED_HOSTS` | none | API + Worker | Comma-separated host names that count as local even though their address is public, e.g. `llm.example.com`. A leading dot (`.example.internal`) covers the domain and everything under it |
 | `OPEN_NOTEBOOK_USAGE_TRACKING` | on | API + Worker | `false` (or `0`, `no`, `off`) stops recording model calls and outbound requests, and locks the recording switch on the Privacy page. The Usage page and the privacy ledger stay empty. Does not affect local-only mode |
 | `OPEN_NOTEBOOK_METRICS_ENABLED` | `false` | API | `true` serves Prometheus metrics at `GET /metrics` on the API port. Off: the path returns 404. Read at startup. See [Privacy → Metrics](privacy.md#metrics-for-prometheus) |
+| `OPEN_NOTEBOOK_WEBHOOKS_ALLOW_PRIVATE` | `false` | API + Worker | `true` lets webhooks call addresses on this machine or a private network (a local n8n or Home Assistant). Off, only public addresses are accepted. See [Webhooks](webhooks.md) |
+| `OPEN_NOTEBOOK_MCP_STDIO_COMMANDS` | none | API + Worker | Comma-separated program names (no paths) that local (stdio) MCP servers may start, e.g. `npx,uvx`. Empty: stdio servers are refused. See [Security](security.md#agents-tools-and-outgoing-requests) |
+| `OPEN_NOTEBOOK_PLUGINS` | none | API + Worker | Comma-separated names of plugins to load (entry points in the `open_notebook.plugins` group, or files in `OPEN_NOTEBOOK_PLUGINS_DIR`). Nothing is loaded unless listed. See [Plugins](../7-DEVELOPMENT/plugins.md) |
+| `OPEN_NOTEBOOK_PLUGINS_DIR` | none | API + Worker | Folder holding plugin files (`<name>.py` or `<name>/__init__.py`). Only the names listed in `OPEN_NOTEBOOK_PLUGINS` are imported from it |
 
 How long records are kept (90 days by default) is a setting on the Privacy page, not a variable.
 

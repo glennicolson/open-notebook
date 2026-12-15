@@ -163,6 +163,17 @@ async def generate_artifact_command(
             processing_time=time.time() - start_time,
             error_message=str(e),
         )
+    if artifact.status == "completed":
+        from open_notebook.integrations.webhooks import emit_event
+
+        await emit_event(
+            "artifact.ready",
+            {
+                "artifact_id": str(artifact.id),
+                "notebook_id": str(getattr(artifact, "notebook", "") or ""),
+                "title": getattr(artifact, "title", None),
+            },
+        )
     return GenerateArtifactOutput(
         success=artifact.status == "completed",
         artifact_id=input_data.artifact_id,

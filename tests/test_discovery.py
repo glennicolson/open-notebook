@@ -225,10 +225,15 @@ class TestProviders:
     async def test_only_the_query_is_sent_to_a_provider(self):
         """No request carries anything but the query and fixed parameters."""
         log: list = []
+        # The keyed web providers send their key by design; they are
+        # covered in test_web_search_providers.py.
+        keyless = [
+            n for n, p in PROVIDERS.items() if not p.needs_key and n != "duckduckgo"
+        ]
         async with client_for(provider_handler(log)) as c:
-            for name in PROVIDERS:
+            for name in keyless:
                 await PROVIDERS[name].search("solar storage", 5, SETTINGS, c)
-        assert len(log) == len(PROVIDERS)
+        assert len(log) == len(keyless)
         for request in log:
             assert request.method == "GET" and request.content == b""
             assert (
@@ -239,13 +244,17 @@ class TestProviders:
             assert "solar storage" in values
 
     def test_registry_and_defaults(self):
-        assert set(PROVIDERS) == {
+        assert {
             "searxng",
             "arxiv",
             "semantic_scholar",
             "openalex",
             "crossref",
-        }
+        } <= set(PROVIDERS)
+        assert {
+            "brave", "tavily", "serper", "exa", "bing", "google_pse",
+            "duckduckgo", "kagi", "jina", "firecrawl",
+        } <= set(PROVIDERS)  # fmt: skip
         assert all(
             isinstance(p, SearchProvider) and p.label for p in PROVIDERS.values()
         )

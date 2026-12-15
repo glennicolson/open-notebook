@@ -363,12 +363,24 @@ async def create_source(
 
         # Branch based on processing mode
         if source_data.async_processing:
-            return await _create_source_async_path(
+            response = await _create_source_async_path(
                 source_data, content_state, transformation_ids, file_path
             )
-        return await _create_source_sync_path(
-            source_data, content_state, transformation_ids
+        else:
+            response = await _create_source_sync_path(
+                source_data, content_state, transformation_ids
+            )
+        from open_notebook.integrations.webhooks import emit_event
+
+        await emit_event(
+            "source.added",
+            {
+                "source_id": str(response.id),
+                "notebook_ids": list(source_data.notebooks or []),
+                "title": response.title,
+            },
         )
+        return response
 
     except HTTPException:
         # Clean up uploaded file on HTTP exceptions if we created it
