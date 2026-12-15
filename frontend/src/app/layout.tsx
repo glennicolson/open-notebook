@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { headers } from "next/headers";
 import {
   Bricolage_Grotesque,
   Instrument_Sans,
@@ -15,6 +16,7 @@ import { themeScript } from "@/lib/theme-script";
 import { I18nProvider } from "@/components/providers/I18nProvider";
 import { ServiceWorkerRegistrar } from "@/components/pwa/ServiceWorkerRegistrar";
 import { InstallPrompt } from "@/components/pwa/InstallPrompt";
+import { nonceFromPolicy } from "@/lib/security-headers";
 
 const instrumentSans = Instrument_Sans({
   subsets: ["latin"],
@@ -64,15 +66,19 @@ export const viewport: Viewport = {
   ],
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  // The proxy gives every page a script nonce (src/proxy.ts); the inline
+  // theme script needs it to run. Reading the request makes every page
+  // render per request, which the nonce requires anyway.
+  const nonce = nonceFromPolicy((await headers()).get("content-security-policy"));
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+        <script nonce={nonce} dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
       <body
         className={`${instrumentSans.variable} ${bricolageGrotesque.variable} ${splineSansMono.variable} font-sans`}

@@ -54,7 +54,10 @@ import {
   Library,
   Brain,
   MessageSquareText,
+  UserCircle,
+  Users,
 } from 'lucide-react'
+import { useAccountRole } from '@/lib/hooks/use-accounts'
 
 export const getNavigation = (t: TFunction) => [
   {
@@ -94,6 +97,8 @@ export const getNavigation = (t: TFunction) => [
       { name: t('sourcesBatch.navLabel'), href: '/settings/connectors', icon: Plug, iconClass: undefined },
       { name: t('chatFeatures.memory.navLabel'), href: '/settings/memory', icon: Brain, iconClass: undefined },
       { name: t('chatFeatures.notebookSettings.navLabel'), href: '/settings/chat', icon: MessageSquareText, iconClass: undefined },
+      { name: t('accounts.navAccount'), href: '/settings/account', icon: UserCircle, iconClass: undefined, accountsOnly: true },
+      { name: t('accounts.navUsers'), href: '/settings/users', icon: Users, iconClass: undefined, adminOnly: true },
       { name: t('usage.navLabel'), href: '/usage', icon: Activity, iconClass: undefined },
       { name: t('privacy.navLabel'), href: '/privacy', icon: ShieldCheck, iconClass: undefined },
       { name: t('navigation.advanced'), href: '/advanced', icon: Wrench, iconClass: undefined },
@@ -116,7 +121,14 @@ type CreateTarget = 'source' | 'notebook' | 'podcast'
 
 export function AppSidebar() {
   const { t } = useTranslation()
-  const navigation = getNavigation(t)
+  const { multiUser, isAdmin, canWrite } = useAccountRole()
+  // Account pages exist with accounts in the database; Users only for admins.
+  const navigation = getNavigation(t).map((section) => ({
+    ...section,
+    items: section.items.filter(
+      (item) => !(('adminOnly' in item && !isAdmin) || ('accountsOnly' in item && !multiUser))
+    ),
+  }))
   const pathname = usePathname()
   const { logout } = useAuth()
   const { isCollapsed, toggleCollapse } = useSidebarStore()
@@ -204,6 +216,8 @@ export function AppSidebar() {
             isCollapsed ? 'px-2' : 'px-3'
           )}
         >
+          {/* Viewers can only read: nothing to create. */}
+          {canWrite && (
           <div
             className={cn(
               'mb-4',
@@ -280,6 +294,7 @@ export function AppSidebar() {
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
+          )}
 
           {navigation.map((section, index) => (
             <div key={section.title}>

@@ -1,18 +1,33 @@
 import re
 from typing import List, Optional
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import FileResponse
 from loguru import logger
 from pydantic import BaseModel
 
+from api.permissions import (
+    NB_EDITOR,
+    NB_VIEWER,
+    Principal,
+    accessible_notebook_ids,
+    caller,
+    get_principal,
+    require_episode_role,
+    require_notebook_role,
+)
 from api.podcast_service import (
     PodcastGenerationRequest,
     PodcastGenerationResponse,
     PodcastService,
 )
+from api.routers._chat_shared import has_accounts
 from open_notebook.ai.models import Model
-from open_notebook.exceptions import NotFoundError, OpenNotebookError
+from open_notebook.exceptions import (
+    NotFoundError,
+    OpenNotebookError,
+    PermissionDeniedError,
+)
 from open_notebook.podcasts.audio_paths import resolve_contained_audio_path
 from open_notebook.podcasts.models import PodcastEpisode
 
@@ -113,6 +128,36 @@ def _delete_episode_audio(episode: PodcastEpisode, episode_id: str) -> None:
             logger.warning(f"Failed to delete audio file {audio_path}: {e}")
 
 
+async def _require_generate(principal: Principal, notebook_id: Optional[str]) -> None:
+    """Editors of the notebook generate from it; an episode without a notebook
+    is reachable by admins only, so only an admin generates one."""
+    principal = caller(principal)
+    if notebook_id:
+        await require_notebook_role(principal, notebook_id, NB_EDITOR)
+        return
+    if not principal.is_admin or principal.notebook_ids is not None:
+        raise PermissionDeniedError(
+            "Only an admin can make an episode that is not from a notebook."
+        )
+
+
+def _episode_visible(episode: PodcastEpisode, allowed: Optional[set]) -> bool:
+    if allowed is None:
+        return True
+    return bool(episode.notebook) and str(episode.notebook) in allowed
+
+
+async def _get_episode_as(
+    principal: Principal, episode_id: str, needed: str
+) -> PodcastEpisode:
+    try:
+        if has_accounts(principal):
+            await require_episode_role(principal, episode_id, needed)
+    except NotFoundError:
+        raise HTTPException(status_code=404, detail="Episode not found")
+    return await PodcastService.get_episode(episode_id)
+
+
 class PodcastEpisodeResponse(BaseModel):
     id: str
     name: str
@@ -129,11 +174,14 @@ class PodcastEpisodeResponse(BaseModel):
 
 
 @router.post("/podcasts/generate", response_model=PodcastGenerationResponse)
-async def generate_podcast(request: PodcastGenerationRequest):
+async def generate_podcast(
+    request: PodcastGenerationRequest, principal: Principal = Depends(get_principal)
+):
     """
     Generate a podcast episode using Episode Profiles.
     Returns immediately with job ID for status tracking.
     """
+    await _require_generate(principal, request.notebook_id)
     try:
         job_id = await PodcastService.submit_generation_job(
             episode_profile_name=request.episode_profile,
@@ -183,10 +231,16 @@ async def get_podcast_job_status(job_id: str):
 
 
 @router.get("/podcasts/episodes", response_model=List[PodcastEpisodeResponse])
-async def list_podcast_episodes():
-    """List all podcast episodes"""
+async def list_podcast_episodes(principal: Principal = Depends(get_principal)):
+    """List the podcast episodes the caller can reach (through their notebook;
+    episodes without one: admins only)."""
     try:
-        episodes = await PodcastService.list_episodes()
+        allowed = await accessible_notebook_ids(caller(principal))
+        episodes = [
+            episode
+            for episode in await PodcastService.list_episodes()
+            if _episode_visible(episode, allowed)
+        ]
 
         # Batch-fetch job status for every episode with a command in one
         # query instead of one round trip per episode (see
@@ -266,10 +320,12 @@ async def list_podcast_episodes():
 
 
 @router.get("/podcasts/episodes/{episode_id}", response_model=PodcastEpisodeResponse)
-async def get_podcast_episode(episode_id: str):
+async def get_podcast_episode(
+    episode_id: str, principal: Principal = Depends(get_principal)
+):
     """Get a specific podcast episode"""
     try:
-        episode = await PodcastService.get_episode(episode_id)
+        episode = await _get_episode_as(principal, episode_id, NB_VIEWER)
 
         # Get job status and error message if available
         job_status = None
@@ -325,10 +381,12 @@ async def get_podcast_episode(episode_id: str):
 
 
 @router.get("/podcasts/episodes/{episode_id}/audio")
-async def stream_podcast_episode_audio(episode_id: str):
+async def stream_podcast_episode_audio(
+    episode_id: str, principal: Principal = Depends(get_principal)
+):
     """Stream the audio file associated with a podcast episode"""
     try:
-        episode = await PodcastService.get_episode(episode_id)
+        episode = await _get_episode_as(principal, episode_id, NB_VIEWER)
     except HTTPException:
         raise
     except OpenNotebookError:
@@ -359,10 +417,12 @@ async def stream_podcast_episode_audio(episode_id: str):
 
 
 @router.post("/podcasts/episodes/{episode_id}/retry")
-async def retry_podcast_episode(episode_id: str):
+async def retry_podcast_episode(
+    episode_id: str, principal: Principal = Depends(get_principal)
+):
     """Retry a failed podcast episode by deleting it and submitting a new job"""
     try:
-        episode = await PodcastService.get_episode(episode_id)
+        episode = await _get_episode_as(principal, episode_id, NB_EDITOR)
 
         # Validate episode is in a failed state
         detail = await episode.get_job_detail()
@@ -391,6 +451,9 @@ async def retry_podcast_episode(episode_id: str):
             speaker_profile_name=sp_profile_name,
             episode_name=episode_name,
             content=content,
+            # Keep the notebook, so the new episode stays in the same
+            # notebook's feed and under the same people's access.
+            notebook_id=str(episode.notebook) if episode.notebook else None,
         )
 
         # The new job is already queued, so a failed cleanup must not turn
@@ -413,11 +476,13 @@ async def retry_podcast_episode(episode_id: str):
 
 
 @router.delete("/podcasts/episodes/{episode_id}")
-async def delete_podcast_episode(episode_id: str):
+async def delete_podcast_episode(
+    episode_id: str, principal: Principal = Depends(get_principal)
+):
     """Delete a podcast episode and its associated audio file"""
     try:
         # Get the episode first to check if it exists and get the audio file path
-        episode = await PodcastService.get_episode(episode_id)
+        episode = await _get_episode_as(principal, episode_id, NB_EDITOR)
 
         # Delete the physical audio file if it exists
         _delete_episode_audio(episode, episode_id)

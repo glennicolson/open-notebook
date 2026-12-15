@@ -2,10 +2,12 @@
 
 from typing import Any, Dict, List, Literal, Optional
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from loguru import logger
 from pydantic import BaseModel, Field
 
+from api import audit
+from api.principal import Principal, require_admin, require_interactive_admin
 from api.routers._usage_shared import MAX_PAGE_SIZE, resolve_range
 from api.routers.usage import UsageEvent
 from open_notebook.exceptions import OpenNotebookError
@@ -81,17 +83,38 @@ async def get_privacy_status() -> Dict[str, Any]:
 
 
 @router.put("/privacy/settings", response_model=PrivacyStatusResponse)
-async def update_privacy_settings(update: PrivacySettingsUpdate) -> Dict[str, Any]:
-    """Change local-only mode, usage recording or retention.
+async def update_privacy_settings(
+    update: PrivacySettingsUpdate,
+    request: Request,
+    principal: Principal = Depends(require_interactive_admin),
+) -> Dict[str, Any]:
+    """Change local-only mode, usage recording or retention (admins only).
 
     Returns 422 when the environment overrides the setting being changed.
     """
     try:
-        return await privacy_settings.update_privacy_settings(
+        result = await privacy_settings.update_privacy_settings(
             local_only_mode=update.local_only_mode,
             recording_enabled=update.recording_enabled,
             retention_days=update.retention_days,
         )
+        changed = {
+            key: value
+            for key, value in {
+                "local_only_mode": update.local_only_mode,
+                "recording_enabled": update.recording_enabled,
+                "retention_days": update.retention_days,
+            }.items()
+            if value is not None
+        }
+        await audit.record(
+            "privacy.changed",
+            request=request,
+            principal=principal,
+            target="privacy",
+            detail=changed,
+        )
+        return result
     except HTTPException:
         raise
     except OpenNotebookError:
@@ -101,7 +124,11 @@ async def update_privacy_settings(update: PrivacySettingsUpdate) -> Dict[str, An
         raise HTTPException(status_code=500, detail="Error updating privacy settings")
 
 
-@router.get("/privacy/summary", response_model=PrivacySummaryResponse)
+@router.get(
+    "/privacy/summary",
+    response_model=PrivacySummaryResponse,
+    dependencies=[Depends(require_admin)],
+)
 async def get_privacy_summary(
     days: int = Query(30, ge=1, le=3650, description="Look-back window in days"),
 ) -> Dict[str, Any]:
@@ -118,7 +145,11 @@ async def get_privacy_summary(
         raise HTTPException(status_code=500, detail="Error building privacy summary")
 
 
-@router.get("/privacy/ledger", response_model=PrivacyLedgerResponse)
+@router.get(
+    "/privacy/ledger",
+    response_model=PrivacyLedgerResponse,
+    dependencies=[Depends(require_admin)],
+)
 async def list_privacy_ledger(
     destination: Literal["all", "local", "external"] = Query("all"),
     provider: Optional[str] = Query(None),

@@ -1,0 +1,28 @@
+-- Back to one shared login: the first admin (by creation) becomes it, with
+-- its passkeys and recovery codes. Other users, their passkeys and every
+-- access key are removed; everyone signs in again.
+LET $admin = (SELECT * FROM user WHERE role = "admin" AND password_hash != NONE AND disabled = false ORDER BY created ASC LIMIT 1)[0];
+IF $admin != NONE {
+    UPSERT auth_login:main SET username = $admin.username, password_hash = $admin.password_hash;
+    DELETE auth_passkey WHERE user != $admin.id;
+    DELETE auth_recovery_code WHERE user != $admin.id;
+} ELSE {
+    DELETE auth_passkey;
+    DELETE auth_recovery_code;
+};
+DELETE auth_session;
+DELETE auth_challenge;
+REMOVE EVENT IF EXISTS user_cleanup ON TABLE user;
+UPDATE auth_passkey UNSET user;
+UPDATE auth_recovery_code UNSET user;
+REMOVE TABLE IF EXISTS access_key;
+REMOVE FIELD IF EXISTS user ON auth_passkey;
+REMOVE INDEX IF EXISTS idx_auth_passkey_user ON auth_passkey;
+REMOVE FIELD IF EXISTS user ON auth_recovery_code;
+REMOVE INDEX IF EXISTS idx_auth_recovery_code_user ON auth_recovery_code;
+REMOVE FIELD IF EXISTS user ON auth_challenge;
+REMOVE INDEX IF EXISTS idx_auth_session_user ON auth_session;
+REMOVE FIELD IF EXISTS user ON auth_session;
+REMOVE FIELD IF EXISTS method ON auth_session;
+REMOVE FIELD IF EXISTS client ON auth_session;
+REMOVE TABLE IF EXISTS user;

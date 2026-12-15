@@ -1,5 +1,6 @@
 import type { TranslationShape } from '../en-US';
 import { voice } from './voice';
+import { accounts } from './accounts';
 
 export const jaJP = {
   common: {
@@ -2808,4 +2809,5 @@ export const jaJP = {
       unsetHint: "未設定 — 文章は検索結果の順序のままです（チャットが求めた場合はツールモデルで採点します）",
     },
   },
+  accounts,
 } satisfies TranslationShape;

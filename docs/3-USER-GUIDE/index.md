@@ -54,6 +54,7 @@ What each feature needs:
 | [Voice, Mobile and Quick Capture](voice-and-mobile.md) | Dictation, spoken answers, voice mode, Ask the hosts, meeting recorder, installing the app, sharing to it |
 | [Subscribe in a Podcast App](podcast-feed.md) | The private podcast feed, replacing and turning off its link |
 | [Working Across Notebooks](working-across-notebooks.md) | Tags, collections, Library chat over several notebooks, merging notebooks |
+| [Accounts, Sharing and Access Keys](accounts-and-sharing.md) | Your account, people and roles, sharing notebooks, read-only links, access keys for agents |
 | [Moving Notebooks In and Out](portable-notebooks.md) | Exporting a notebook as a zip, importing bundles and files from other tools |
 | [Apps and Integrations](apps-and-integrations.md) | AI assistants over MCP, the browser, Obsidian, Emacs, desktop and mobile apps, website chat widgets, the Telegram bot, sharing prompts as bundles |
 

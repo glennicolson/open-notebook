@@ -1,5 +1,6 @@
 import type { TranslationShape } from '../en-US';
 import { voice } from './voice';
+import { accounts } from './accounts';
 
 export const ptBR = {
   common: {
@@ -2808,4 +2809,5 @@ export const ptBR = {
       unsetHint: "Não definido — os trechos mantêm a ordem da busca (ou são pontuados pelo modelo de ferramentas, se o chat pedir)",
     },
   },
+  accounts,
 } satisfies TranslationShape;

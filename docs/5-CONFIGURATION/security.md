@@ -74,7 +74,7 @@ Values that are not encrypted at all (from versions before credential encryption
 
 ## Password Protection
 
-Open Notebook has one shared login. There are two ways to set it:
+Open Notebook has user accounts with roles ([below](#accounts-and-roles)). The first account, the admin, is created in one of two ways:
 
 | | Where the password is kept | How you set it |
 |---|---|---|
@@ -117,9 +117,9 @@ It asks for the username and the password (typed twice, not shown). The password
 
 What to know:
 
-- It is still **one shared login**, not an account per person: everyone who signs in sees the same notebooks.
+- The stored login is the first admin account. Add more people in Settings → Users ([Accounts and roles](#accounts-and-roles)).
 - The username ignores case and surrounding spaces. A wrong username and a wrong password get the same answer and both count toward the [lockout](#failed-login-lockout).
-- **The password is not a bearer token.** The server cannot compare a value it does not have, so `Authorization: Bearer <password>` is always refused with a stored login. Scripts sign in at `POST /api/auth/login` and send the session token. The [MCP server](mcp-integration.md) sends the bare password, so it needs a configured password instead.
+- **The password is not a bearer token.** The server cannot compare a value it does not have, so `Authorization: Bearer <password>` is always refused with a stored login. Scripts sign in at `POST /api/auth/login` and send the session token. The [MCP server](mcp-integration.md) works with an [access key](#access-keys) instead.
 - A change made from the terminal reaches a running API within about 15 seconds.
 - [Backups](backup-restore.md) contain the hash, not the password. Restoring a backup keeps the login the installation has now; an installation without one takes the backup's.
 - If the database cannot be reached, the API answers `503` rather than letting requests through.
@@ -142,19 +142,19 @@ A stored login can ask for a **passkey** after the password: Touch ID or Face ID
 **Lost every passkey and the codes?** From a terminal on the server:
 
 ```bash
-make login-passkeys-off
+make login-passkeys-off USERNAME=name
 # Docker
-docker compose exec open_notebook uv run python scripts/login.py passkeys-off
+docker compose exec open_notebook uv run python scripts/login.py passkeys-off --username name
 ```
 
-That removes all passkeys and recovery codes and signs everyone out; the password then signs in alone again. `make login-status` lists the passkeys.
+That removes that account's passkeys, authenticator app and recovery codes and signs it out everywhere; the password then signs in alone again. `make login-status` lists the passkeys.
 
 What to know:
 
 - The server stores a public key per passkey and hashes of the recovery codes. Neither can be used to sign in. [Backups](backup-restore.md) contain the same, and a restore keeps the passkeys the installation has now.
 - A wrong passkey answer or recovery code counts toward the [lockout](#failed-login-lockout), like a wrong password.
 - Passkeys belong to the stored login. A password in the configuration (below) takes precedence over it and is not asked for a passkey.
-- Scripts that sign in at `POST /api/auth/login` with the password get no session once a passkey exists. Use the configured password for automation.
+- Scripts that sign in at `POST /api/auth/login` with the password get no session once a passkey exists. Use an [access key](#access-keys) for automation.
 
 Design and rationale: [ADR-026](../7-DEVELOPMENT/decisions/ADR-026-passkeys-as-second-step.md).
 
@@ -194,6 +194,67 @@ OPEN_NOTEBOOK_PASSWORD=<generated-password>
 
 Anyone with access to that browser profile can read the stored token and use the app until the session expires or is signed out, but they do not learn the password. Don't log in from shared machines. A browser that logged in with a version before login sessions has the password removed from its storage on the first page load after the upgrade, and asks you to sign in once more.
 
+### Accounts and roles
+
+Each person can have their own account. The stored login from before this version became the first **admin**, with its passkeys and recovery codes; signing in is unchanged.
+
+| Role | Can |
+|---|---|
+| **Admin** | Everything: every notebook, users, settings, models, credentials, backups and restore, the privacy switch, the audit log, single sign-on |
+| **Editor** | Create notebooks; change those they own or that are shared with them as editor; read those shared with them as viewer |
+| **Viewer** | Read the notebooks shared with them, and chat with them; create nothing |
+
+**Adding a person.** Settings → Users → *Add a person*: a username, a role, optionally a name and e-mail. The app shows a **setup link with a one-time code**, valid for 7 days. Send it to them yourself; they open it, choose a password, and are signed in. *Reset password* makes a new code the same way, and the old password stops working at once. *Disable* and *Sign out* end their sessions; *Delete* asks who gets their notebooks.
+
+**Sharing a notebook.** In the notebook, *Share*: add people as viewer or editor, or give the notebook to someone else (you stay an editor). Only the owner and admins can share. A notebook that is not shared is visible to its owner and to admins only. Chats are personal: nobody else sees your chat sessions, even in a shared notebook.
+
+**From a terminal**: `make login` creates an admin or resets an admin's password; `uv run python scripts/login.py passkeys-off --username NAME` removes one account's passkeys, app and recovery codes; `make login-status` lists the accounts.
+
+A password in the configuration (`OPEN_NOTEBOOK_PASSWORD`) is still one admin without an account row; it takes precedence, and with it nobody else can sign in. Remove it to use accounts.
+
+### Access keys
+
+An **access key** lets a script or an AI agent (the [MCP server](mcp-integration.md)) use the API as you, without your password. Make one on the Account page under *Access keys*: a name, what it may do, optionally which notebooks and when it expires, and your current password. The key (`onk_…`) is shown **once**; the server keeps only a hash.
+
+```bash
+curl -H "Authorization: Bearer onk_..." http://localhost:5055/api/notebooks
+```
+
+- **Scopes**: `read`, `write`, `admin`, never more than your role allows. If your role is lowered or your account disabled, your keys follow at once.
+- A key limited to notebooks sees only those (and nothing outside notebooks that would show others).
+- A key can never manage accounts, keys, passkeys, sessions or single sign-on, read or change credentials, make or restore backups, or share. Those need you, signed in.
+- The Account page shows when each key was last used. *Revoke* ends it at once. Admins see every key in Settings → Users.
+
+### Read-only share links
+
+Editors can make a **read-only link** to a notebook, to one Studio artifact, or to a snapshot of a chat (*Share* → *Links*, or *Share link* on an artifact). Anyone with the link can read what it shows without signing in: notes, source titles and their web links, finished Studio artifacts, or the chat messages. It never shows source text or files, other notebooks, settings or credentials.
+
+- Links are off until someone makes one. Each can expire, and *Revoke* stops it at once. The link is shown once; the server keeps a hash.
+- The page tells search engines not to index it, is not cached, and sends no referrer.
+- Requests to links are limited per address: `OPEN_NOTEBOOK_SHARE_RATE_LIMIT` per minute (default 60).
+- Anyone who gets the link can read it and pass it on: share it like a password, and revoke it when it is no longer needed.
+
+### Authenticator app
+
+Instead of, or as well as, a passkey, an account can ask for a six-digit code from an authenticator app (any TOTP app). Account page → *Authenticator app*: enter your password, scan the QR code, type a code to confirm. The first second step comes with ten recovery codes and signs your other devices out. Each code works once. The secret is encrypted with `OPEN_NOTEBOOK_ENCRYPTION_KEY`, so it needs a private key (not the public placeholder).
+
+### Single sign-on (OpenID Connect)
+
+Off unless an admin sets it up in Settings → Users → *Single sign-on*. Register Open Notebook with your provider (Microsoft Entra ID, Google Workspace, Okta, Keycloak, Authentik …) as a web application with the redirect address shown on that page (`https://<your address>/auth/oidc/callback`), then enter the issuer, client id and client secret. The secret is stored encrypted.
+
+- **Who may sign in**: allowed e-mail domains and addresses (empty means anyone the provider signs in). People are matched to an existing account by a verified e-mail address; with *Create accounts* on, new people get an account with the default role (viewer unless you choose editor).
+- The sign-in uses PKCE, `state` and `nonce`, and checks the ID token's signature, issuer, audience and expiry.
+- An account with a passkey or an authenticator app still answers that step after the provider.
+- The issuer must be `https://`.
+
+### Audit log
+
+Admins see an **audit log** in Settings → Users → *Audit log*: sign-ins and failed ones, sign-outs, password and second-step changes, users and roles, sharing and share links, access keys, credentials, backups and restores, the privacy switch and settings. Each entry has the time, who (and through which key), what, the result and the client address, never a password, token, key or code. Filter it and export CSV. Entries are kept 365 days by default; change it there (7 to 3650 days).
+
+### API rate limit
+
+Every signed-in session and access key may make `OPEN_NOTEBOOK_API_RATE_LIMIT` requests a minute (default 600) with bursts of `OPEN_NOTEBOOK_API_RATE_BURST` (default 120); beyond that the API answers `429` with `Retry-After`. `0` switches the limit off. The counts are in memory, per API process. Without a login nothing is limited.
+
 ### Login sessions
 
 | | |
@@ -219,13 +280,15 @@ The count is per address as the API sees it. The API server (uvicorn) takes the 
 
 `OPEN_NOTEBOOK_TRUST_FORWARDED_FOR=true` additionally reads the right-most `X-Forwarded-For` entry when the API is reached from another address (a proxy on another host). Leave it off otherwise.
 
-The counters are kept in memory and reset when the API restarts.
+The counters are also written to the database (`auth_lockout`, keyed by a hash of the address), so restarting the API does not reset a lockout.
 
 ### How the API checks it
 
 Every request must send `Authorization: Bearer <token>`, where the token is one of:
 
-**A session token (recommended).** Log in once, then reuse the token:
+**An [access key](#access-keys)** (`onk_…`), for scripts and agents.
+
+**A session token.** Log in once, then reuse the token:
 
 ```bash
 TOKEN=$(curl -s -X POST http://localhost:5055/api/auth/login \
@@ -257,6 +320,8 @@ These paths work without a password:
 | `/docs`, `/redoc`, `/openapi.json` | API documentation |
 | `/api/auth/status` | Tells the UI whether a password is required |
 | `/api/auth/login` | Exchanges the password for a session token |
+| `/api/auth/setup-account`, `/api/auth/login/*`, `/api/auth/oidc/start`, `/api/auth/oidc/callback` | Account setup with a one-time code, the second step, single sign-on |
+| `/api/shared/onl_…` | [Read-only share links](#read-only-share-links) |
 | `/api/config` | Version, update check and database status |
 
 ### API client examples
@@ -373,7 +438,7 @@ Check that the old password is refused afterwards (`curl -u root:root ... /sql` 
 
 ### Security headers
 
-Every page is sent with `Content-Security-Policy: frame-ancestors 'none'` and `X-Frame-Options: DENY` (no other site can frame the app), `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin` and a `Permissions-Policy` that turns off the camera, location, payment and USB, and allows the microphone for the app's own pages only (`microphone=(self)`, for dictation, voice mode and the recorder; never for frames from other sites). Taking a photo in Quick capture uses the phone's file picker with the camera, which the policy does not govern, so the camera stays off. Neither the page server nor the API names its software (`X-Powered-By`, `Server`). There is no script policy: the pages stream inline scripts, which a policy could only allow with a per-request nonce.
+Every page is sent with `Content-Security-Policy: frame-ancestors 'none'` and `X-Frame-Options: DENY` (no other site can frame the app), `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin` and a `Permissions-Policy` that turns off the camera, microphone, location, payment and USB. Neither the page server nor the API names its software (`X-Powered-By`, `Server`). The web app also sends a script policy, `script-src 'self' 'nonce-…' 'strict-dynamic'`, with a new nonce for every page: a script injected into a page does not run. The policy is set by the frontend's proxy (`frontend/src/proxy.ts`); a reverse proxy that adds its own `Content-Security-Policy` must not replace it.
 
 ### Installed app and service worker
 
@@ -493,17 +558,16 @@ The key sits in the page source of the website that embeds it, so anyone can cop
 
 | Area | Current behavior |
 |------|------------------|
-| Users | One shared login, no accounts or roles |
+| Users | Accounts with roles admin, editor and viewer, notebooks shared per person; no groups or teams |
 | Password in transit | Sent in the login request (and on every request by clients that still use it as the bearer token): use HTTPS |
 | Session token in the browser | Stored in `localStorage` until Sign Out or expiry; readable by anyone with access to that browser profile |
-| Sessions | One shared login, so sessions are not tied to a person; no list of active sessions in the UI |
-| Second step | Passkeys only, for the stored login only, and only at `https` or `localhost` addresses; no authenticator-app codes |
+| Sessions | Per account, listed on the Account page; an admin can sign a user out |
+| Second step | Passkeys (only at `https` or `localhost` addresses) or an authenticator app, per account; not for the login in the configuration |
 | Stored login | The hash is in the database and in backups: protect both, and choose a password that is not guessable offline |
-| Rate limiting, lockout | Failed logins only, per client address, in memory; chat widgets have their own limits ([Apps, widgets and bots](#apps-widgets-and-bots)) |
+| Rate limiting, lockout | Failed logins per client address, kept in the database; signed-in callers per session or key, in memory per API process; chat widgets have their own limits ([Apps, widgets and bots](#apps-widgets-and-bots)) |
 | Stolen session | Lasts at most 30 days. It cannot change the login or passkeys, restore a backup, or send a saved provider key to a new address without the password or the key itself; it can still read and change notebooks and use the stored credentials through the app |
-| Audit log | None |
-
-For single sign-on, per-user access or rate limiting, put an authenticating proxy or API gateway in front of Open Notebook.
+| Audit log | In the database, readable by admins; someone with database access can still change it |
+| Single sign-on | OpenID Connect only (no SAML), one provider |
 
 ---
 

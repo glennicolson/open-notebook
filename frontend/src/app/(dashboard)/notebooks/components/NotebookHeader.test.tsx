@@ -18,6 +18,10 @@ vi.mock('@/components/notebooks/NotebookExtraActions', () => ({
   NotebookExtraActionsMenu: () => null,
 }))
 
+vi.mock('@/components/accounts/ShareDialog', () => ({
+  ShareButton: () => null,
+}))
+
 vi.mock('@/components/tags/TagChips', () => ({
   ItemTagChips: () => null,
 }))

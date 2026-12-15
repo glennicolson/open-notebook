@@ -1,8 +1,15 @@
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from loguru import logger
 
 from api.command_service import CommandService
 from api.models import EmbedRequest, EmbedResponse
+from api.permissions import (
+    NB_EDITOR,
+    Principal,
+    get_principal,
+    require_note_role,
+    require_source_role,
+)
 from open_notebook.ai.models import model_manager
 from open_notebook.domain.notebook import Note, Source
 from open_notebook.exceptions import (
@@ -14,8 +21,10 @@ router = APIRouter()
 
 
 @router.post("/embed", response_model=EmbedResponse)
-async def embed_content(embed_request: EmbedRequest):
-    """Embed content for vector search."""
+async def embed_content(
+    embed_request: EmbedRequest, principal: Principal = Depends(get_principal)
+):
+    """Embed content for vector search. Needs editor on the item."""
     try:
         # Check if embedding model is available
         if not await model_manager.get_embedding_model():
@@ -32,6 +41,10 @@ async def embed_content(embed_request: EmbedRequest):
             raise HTTPException(
                 status_code=400, detail="Item type must be either 'source' or 'note'"
             )
+        if item_type == "source":
+            await require_source_role(principal, item_id, NB_EDITOR)
+        else:
+            await require_note_role(principal, item_id, NB_EDITOR)
 
         # Branch based on processing mode
         if embed_request.async_processing:

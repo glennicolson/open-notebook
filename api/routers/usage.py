@@ -5,10 +5,11 @@ Everything served here was recorded locally in the ``usage_event`` table.
 
 from typing import Any, Dict, List, Optional
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from loguru import logger
 from pydantic import BaseModel
 
+from api.principal import require_admin
 from api.routers._usage_shared import MAX_PAGE_SIZE, resolve_range
 from open_notebook.exceptions import OpenNotebookError
 from open_notebook.observability import store
@@ -80,7 +81,11 @@ class UsageEventsResponse(BaseModel):
     offset: int
 
 
-@router.get("/usage/summary", response_model=UsageSummaryResponse)
+@router.get(
+    "/usage/summary",
+    response_model=UsageSummaryResponse,
+    dependencies=[Depends(require_admin)],
+)
 async def get_usage_summary(
     start: Optional[str] = Query(None, description="ISO date or date-time (UTC)"),
     end: Optional[str] = Query(None, description="ISO date (inclusive) or date-time"),
@@ -101,7 +106,11 @@ async def get_usage_summary(
         raise HTTPException(status_code=500, detail="Error building usage summary")
 
 
-@router.get("/usage/events", response_model=UsageEventsResponse)
+@router.get(
+    "/usage/events",
+    response_model=UsageEventsResponse,
+    dependencies=[Depends(require_admin)],
+)
 async def list_usage_events(
     start: Optional[str] = Query(None),
     end: Optional[str] = Query(None),

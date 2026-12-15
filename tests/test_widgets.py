@@ -187,9 +187,7 @@ def test_public_paths_are_the_only_login_exemptions(client):
 def test_management_needs_the_login(client):
     from api.auth_login import SOURCE_DATABASE, LoginConfig
 
-    on = LoginConfig(
-        source=SOURCE_DATABASE, username="t", password_hash="x", session_secret="s"
-    )
+    on = LoginConfig(source=SOURCE_DATABASE, session_secret="s", users=1)
     with patch("api.auth.get_login_config", AsyncMock(return_value=on)):
         assert client.get("/api/widgets").status_code == 401
         # The public chat does not ask for the login, only for a widget key.

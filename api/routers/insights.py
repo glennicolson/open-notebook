@@ -1,7 +1,18 @@
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from loguru import logger
 
 from api.models import NoteResponse, SaveAsNoteRequest, SourceInsightResponse
+from api.permissions import (
+    NB_EDITOR,
+    NB_VIEWER,
+    Principal,
+    caller,
+    get_principal,
+    require_can_create,
+    require_notebook_role,
+    require_source_role,
+    set_owner,
+)
 from open_notebook.domain.notebook import SourceInsight
 from open_notebook.exceptions import (
     InvalidInputError,
@@ -13,7 +24,7 @@ router = APIRouter()
 
 
 @router.get("/insights/{insight_id}", response_model=SourceInsightResponse)
-async def get_insight(insight_id: str):
+async def get_insight(insight_id: str, principal: Principal = Depends(get_principal)):
     """Get a specific insight by ID."""
     try:
         insight = await SourceInsight.get(insight_id)
@@ -22,6 +33,8 @@ async def get_insight(insight_id: str):
 
         # Get source ID from the insight relationship
         source = await insight.get_source()
+        # An insight is read and changed through its source (ADR-029).
+        await require_source_role(principal, source.id or "", NB_VIEWER)
 
         return SourceInsightResponse(
             id=insight.id or "",
@@ -41,12 +54,16 @@ async def get_insight(insight_id: str):
 
 
 @router.delete("/insights/{insight_id}")
-async def delete_insight(insight_id: str):
+async def delete_insight(
+    insight_id: str, principal: Principal = Depends(get_principal)
+):
     """Delete a specific insight."""
     try:
         insight = await SourceInsight.get(insight_id)
         if not insight:
             raise HTTPException(status_code=404, detail="Insight not found")
+        source = await insight.get_source()
+        await require_source_role(principal, source.id or "", NB_EDITOR)
 
         await insight.delete()
 
@@ -61,15 +78,28 @@ async def delete_insight(insight_id: str):
 
 
 @router.post("/insights/{insight_id}/save-as-note", response_model=NoteResponse)
-async def save_insight_as_note(insight_id: str, request: SaveAsNoteRequest):
+async def save_insight_as_note(
+    insight_id: str,
+    request: SaveAsNoteRequest,
+    principal: Principal = Depends(get_principal),
+):
     """Convert an insight to a note."""
     try:
+        principal = caller(principal)
         insight = await SourceInsight.get(insight_id)
         if not insight:
             raise HTTPException(status_code=404, detail="Insight not found")
+        source = await insight.get_source()
+        await require_source_role(principal, source.id or "", NB_VIEWER)
+        if request.notebook_id:
+            await require_notebook_role(principal, request.notebook_id, NB_EDITOR)
+        else:
+            await require_can_create(principal)
 
         # Use the existing save_as_note method from the domain model
         note = await insight.save_as_note(request.notebook_id)
+        if note.id:
+            await set_owner(note.id, principal)
 
         return NoteResponse(
             id=note.id or "",

@@ -270,7 +270,7 @@ login-remove:
 
 # Lost the device with the passkey: sign in with the password alone again
 login-passkeys-off:
-	@uv run python scripts/login.py passkeys-off
+	@uv run python scripts/login.py passkeys-off $(if $(USERNAME),--username $(USERNAME),)
 
 # === Cleanup ===
 clean-cache:

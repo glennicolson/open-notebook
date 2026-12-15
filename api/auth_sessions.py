@@ -28,11 +28,11 @@ import time
 import unicodedata
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
-from typing import Dict, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 from loguru import logger
 
-from open_notebook.database.repository import repo_query
+from open_notebook.database.repository import ensure_record_id, repo_query
 from open_notebook.utils.encryption import get_secret_from_env
 
 # Marks a bearer value as a session token, so the middleware can tell it from
@@ -62,6 +62,20 @@ _FALSE_VALUES = {"0", "false", "no", "off"}
 class _CachedSession:
     checked_at: float  # time.monotonic() of the last database confirmation
     expires_at: datetime
+    user_id: Optional[str] = None
+
+
+@dataclass(frozen=True)
+class SessionInfo:
+    """A live session: its record id and the user it belongs to (ADR-028)."""
+
+    session_id: str
+    # None for the login configured in the environment.
+    user_id: Optional[str]
+
+
+# The longest client description kept with a session (for the session list).
+MAX_CLIENT_LENGTH = 200
 
 
 _session_cache: Dict[str, _CachedSession] = {}
@@ -186,12 +200,18 @@ def _as_utc(value: object) -> Optional[datetime]:
     return value if value.tzinfo else value.replace(tzinfo=timezone.utc)
 
 
-def _remember(session_id: str, expires_at: datetime) -> None:
+def _remember(
+    session_id: str, expires_at: datetime, user_id: Optional[str] = None
+) -> None:
     if len(_session_cache) >= SESSION_CACHE_MAX_ENTRIES:
         _session_cache.clear()
     _session_cache[session_id] = _CachedSession(
-        checked_at=time.monotonic(), expires_at=expires_at
+        checked_at=time.monotonic(), expires_at=expires_at, user_id=user_id
     )
+
+
+def _user_record(user_id: Optional[str]) -> Any:
+    return ensure_record_id(user_id) if user_id else None
 
 
 def clear_session_cache() -> None:
@@ -199,12 +219,20 @@ def clear_session_cache() -> None:
     _session_cache.clear()
 
 
-async def create_session(password: str) -> Tuple[str, datetime]:
+async def create_session(
+    password: str,
+    user_id: Optional[str] = None,
+    method: str = "password",
+    client: Optional[str] = None,
+) -> Tuple[str, datetime]:
     """
     Create a session and return ``(token, expires_at)``.
 
     The token is shown to the caller once; only its hash is stored. Expired
     rows are purged on the way, so the table cannot grow without bound.
+    ``user_id`` is the user it belongs to (None for the environment login),
+    ``method`` how they signed in and ``client`` a description of the browser
+    for the session list.
     """
     token = SESSION_TOKEN_PREFIX + secrets.token_urlsafe(32)
     session_id = hash_session_token(token, password)
@@ -213,13 +241,20 @@ async def create_session(password: str) -> Tuple[str, datetime]:
     await purge_expired_sessions()
     rows = await repo_query(
         "CREATE type::thing('auth_session', $id) "
-        "SET expires_at = time::now() + <duration>$ttl RETURN AFTER",
-        {"id": session_id, "ttl": f"{ttl}s"},
+        "SET expires_at = time::now() + <duration>$ttl, user = $user, "
+        "method = $method, client = $client RETURN AFTER",
+        {
+            "id": session_id,
+            "ttl": f"{ttl}s",
+            "user": _user_record(user_id),
+            "method": method,
+            "client": (client or "")[:MAX_CLIENT_LENGTH] or None,
+        },
     )
     expires_at = _as_utc(rows[0].get("expires_at")) if rows else None
     if expires_at is None:
         expires_at = datetime.now(timezone.utc) + timedelta(seconds=ttl)
-    _remember(session_id, expires_at)
+    _remember(session_id, expires_at, user_id)
     return token, expires_at
 
 
@@ -230,15 +265,20 @@ async def validate_session(token: str, password: str) -> bool:
     Raises whatever the database raises when it cannot be reached, so the
     caller can answer 503 instead of signing the user out.
     """
+    return await lookup_session(token, password) is not None
+
+
+async def lookup_session(token: str, password: str) -> Optional[SessionInfo]:
+    """The live session behind ``token`` (expiry extended), or None."""
     if not looks_like_session_token(token):
-        return False
+        return None
 
     session_id = hash_session_token(token, password)
     cached = _session_cache.get(session_id)
     if cached is not None:
         fresh = time.monotonic() - cached.checked_at < SESSION_CACHE_SECONDS
         if fresh and cached.expires_at > datetime.now(timezone.utc):
-            return True
+            return SessionInfo(session_id=session_id, user_id=cached.user_id)
 
     # Slide the expiry forward, but never past the absolute limit counted
     # from sign-in; a session past that limit is not live any more.
@@ -257,10 +297,12 @@ async def validate_session(token: str, password: str) -> bool:
     expires_at = _as_utc(rows[0].get("expires_at")) if rows else None
     if expires_at is None:
         _session_cache.pop(session_id, None)
-        return False
+        return None
 
-    _remember(session_id, expires_at)
-    return True
+    user = rows[0].get("user")
+    user_id = str(user) if user else None
+    _remember(session_id, expires_at, user_id)
+    return SessionInfo(session_id=session_id, user_id=user_id)
 
 
 async def revoke_session(token: str, password: str) -> bool:
@@ -277,10 +319,70 @@ async def revoke_session(token: str, password: str) -> bool:
 
 
 async def revoke_all_sessions() -> int:
-    """Delete every session (sign out everywhere). Returns how many there were."""
+    """Delete every session of every user. Returns how many there were."""
     rows = await repo_query("DELETE auth_session RETURN BEFORE")
     clear_session_cache()
     return len(rows or [])
+
+
+async def revoke_user_sessions(
+    user_id: Optional[str], except_session: Optional[str] = None
+) -> int:
+    """
+    Sign one user out everywhere (``user_id`` None: the environment login).
+    ``except_session`` keeps that one session. Returns how many ended.
+    """
+    where = "user = $user" if user_id else "user = NONE"
+    params: Dict[str, Any] = {"user": _user_record(user_id)}
+    if except_session:
+        where += " AND id != type::thing('auth_session', $keep)"
+        params["keep"] = except_session
+    rows = await repo_query(f"DELETE auth_session WHERE {where} RETURN BEFORE", params)
+    for session_id, cached in list(_session_cache.items()):
+        if cached.user_id == user_id and session_id != except_session:
+            _session_cache.pop(session_id, None)
+    return len(rows or [])
+
+
+def _session_key(value: Any) -> str:
+    raw = str(value or "")
+    return raw.split(":", 1)[1] if ":" in raw else raw
+
+
+async def list_user_sessions(user_id: Optional[str]) -> List[Dict[str, Any]]:
+    """The live sessions of one user, newest first."""
+    where = "user = $user" if user_id else "user = NONE"
+    rows = await repo_query(
+        f"SELECT id, created, last_used, expires_at, method, client FROM auth_session "
+        f"WHERE {where} AND expires_at > time::now() ORDER BY last_used DESC",
+        {"user": _user_record(user_id)},
+    )
+    sessions = []
+    for row in rows or []:
+        if not isinstance(row, dict):
+            continue
+        sessions.append(
+            {
+                "id": _session_key(row.get("id")),
+                "created": _as_utc(row.get("created")),
+                "last_used": _as_utc(row.get("last_used")),
+                "expires_at": _as_utc(row.get("expires_at")),
+                "method": row.get("method") or "password",
+                "client": row.get("client"),
+            }
+        )
+    return sessions
+
+
+async def revoke_user_session(user_id: Optional[str], session_id: str) -> bool:
+    """End one session of a user. False when it is not theirs or gone."""
+    where = "user = $user" if user_id else "user = NONE"
+    rows = await repo_query(
+        f"DELETE type::thing('auth_session', $id) WHERE {where} RETURN BEFORE",
+        {"id": session_id, "user": _user_record(user_id)},
+    )
+    _session_cache.pop(session_id, None)
+    return bool(rows)
 
 
 async def purge_expired_sessions() -> None:

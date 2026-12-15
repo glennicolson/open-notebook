@@ -25,7 +25,7 @@ The MCP endpoint is `/mcp` on the API, speaking the **Streamable HTTP** transpor
 
 ### Signing in
 
-When a login is set, every request to `/mcp` needs `Authorization: Bearer <token>`, checked by the same middleware as the rest of the API. Use a personal **access key** (`onk_…`) created for the assistant, so you can revoke it without signing out anywhere else. Until access keys are available in your version, a session token from `POST /api/auth/login` works too, but it expires with the session (7 days by default). With no login set (local development only), no header is needed.
+When a login is set, every request to `/mcp` needs `Authorization: Bearer <token>`, checked by the same middleware as the rest of the API. Use a personal **access key** (`onk_…`, created under **Settings → Access keys**) for the assistant, so you can revoke it without signing out anywhere else. The tools act as the key's user: they see only the notebooks that user can read, and a key limited to some notebooks sees only those. A key without the write scope can search and read but not add sources or notes. A session token from `POST /api/auth/login` works too, but it expires with the session (7 days by default). With no login set (local development only), no header is needed.
 
 Never put your password in an MCP configuration file.
 
@@ -124,14 +124,14 @@ The community server [Epochal-dev/open-notebook-mcp](https://github.com/Epochal-
       "args": ["open-notebook-mcp"],
       "env": {
         "OPEN_NOTEBOOK_URL": "http://localhost:5055",
-        "OPEN_NOTEBOOK_PASSWORD": "your_password_here"
+        "OPEN_NOTEBOOK_PASSWORD": "onk_your_access_key_here"
       }
     }
   }
 }
 ```
 
-It sends the password as the bearer token, which the API accepts only while `OPEN_NOTEBOOK_ALLOW_PASSWORD_BEARER` is `true` (the default; see [Security](security.md#how-the-api-checks-it)) and only for a password configured with `OPEN_NOTEBOOK_PASSWORD` without `OPEN_NOTEBOOK_USERNAME`. With a [username](security.md#adding-a-username) or a [stored login](security.md#the-stored-login) it cannot connect: use the built-in server instead.
+It sends `OPEN_NOTEBOOK_PASSWORD` as the bearer token, so put an access key there: the API accepts it whatever kind of login you use, and it is limited the same way as on the built-in server. A plain password works only for a login configured with `OPEN_NOTEBOOK_PASSWORD` alone and only while `OPEN_NOTEBOOK_ALLOW_PASSWORD_BEARER` is `true` (see [Security](security.md#how-the-api-checks-it)).
 
 ## Related
 

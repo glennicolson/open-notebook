@@ -1,4 +1,5 @@
 import { voice } from './voice';
+import { accounts } from './accounts';
 
 export const enUS = {
   common: {
@@ -2817,6 +2818,7 @@ export const enUS = {
       unsetHint: "Not set — passages keep their search order (or are scored by the tools model, if chat asks for it)",
     },
   },
+  accounts,
 }
 
 // Compile-time shape of the en-US translations. Every other locale must

@@ -2,7 +2,7 @@
 
 from typing import List
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from loguru import logger
 from surreal_commands import submit_command
 
@@ -10,6 +10,13 @@ from api.models import (
     CreateSourceInsightRequest,
     InsightCreationResponse,
     SourceInsightResponse,
+)
+from api.permissions import (
+    NB_EDITOR,
+    NB_VIEWER,
+    Principal,
+    get_principal,
+    require_source_role,
 )
 from open_notebook.domain.notebook import Source
 from open_notebook.domain.transformation import Transformation
@@ -19,9 +26,12 @@ router = APIRouter()
 
 
 @router.get("/sources/{source_id}/insights", response_model=List[SourceInsightResponse])
-async def get_source_insights(source_id: str):
+async def get_source_insights(
+    source_id: str, principal: Principal = Depends(get_principal)
+):
     """Get all insights for a specific source."""
     try:
+        await require_source_role(principal, source_id, NB_VIEWER)
         source = await Source.get(source_id)
         if not source:
             raise HTTPException(status_code=404, detail="Source not found")
@@ -52,7 +62,11 @@ async def get_source_insights(source_id: str):
     response_model=InsightCreationResponse,
     status_code=202,
 )
-async def create_source_insight(source_id: str, request: CreateSourceInsightRequest):
+async def create_source_insight(
+    source_id: str,
+    request: CreateSourceInsightRequest,
+    principal: Principal = Depends(get_principal),
+):
     """
     Start insight generation for a source by running a transformation.
 
@@ -61,6 +75,7 @@ async def create_source_insight(source_id: str, request: CreateSourceInsightRequ
     Poll GET /sources/{source_id}/insights to see when the insight is ready.
     """
     try:
+        await require_source_role(principal, source_id, NB_EDITOR)
         # Validate source exists
         source = await Source.get(source_id)
         if not source:

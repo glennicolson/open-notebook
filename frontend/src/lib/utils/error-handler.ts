@@ -8,6 +8,11 @@ export function isNotFoundError(error: unknown): boolean {
   return isAxiosError(error) && error.response?.status === 404
 }
 
+/** True for an HTTP 403: signed in, but not allowed to do this. */
+export function isForbiddenError(error: unknown): boolean {
+  return isAxiosError(error) && error.response?.status === 403
+}
+
 /**
  * Utility to map backend English error messages to i18n keys.
  */
@@ -49,6 +54,13 @@ export function getApiErrorKey(errorOrMessage: unknown, fallbackKey?: string): s
   const message = formatApiError(errorOrMessage);
   
   if (!message) return fallbackKey || "apiErrors.genericError";
+
+  // A refusal for lack of permission (a viewer changing something, an access
+  // key outside its notebooks) carries the API's own sentence. It is returned
+  // as is: t() gives back a key it does not know, so the toast shows it.
+  if (isForbiddenError(errorOrMessage) && !ERROR_MAP[message]) {
+    return message;
+  }
 
   // Try exact match first
   if (ERROR_MAP[message]) {

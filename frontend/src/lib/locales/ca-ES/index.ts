@@ -1,5 +1,6 @@
 import type { TranslationShape } from '../en-US';
 import { voice } from './voice';
+import { accounts } from './accounts';
 
 export const caES = {
   common: {
@@ -2808,4 +2809,5 @@ export const caES = {
       unsetHint: "No definit — els fragments mantenen l'ordre de la cerca (o el model d'eines els puntua, si el xat ho demana)",
     },
   },
+  accounts,
 } satisfies TranslationShape;

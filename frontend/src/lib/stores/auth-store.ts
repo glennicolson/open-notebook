@@ -33,6 +33,47 @@ export interface SecondStep {
   passkeyOptions: Record<string, unknown> | null
   /** The addresses the login's passkeys work at. */
   passkeyOrigins: string[]
+  /** The account also takes a code from an authenticator app. */
+  totp?: boolean
+}
+
+/** What a sign-in answered: a session, or one more step first. */
+export type SignInOutcome = 'signed-in' | 'second-step' | 'failed'
+
+/** The answer of POST /auth/login, /auth/setup-account and /auth/oidc/callback. */
+interface LoginStartData {
+  token?: unknown
+  second_step?: {
+    token?: unknown
+    expires_in?: unknown
+    passkey_options?: Record<string, unknown> | null
+    passkey_origins?: unknown
+    totp?: unknown
+  } | null
+}
+
+/** The second step announced by a sign-in answer, if there is one. */
+export function secondStepFrom(data: LoginStartData | undefined): SecondStep | null {
+  const step = data?.second_step
+  if (!step || typeof step.token !== 'string' || !step.token) return null
+  const seconds = Number(step.expires_in)
+  return {
+    token: step.token,
+    expiresAt: Date.now() + (Number.isFinite(seconds) && seconds > 0 ? seconds : 300) * 1000,
+    passkeyOptions: step.passkey_options ?? null,
+    passkeyOrigins: Array.isArray(step.passkey_origins)
+      ? step.passkey_origins.filter((o): o is string => typeof o === 'string')
+      : [],
+    totp: step.totp === true,
+  }
+}
+
+/** The answer of POST /auth/totp/setup: shown once, while the app is added. */
+export interface TotpSetup {
+  setup_token: string
+  secret: string
+  otpauth_uri: string
+  qr_svg: string
 }
 
 export interface PasskeyChangeResult extends LoginChangeResult {
@@ -55,6 +96,10 @@ interface AuthState {
   authRequired: boolean | null
   /** The server also asks for a username (OPEN_NOTEBOOK_USERNAME is set). */
   usernameRequired: boolean
+  /** Single sign-on is offered on the sign-in page. */
+  ssoAvailable: boolean
+  /** The provider's name for its button, when the admin gave one. */
+  ssoName: string | null
   /** Set while the password was accepted and the passkey is still owed. */
   secondStep: SecondStep | null
   setHasHydrated: (state: boolean) => void
@@ -71,6 +116,22 @@ interface AuthState {
   finishWithPasskey: (credential: Record<string, unknown>) => Promise<LoginChangeResult>
   /** Finishes signing in with a one-time recovery code. */
   finishWithRecoveryCode: (code: string) => Promise<LoginChangeResult>
+  /** Finishes signing in with a code from the authenticator app. */
+  finishWithTotp: (code: string) => Promise<LoginChangeResult>
+  /** Chooses the password of an account an admin created, with its setup code. */
+  setupAccount: (
+    username: string,
+    setupCode: string,
+    password: string
+  ) => Promise<LoginChangeResult & { outcome?: SignInOutcome }>
+  /** Exchanges the provider's answer for a session (single sign-on). */
+  finishOidc: (code: string, state: string) => Promise<LoginChangeResult & { outcome?: SignInOutcome }>
+  /** Starts adding an authenticator app; needs the current password. */
+  startTotp: (currentPassword: string) => Promise<LoginChangeResult & { setup?: TotpSetup }>
+  /** Confirms the app with its first code; may answer recovery codes once. */
+  enableTotp: (setupToken: string, code: string) => Promise<PasskeyChangeResult>
+  /** Removes the authenticator app; this browser gets a new session. */
+  disableTotp: (currentPassword: string) => Promise<LoginChangeResult>
   /** Back to the password form. */
   cancelSecondStep: (error?: string | null) => void
   /** Registers a passkey on this device for the address the page is open at. */
@@ -141,6 +202,34 @@ async function sendCredentials(
   return { ok: false, status: 500 }
 }
 
+/**
+ * Takes the answer of a sign-in that may need a second step: stores the
+ * session, or the step the login form shows next.
+ */
+function beginSession(
+  data: LoginStartData | undefined,
+  set: (partial: Partial<AuthState>) => void
+): SignInOutcome {
+  const secondStep = secondStepFrom(data)
+  if (secondStep) {
+    set({ secondStep, isAuthenticated: false, token: null, error: null, isLoading: false })
+    return 'second-step'
+  }
+  if (typeof data?.token === 'string' && data.token) {
+    set({
+      isAuthenticated: true,
+      token: data.token,
+      authRequired: true,
+      secondStep: null,
+      lastAuthCheck: Date.now(),
+      error: null,
+      retryAfterSeconds: null,
+    })
+    return 'signed-in'
+  }
+  return 'failed'
+}
+
 export const useAuthStore = create<AuthState>()(
   persist(
     (set, get) => ({
@@ -154,6 +243,8 @@ export const useAuthStore = create<AuthState>()(
       hasHydrated: false,
       authRequired: null,
       usernameRequired: false,
+      ssoAvailable: false,
+      ssoName: null,
       secondStep: null,
 
       setHasHydrated: (state: boolean) => {
@@ -162,7 +253,12 @@ export const useAuthStore = create<AuthState>()(
 
       checkAuthRequired: async () => {
         try {
-          const response = await apiClient.get<{ auth_enabled?: boolean; username_required?: boolean }>('/auth/status', {
+          const response = await apiClient.get<{
+            auth_enabled?: boolean
+            username_required?: boolean
+            sso_available?: boolean
+            sso_name?: string | null
+          }>('/auth/status', {
             headers: { 'Cache-Control': 'no-store' },
           })
 
@@ -170,6 +266,8 @@ export const useAuthStore = create<AuthState>()(
           set({
             authRequired: required,
             usernameRequired: required && response.data.username_required === true,
+            ssoAvailable: required && response.data.sso_available === true,
+            ssoName: typeof response.data.sso_name === 'string' && response.data.sso_name ? response.data.sso_name : null,
           })
 
           // If auth is not required, mark as authenticated
@@ -215,29 +313,13 @@ export const useAuthStore = create<AuthState>()(
           })
 
           if (response.ok) {
-            const data: {
-              token?: unknown
-              second_step?: {
-                token?: unknown
-                expires_in?: unknown
-                passkey_options?: Record<string, unknown> | null
-                passkey_origins?: unknown
-              } | null
-            } = await response.json()
-            const step = data.second_step
-            if (step && typeof step.token === 'string' && step.token) {
-              // The password was right, and the login has passkeys: no session
-              // yet. LoginForm shows the second step from this.
-              const seconds = Number(step.expires_in)
+            const data: LoginStartData = await response.json()
+            const secondStep = secondStepFrom(data)
+            if (secondStep) {
+              // The password was right, and the login has a second step: no
+              // session yet. LoginForm shows the second step from this.
               set({
-                secondStep: {
-                  token: step.token,
-                  expiresAt: Date.now() + (Number.isFinite(seconds) && seconds > 0 ? seconds : 300) * 1000,
-                  passkeyOptions: step.passkey_options ?? null,
-                  passkeyOrigins: Array.isArray(step.passkey_origins)
-                    ? step.passkey_origins.filter((o): o is string => typeof o === 'string')
-                    : [],
-                },
+                secondStep,
                 isLoading: false,
                 isAuthenticated: false,
                 token: null,
@@ -386,6 +468,84 @@ export const useAuthStore = create<AuthState>()(
             error: null,
             retryAfterSeconds: null,
           })
+        }
+        return result
+      },
+
+      finishWithTotp: async (code) => {
+        const step = get().secondStep
+        if (!step) return { ok: false, status: 401 }
+        const { token, ...result } = await sendCredentials('POST', '/api/auth/login/totp', {
+          second_step_token: step.token,
+          code,
+        })
+        if (result.ok && token) {
+          set({
+            isAuthenticated: true,
+            token,
+            secondStep: null,
+            lastAuthCheck: Date.now(),
+            error: null,
+            retryAfterSeconds: null,
+          })
+        }
+        return result
+      },
+
+      setupAccount: async (username, setupCode, password) => {
+        const { data, ...result } = await sendSecret<LoginStartData>('POST', '/api/auth/setup-account', {
+          username,
+          setup_code: setupCode,
+          password,
+        })
+        if (!result.ok) return result
+        return { ok: true, outcome: beginSession(data, set) }
+      },
+
+      finishOidc: async (code, state) => {
+        const { data, ...result } = await sendSecret<LoginStartData>('POST', '/api/auth/oidc/callback', {
+          code,
+          state,
+        })
+        if (!result.ok) return result
+        return { ok: true, outcome: beginSession(data, set) }
+      },
+
+      startTotp: async (currentPassword) => {
+        const { data, ...result } = await sendSecret<TotpSetup>(
+          'POST',
+          '/api/auth/totp/setup',
+          { current_password: currentPassword },
+          get().token
+        )
+        if (!result.ok) return result
+        if (!data?.setup_token || typeof data.qr_svg !== 'string') return { ok: false, status: 500 }
+        return { ok: true, setup: data }
+      },
+
+      enableTotp: async (setupToken, code) => {
+        const { data, ...result } = await sendSecret<{
+          recovery_codes?: string[] | null
+          session?: { token?: string } | null
+        }>('POST', '/api/auth/totp/enable', { setup_token: setupToken, code }, get().token)
+        if (!result.ok) return result
+        // Like the first passkey: sessions opened with the password alone end,
+        // and the answer carries this browser's new one.
+        if (data?.session?.token) {
+          set({ isAuthenticated: true, token: data.session.token, lastAuthCheck: Date.now() })
+        }
+        return { ok: true, recoveryCodes: data?.recovery_codes ?? undefined }
+      },
+
+      disableTotp: async (currentPassword) => {
+        const { token, ...result } = await sendCredentials(
+          'POST',
+          '/api/auth/totp/disable',
+          { current_password: currentPassword },
+          get().token
+        )
+        if (result.ok && token) {
+          set({ isAuthenticated: true, token, lastAuthCheck: Date.now(), error: null })
         }
         return result
       },

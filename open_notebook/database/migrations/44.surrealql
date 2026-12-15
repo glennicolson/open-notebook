@@ -1,0 +1,58 @@
+-- Migration 44: who owns a notebook, who it is shared with, and read-only
+-- share links (ADR-029)
+--
+-- owner on notebook, source and note: the user who created it. NONE means the
+-- instance: only admins reach it (and, through its notebooks, whoever a
+-- notebook is shared with). Existing records go to the first admin
+-- (user:admin, made by migration 43) when there is one.
+--
+-- notebook_share: a notebook shared with a named user as viewer or editor.
+--
+-- share_link: a revocable read-only link to a notebook, one Studio artifact
+-- or a snapshot of a chat. The record id is the SHA-256 of the token in the
+-- link; the token is shown once.
+
+DEFINE FIELD IF NOT EXISTS owner ON notebook TYPE option<record<user>>;
+DEFINE FIELD IF NOT EXISTS owner ON source TYPE option<record<user>>;
+DEFINE FIELD IF NOT EXISTS owner ON note TYPE option<record<user>>;
+DEFINE INDEX IF NOT EXISTS idx_notebook_owner ON notebook FIELDS owner;
+
+DEFINE TABLE IF NOT EXISTS notebook_share SCHEMAFULL;
+DEFINE FIELD IF NOT EXISTS notebook ON notebook_share TYPE record<notebook>;
+DEFINE FIELD IF NOT EXISTS user ON notebook_share TYPE record<user>;
+DEFINE FIELD IF NOT EXISTS role ON notebook_share TYPE string ASSERT $value IN ["viewer", "editor"];
+DEFINE FIELD IF NOT EXISTS created ON notebook_share TYPE datetime DEFAULT time::now();
+DEFINE FIELD IF NOT EXISTS created_by ON notebook_share TYPE option<record<user>>;
+DEFINE INDEX IF NOT EXISTS idx_notebook_share_pair ON notebook_share FIELDS notebook, user UNIQUE;
+DEFINE INDEX IF NOT EXISTS idx_notebook_share_user ON notebook_share FIELDS user;
+
+DEFINE TABLE IF NOT EXISTS share_link SCHEMAFULL;
+DEFINE FIELD IF NOT EXISTS notebook ON share_link TYPE record<notebook>;
+DEFINE FIELD IF NOT EXISTS kind ON share_link TYPE string ASSERT $value IN ["notebook", "artifact", "chat"];
+DEFINE FIELD IF NOT EXISTS target ON share_link TYPE option<string>;
+DEFINE FIELD IF NOT EXISTS label ON share_link TYPE string DEFAULT "";
+DEFINE FIELD IF NOT EXISTS hint ON share_link TYPE string;
+DEFINE FIELD IF NOT EXISTS snapshot ON share_link FLEXIBLE TYPE option<object>;
+DEFINE FIELD IF NOT EXISTS created ON share_link TYPE datetime DEFAULT time::now();
+DEFINE FIELD IF NOT EXISTS created_by ON share_link TYPE option<record<user>>;
+DEFINE FIELD IF NOT EXISTS expires_at ON share_link TYPE option<datetime>;
+DEFINE FIELD IF NOT EXISTS last_used ON share_link TYPE option<datetime>;
+DEFINE FIELD IF NOT EXISTS views ON share_link TYPE int DEFAULT 0;
+DEFINE INDEX IF NOT EXISTS idx_share_link_notebook ON share_link FIELDS notebook;
+
+DEFINE EVENT IF NOT EXISTS notebook_share_cleanup ON TABLE notebook WHEN $event = "DELETE" THEN {
+    DELETE notebook_share WHERE notebook = $before.id;
+    DELETE share_link WHERE notebook = $before.id;
+};
+
+DEFINE EVENT IF NOT EXISTS user_share_cleanup ON TABLE user WHEN $event = "DELETE" THEN (
+    DELETE notebook_share WHERE user = $before.id
+);
+
+LET $admin = (SELECT VALUE id FROM user WHERE id = user:admin);
+IF array::len($admin) > 0 {
+    UPDATE notebook SET owner = user:admin WHERE owner = NONE;
+    UPDATE source SET owner = user:admin WHERE owner = NONE;
+    UPDATE note SET owner = user:admin WHERE owner = NONE;
+    UPDATE chat_session SET owner = user:admin WHERE owner = NONE;
+};

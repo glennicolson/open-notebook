@@ -1,5 +1,6 @@
 import type { TranslationShape } from '../en-US';
 import { voice } from './voice';
+import { accounts } from './accounts';
 
 export const plPL = {
   common: {
@@ -2808,4 +2809,5 @@ export const plPL = {
       unsetHint: "Nie ustawiono — fragmenty zachowują kolejność wyszukiwania (lub ocenia je model narzędzi, jeśli czat o to poprosi)",
     },
   },
+  accounts,
 } satisfies TranslationShape;

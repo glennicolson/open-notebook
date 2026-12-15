@@ -1,5 +1,6 @@
 import type { TranslationShape } from '../en-US';
 import { voice } from './voice';
+import { accounts } from './accounts';
 
 export const bnIN = {
   common: {
@@ -2809,4 +2810,5 @@ export const bnIN = {
       unsetHint: "সেট করা নেই — অনুচ্ছেদগুলো অনুসন্ধানের ক্রমেই থাকে (অথবা চ্যাট চাইলে টুলস মডেল দিয়ে স্কোর করা হয়)",
     },
   },
+  accounts,
 } satisfies TranslationShape;

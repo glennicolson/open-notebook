@@ -1,9 +1,11 @@
 from typing import Optional
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from loguru import logger
 
+from api import audit
 from api.models import SettingsResponse, SettingsUpdate
+from api.principal import Principal, require_admin
 from open_notebook.domain.content_settings import ContentSettings
 from open_notebook.exceptions import (
     InvalidInputError,
@@ -48,8 +50,12 @@ async def get_settings():
 
 
 @router.put("/settings", response_model=SettingsResponse)
-async def update_settings(settings_update: SettingsUpdate):
-    """Update application settings."""
+async def update_settings(
+    settings_update: SettingsUpdate,
+    request: Request,
+    principal: Principal = Depends(require_admin),
+):
+    """Update application settings (admins only)."""
     try:
         # Validate before touching the settings singleton: a rejected request
         # must not leave other fields of the same PUT applied in memory.
@@ -117,6 +123,14 @@ async def update_settings(settings_update: SettingsUpdate):
             )
 
         await settings.update()
+        await audit.record(
+            "settings.changed",
+            request=request,
+            principal=principal,
+            target="settings",
+            # Names only: a value such as a server address is not logged.
+            detail={"fields": sorted(settings_update.model_fields_set)},
+        )
 
         return SettingsResponse(
             default_content_processing_engine_doc=settings.default_content_processing_engine_doc,

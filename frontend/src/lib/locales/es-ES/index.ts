@@ -1,5 +1,6 @@
 import type { TranslationShape } from '../en-US';
 import { voice } from './voice';
+import { accounts } from './accounts';
 
 export const esES = {
   common: {
@@ -2809,4 +2810,5 @@ export const esES = {
       unsetHint: "Sin definir: los fragmentos mantienen el orden de la búsqueda (o los puntúa el modelo de herramientas, si el chat lo pide)",
     },
   },
+  accounts,
 } satisfies TranslationShape;

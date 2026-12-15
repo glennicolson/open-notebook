@@ -1,16 +1,18 @@
 """
-The instance's login, and where it comes from (ADR-025).
+The instance's login, and where it comes from (ADR-025, ADR-028).
 
-There is one shared login. It can be configured in two places:
+Signing in can be configured in two places:
 
-- **the database** (``auth_login:main``, migration 41): a username and a salted
-  scrypt hash of the password, created from the setup form or with
-  ``uv run python scripts/login.py set``. The password is never stored and cannot be read
-  back from the database, a backup or a file. This is the normal way.
+- **the database**: user accounts (``user``, migration 43; api/users.py), each
+  with a username and a salted scrypt hash of the password. The first one, an
+  admin, is created from the setup form or with
+  ``uv run python scripts/login.py set``; admins add the others. Passwords are
+  never stored and cannot be read back from the database, a backup or a file.
+  This is the normal way.
 - **the environment** (``OPEN_NOTEBOOK_PASSWORD``, optionally with
   ``OPEN_NOTEBOOK_USERNAME``): plain text in a file or a Docker secret. Kept
-  for unattended installs. While it is set it is the login in force and the
-  one in the database is ignored.
+  for unattended installs: one admin, no other accounts. While it is set it is
+  the login in force and the accounts in the database are ignored.
 
 With neither, authentication is off.
 
@@ -30,7 +32,7 @@ import time
 import unicodedata
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
-from typing import AsyncIterator, Optional
+from typing import TYPE_CHECKING, AsyncIterator, Optional
 
 from loguru import logger
 
@@ -40,14 +42,18 @@ from api.auth_sessions import (
     session_secret,
     username_matches,
 )
+from api.principal import ROLE_ADMIN
 from open_notebook.config import DATA_FOLDER
-from open_notebook.database.repository import repo_query
+from open_notebook.database.repository import ensure_record_id, repo_query
 from open_notebook.exceptions import (
     AuthenticationError,
     ConflictError,
     InvalidInputError,
 )
 from open_notebook.utils.encryption import get_secret_from_env
+
+if TYPE_CHECKING:
+    from api.users import User
 
 SOURCE_NONE = "none"
 SOURCE_ENVIRONMENT = "environment"
@@ -161,22 +167,26 @@ def check_new_password(password: Optional[str], username: str) -> str:
 
 # --- the login in force ---------------------------------------------------------
 
+# Sessions of database users are found by an HMAC of their token under this
+# key. Nothing secret: the token is 256 random bits only the browser holds, so
+# the stored hash does not help anyone sign in. What ends a user's sessions is
+# deleting them (password change, disabling, sign out everywhere).
+DATABASE_SESSION_SECRET = "database\x00users"
+
 
 @dataclass(frozen=True)
 class LoginConfig:
     """The login the API enforces right now."""
 
     source: str = SOURCE_NONE
+    # Set only for the environment login.
     username: Optional[str] = None
     # Set only for the environment login (the configured plain text).
     password: Optional[str] = None
-    # Set only for the database login.
-    password_hash: Optional[str] = None
     # Key the session tokens are hashed with (api.auth_sessions).
     session_secret: str = ""
-    # The database login has passkeys: the password alone does not sign in
-    # (api.auth_passkeys, ADR-026).
-    second_step: bool = False
+    # How many user accounts exist (database login).
+    users: int = 0
 
     @property
     def enabled(self) -> bool:
@@ -184,6 +194,8 @@ class LoginConfig:
 
     @property
     def username_required(self) -> bool:
+        if self.source == SOURCE_DATABASE:
+            return True
         return self.enabled and self.username is not None
 
     @property
@@ -195,11 +207,9 @@ class LoginConfig:
 
 @dataclass(frozen=True)
 class StoredLogin:
-    username: str
-    password_hash: str
-    # How many passkeys are registered. Above zero, signing in takes a second
-    # step. Read with the login so both are cached, and held, together.
-    passkeys: int = 0
+    """What the database says about sign-in: how many accounts there are."""
+
+    users: int
 
 
 _NOT_LOADED = object()
@@ -219,26 +229,13 @@ def invalidate_login_cache() -> None:
 
 
 async def load_stored_login() -> Optional[StoredLogin]:
-    """Read the login record. Raises what the database raises."""
-    rows = await repo_query(
-        "SELECT username, password_hash FROM type::thing('auth_login', 'main')"
-    )
-    row = rows[0] if rows else None
-    if not isinstance(row, dict):
+    """Whether user accounts exist. Raises what the database raises."""
+    rows = await repo_query("SELECT count() AS n FROM user GROUP ALL")
+    first = rows[0] if rows else None
+    count = first.get("n", 0) if isinstance(first, dict) else 0
+    if not isinstance(count, int) or count <= 0:
         return None
-    username, password_hash = row.get("username"), row.get("password_hash")
-    if not isinstance(username, str) or not isinstance(password_hash, str):
-        return None
-    if not username or not password_hash:
-        return None
-    counted = await repo_query("SELECT count() AS n FROM auth_passkey GROUP ALL")
-    first = counted[0] if counted else None
-    passkeys = first.get("n", 0) if isinstance(first, dict) else 0
-    return StoredLogin(
-        username=username,
-        password_hash=password_hash,
-        passkeys=passkeys if isinstance(passkeys, int) else 0,
-    )
+    return StoredLogin(users=count)
 
 
 async def _stored_login(fresh: bool = False) -> Optional[StoredLogin]:
@@ -253,14 +250,6 @@ async def _stored_login(fresh: bool = False) -> Optional[StoredLogin]:
     stored = await load_stored_login()
     _cached_stored, _cached_at = stored, now
     return stored
-
-
-def _database_session_secret(stored: StoredLogin) -> str:
-    # The hash changes with every new password (fresh salt) and the username
-    # is part of the key, so changing either signs every session out. Knowing
-    # this key does not help anyone sign in: a session is found by the hash of
-    # a 256-bit random token that only the browser holds.
-    return "database\x00" + session_secret(stored.password_hash, stored.username)
 
 
 def environment_login() -> Optional[LoginConfig]:
@@ -291,10 +280,8 @@ async def get_login_config(fresh: bool = False) -> LoginConfig:
         return LoginConfig()
     return LoginConfig(
         source=SOURCE_DATABASE,
-        username=stored.username,
-        password_hash=stored.password_hash,
-        session_secret=_database_session_secret(stored),
-        second_step=stored.passkeys > 0,
+        session_secret=DATABASE_SESSION_SECRET,
+        users=stored.users,
     )
 
 
@@ -304,7 +291,7 @@ async def hold_login() -> AsyncIterator[None]:
     Keep enforcing the login in force while the database is replaced.
 
     A restore empties the database and imports the backup. For those seconds
-    the login record is gone, which would read as "no login" and open the
+    the accounts are gone, which would read as "no login" and open the
     instance. Inside this block the answer is the one from before; afterwards
     the database is asked again.
     """
@@ -321,25 +308,60 @@ async def check_credentials(
     config: LoginConfig, username: Optional[str], password: str
 ) -> bool:
     """
-    Whether ``username`` and ``password`` are the configured login.
+    Whether ``username`` and ``password`` are the environment login.
 
-    Both halves are always checked, in constant time for what is compared and
-    with the slow hash always computed, so neither the answer nor the time it
-    takes says which half was wrong.
+    Both halves are always checked, in constant time for what is compared, so
+    neither the answer nor the time it takes says which half was wrong. For
+    accounts in the database use ``authenticate_user``.
     """
-    if config.source == SOURCE_ENVIRONMENT:
-        password_ok = hmac.compare_digest(
-            password.encode("utf-8"), (config.password or "").encode("utf-8")
-        )
-    elif config.source == SOURCE_DATABASE:
-        # Off the event loop: a tenth of a second of CPU and 64 MiB.
-        password_ok = await asyncio.to_thread(
-            verify_password, password, config.password_hash or ""
-        )
-    else:
+    if config.source != SOURCE_ENVIRONMENT:
         return False
+    password_ok = hmac.compare_digest(
+        password.encode("utf-8"), (config.password or "").encode("utf-8")
+    )
     username_ok = config.username is None or username_matches(username, config.username)
     return password_ok and username_ok
+
+
+_dummy_hash: Optional[str] = None
+
+
+def _hash_to_compare_with_when_unknown() -> str:
+    global _dummy_hash
+    if _dummy_hash is None:
+        _dummy_hash = hash_password(secrets.token_urlsafe(16))
+    return _dummy_hash
+
+
+async def authenticate_user(username: Optional[str], password: str) -> Optional["User"]:
+    """
+    The account ``username`` and ``password`` belong to, or None.
+
+    The slow hash is computed whether or not the username exists, so the time
+    an answer takes does not say which usernames are real. A disabled account
+    is refused with ``AuthenticationError`` once the password was right.
+    """
+    from api import users
+
+    user = await users.find_by_username(username)
+    stored = (user.password_hash if user else None) or ""
+    target = stored or await asyncio.to_thread(_hash_to_compare_with_when_unknown)
+    ok = await asyncio.to_thread(verify_password, password, target)
+    if user is None or not stored or not ok:
+        return None
+    if user.disabled:
+        raise AuthenticationError("This account is disabled. Ask an admin.")
+    return user
+
+
+async def verify_user_password(user_id: str, password: str) -> bool:
+    """Whether ``password`` is the current password of this user."""
+    from api import users
+
+    user = await users.get_user(user_id)
+    if user is None or not user.password_hash:
+        return False
+    return await asyncio.to_thread(verify_password, password or "", user.password_hash)
 
 
 # --- changing the stored login ---------------------------------------------------
@@ -347,105 +369,118 @@ async def check_credentials(
 
 async def _forget_sessions() -> None:
     """
-    Sign everyone out: the old sessions could not be validated any more. A
-    sign-in that had only got as far as the password ends with them (ADR-026).
+    Sign everyone out. A sign-in that had only got as far as the password ends
+    with them (ADR-026).
     """
     await repo_query("DELETE auth_session")
     await repo_query("DELETE auth_challenge RETURN NONE")
     auth_sessions.clear_session_cache()
 
 
-async def create_login(username: str, password: str) -> StoredLogin:
-    """Create the login. Fails with ``ConflictError`` when one already exists."""
+async def create_login(username: str, password: str) -> "User":
+    """
+    Create the first account, an admin (the setup form). Fails with
+    ``ConflictError`` when an account already exists. Notebooks made while
+    there was no login become theirs.
+    """
+    from api import users
+
     name = clean_username(username)
-    secret = check_new_password(password, name)
+    check_new_password(password, name)
     if await load_stored_login() is not None:
         raise ConflictError("A login already exists.")
-    password_hash = await asyncio.to_thread(hash_password, secret)
-    try:
-        # CREATE on a fixed record id fails when it exists, so two people
-        # submitting the setup form at once cannot both win.
-        await repo_query(
-            "CREATE type::thing('auth_login', 'main') "
-            "SET username = $username, password_hash = $password_hash",
-            {"username": name, "password_hash": password_hash},
-        )
-    except Exception as e:
-        if "already exists" in str(e).lower():
-            raise ConflictError("A login already exists.") from e
-        raise
+    user, _ = await users.create_user(name, ROLE_ADMIN, password=password)
+    await users.assign_unowned_to(user.id)
     invalidate_login_cache()
     clear_setup_code()
     await _forget_sessions()
-    logger.info("The login was created and is now required.")
-    return StoredLogin(username=name, password_hash=password_hash)
+    logger.info("The first account was created; signing in is now required.")
+    return user
 
 
-async def set_login(username: str, password: str) -> StoredLogin:
-    """Create or replace the login without the current password (the terminal
-    command: whoever can run it already has the database)."""
+async def set_login(username: str, password: str) -> "User":
+    """
+    Create an admin account or reset one's password, without the current
+    password (the terminal command: whoever can run it already has the
+    database). An existing account of that name becomes an enabled admin.
+    """
+    from api import users
+
     name = clean_username(username)
-    secret = check_new_password(password, name)
-    password_hash = await asyncio.to_thread(hash_password, secret)
-    await repo_query(
-        "UPSERT type::thing('auth_login', 'main') SET username = $username, "
-        "password_hash = $password_hash, updated = time::now()",
-        {"username": name, "password_hash": password_hash},
-    )
+    check_new_password(password, name)
+    existing = await users.find_by_username(name)
+    first = await load_stored_login() is None
+    if existing is None:
+        user, _ = await users.create_user(name, ROLE_ADMIN, password=password)
+    else:
+        await users.set_password(existing.id, password)
+        await repo_query(
+            "UPDATE $id SET role = 'admin', disabled = false, updated = time::now()",
+            {"id": ensure_record_id(existing.id)},
+        )
+        users.forget_cached_user(existing.id)
+        user = await users.require_user(existing.id)
+    if first:
+        await users.assign_unowned_to(user.id)
     invalidate_login_cache()
     clear_setup_code()
-    await _forget_sessions()
-    return StoredLogin(username=name, password_hash=password_hash)
+    await auth_sessions.revoke_user_sessions(user.id)
+    return user
 
 
 async def change_login(
+    user_id: str,
     current_password: str,
     new_username: Optional[str] = None,
     new_password: Optional[str] = None,
-) -> StoredLogin:
+) -> "User":
     """
-    Change the username, the password or both. The current password is asked
-    for again, so a browser left signed in cannot be used to take the login.
+    Change one's own username, password or both. The current password is
+    asked for again, so a browser left signed in cannot be used to take the
+    account. A new password signs the account out everywhere.
     """
-    stored = await load_stored_login()
-    if stored is None:
-        raise InvalidInputError("There is no stored login to change.")
+    from api import users
+
+    user = await users.require_user(user_id)
+    if not user.password_hash:
+        raise InvalidInputError("This account has no password yet.")
     if not await asyncio.to_thread(
-        verify_password, current_password, stored.password_hash
+        verify_password, current_password, user.password_hash
     ):
         raise AuthenticationError("The current password is not correct.")
 
-    name = clean_username(new_username) if new_username else stored.username
-    if new_password:
-        secret = check_new_password(new_password, name)
-        password_hash = await asyncio.to_thread(hash_password, secret)
-    else:
-        if username_matches(current_password, name):
-            raise InvalidInputError("The password must differ from the username.")
-        password_hash = stored.password_hash
-    if name == stored.username and password_hash == stored.password_hash:
+    name = clean_username(new_username) if new_username else user.username
+    if not new_password and username_matches(current_password, name):
+        raise InvalidInputError("The password must differ from the username.")
+    if name == user.username and not new_password:
         raise InvalidInputError("Nothing to change.")
-
-    await repo_query(
-        "UPDATE type::thing('auth_login', 'main') SET username = $username, "
-        "password_hash = $password_hash, updated = time::now()",
-        {"username": name, "password_hash": password_hash},
-    )
+    if name != user.username:
+        await users.update_user(user.id, username=name)
+    if new_password:
+        await users.set_password(user.id, check_new_password(new_password, name))
+    else:
+        await auth_sessions.revoke_user_sessions(user.id)
     invalidate_login_cache()
-    await _forget_sessions()
-    logger.info("The login was changed; every session was signed out.")
-    return StoredLogin(
-        username=name, password_hash=password_hash, passkeys=stored.passkeys
-    )
+    logger.info("An account changed its sign-in details; its sessions were ended.")
+    return await users.require_user(user.id)
 
 
 async def remove_login() -> bool:
-    """Delete the stored login. True when there was one."""
+    """
+    Delete every account (the terminal command): signing in is off again.
+    True when there was one. Notebooks are kept and belong to no one.
+    """
     existed = await load_stored_login() is not None
-    await repo_query("DELETE type::thing('auth_login', 'main')")
-    # The second step belongs to the login: without one there is nothing for
-    # a passkey or a recovery code to be the second step of.
-    for table in ("auth_passkey", "auth_recovery_code", "auth_challenge"):
+    for table in ("notebook", "source", "note", "chat_session"):
+        await repo_query(f"UPDATE {table} SET owner = NONE RETURN NONE")
+    for table in (
+        "notebook_share",
+        "access_key",
+        "auth_passkey",
+        "auth_recovery_code",
+        "auth_challenge",
+        "user",
+    ):
         await repo_query(f"DELETE {table} RETURN NONE")
     invalidate_login_cache()
     await _forget_sessions()

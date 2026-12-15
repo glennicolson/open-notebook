@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { getApiErrorMessage } from './error-handler'
+import { AxiosError, AxiosHeaders } from 'axios'
+import { getApiErrorKey, getApiErrorMessage, isForbiddenError } from './error-handler'
 
 const t = (key: string) => `t:${key}`
 
@@ -31,5 +32,33 @@ describe('getApiErrorMessage', () => {
 
   it('returns an unmapped server detail as is', () => {
     expect(getApiErrorMessage('Something specific', t, 'common.error')).toBe('Something specific')
+  })
+})
+
+function apiError(status: number, detail: string) {
+  const headers = new AxiosHeaders()
+  return new AxiosError('failed', String(status), undefined, undefined, {
+    status,
+    statusText: '',
+    headers,
+    config: { headers },
+    data: { detail },
+  })
+}
+
+describe('a refusal (403)', () => {
+  it("passes the API's own sentence through", () => {
+    const error = apiError(403, 'Viewers can read this notebook but not change it.')
+    expect(isForbiddenError(error)).toBe(true)
+    expect(getApiErrorKey(error)).toBe('Viewers can read this notebook but not change it.')
+  })
+
+  it('still maps a known message', () => {
+    expect(getApiErrorKey(apiError(403, 'Notebook not found'))).toBe('apiErrors.notebookNotFound')
+  })
+
+  it('is not a refusal for other statuses', () => {
+    expect(isForbiddenError(apiError(404, 'x'))).toBe(false)
+    expect(isForbiddenError(new Error('x'))).toBe(false)
   })
 })

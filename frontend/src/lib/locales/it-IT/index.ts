@@ -1,5 +1,6 @@
 import type { TranslationShape } from '../en-US';
 import { voice } from './voice';
+import { accounts } from './accounts';
 
 export const itIT = {
   common: {
@@ -2808,4 +2809,5 @@ export const itIT = {
       unsetHint: "Non impostato — i passaggi mantengono l'ordine della ricerca (o vengono valutati dal modello strumenti, se la chat lo richiede)",
     },
   },
+  accounts,
 } satisfies TranslationShape;

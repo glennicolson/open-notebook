@@ -1,5 +1,6 @@
 import type { TranslationShape } from '../en-US';
 import { voice } from './voice';
+import { accounts } from './accounts';
 
 export const trTR = {
   common: {
@@ -2808,4 +2809,5 @@ export const trTR = {
       unsetHint: "Ayarlanmadı — pasajlar arama sırasını korur (veya sohbet isterse araç modeli tarafından puanlanır)",
     },
   },
+  accounts,
 } satisfies TranslationShape;

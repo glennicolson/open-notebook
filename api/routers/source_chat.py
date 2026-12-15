@@ -3,19 +3,32 @@ import json
 from typing import AsyncGenerator, List, Optional
 from uuid import uuid4
 
-from fastapi import APIRouter, HTTPException, Path
+from fastapi import APIRouter, Depends, HTTPException, Path
 from fastapi.responses import StreamingResponse
 from langchain_core.messages import HumanMessage
 from langchain_core.runnables import RunnableConfig
 from loguru import logger
 from pydantic import BaseModel, Field
 
+from api.permissions import (
+    NB_EDITOR,
+    NB_VIEWER,
+    Principal,
+    caller,
+    can_see_chat_session,
+    get_principal,
+    require_source_role,
+    set_owner,
+)
 from api.routers._chat_shared import (
     ChatMessage,
     SuccessResponse,
+    chat_session_owners,
+    check_chat_session,
     extract_chat_messages,
     get_source_or_404,
     get_verified_source_session,
+    has_accounts,
 )
 from open_notebook.chat.pipeline import (
     ResponseLength,
@@ -29,6 +42,7 @@ from open_notebook.domain.notebook import ChatSession
 from open_notebook.exceptions import (
     NotFoundError,
     OpenNotebookError,
+    PermissionDeniedError,
 )
 from open_notebook.graphs.chat import META_KEY
 from open_notebook.graphs.source_chat import source_chat_graph as source_chat_graph
@@ -139,11 +153,16 @@ async def source_turn_extras(
 async def create_source_chat_session(
     request: CreateSourceChatSessionRequest,
     source_id: str = Path(..., description="Source ID"),
+    principal: Principal = Depends(get_principal),
 ):
-    """Create a new chat session for a source."""
+    """Create a new chat session for a source (chatting reads it; the chat is yours)."""
     try:
+        principal = caller(principal)
         # Verify source exists (normalizes the ID and 404s if missing)
         full_source_id, _source = await get_source_or_404(source_id)
+        await require_source_role(principal, full_source_id, NB_VIEWER)
+        if not principal.can_write:
+            raise PermissionDeniedError("This access key can only read.")
 
         # Create new session with model_override support
         session = ChatSession(
@@ -154,6 +173,7 @@ async def create_source_chat_session(
 
         # Relate session to source using "refers_to" relation
         await session.relate("refers_to", full_source_id)
+        await set_owner(str(session.id), principal)
 
         return SourceChatSessionResponse(
             id=session.id or "",
@@ -180,11 +200,16 @@ async def create_source_chat_session(
 @router.get(
     "/sources/{source_id}/chat/sessions", response_model=List[SourceChatSessionResponse]
 )
-async def get_source_chat_sessions(source_id: str = Path(..., description="Source ID")):
-    """Get all chat sessions for a source."""
+async def get_source_chat_sessions(
+    source_id: str = Path(..., description="Source ID"),
+    principal: Principal = Depends(get_principal),
+):
+    """Get the caller's chat sessions for a source (chats are personal)."""
     try:
+        principal = caller(principal)
         # Verify source exists (normalizes the ID and 404s if missing)
         full_source_id, _source = await get_source_or_404(source_id)
+        await require_source_role(principal, full_source_id, NB_VIEWER)
 
         # Get sessions that refer to this source - first get relations, then sessions
         relations = await repo_query(
@@ -192,10 +217,19 @@ async def get_source_chat_sessions(source_id: str = Path(..., description="Sourc
             {"source_id": ensure_record_id(full_source_id)},
         )
 
+        owners = (
+            await chat_session_owners(
+                str(r.get("in")) for r in relations if r.get("in")
+            )
+            if has_accounts(principal)
+            else {}
+        )
         sessions = []
         for relation in relations:
             session_id_raw = relation.get("in")
-            if session_id_raw:
+            if session_id_raw and can_see_chat_session(
+                principal, owners.get(str(session_id_raw))
+            ):
                 session_id = str(session_id_raw)
 
                 session_result = await repo_query(
@@ -244,6 +278,7 @@ async def get_source_chat_sessions(source_id: str = Path(..., description="Sourc
 async def get_source_chat_session(
     source_id: str = Path(..., description="Source ID"),
     session_id: str = Path(..., description="Session ID"),
+    principal: Principal = Depends(get_principal),
 ):
     """Get a specific source chat session with its messages."""
     try:
@@ -254,6 +289,7 @@ async def get_source_chat_session(
             full_session_id,
             session,
         ) = await get_verified_source_session(source_id, session_id)
+        await check_chat_session(principal, full_session_id, NB_VIEWER)
 
         # Get session state from LangGraph to retrieve messages
         thread_state = await source_chat_graph.aget_state(
@@ -310,6 +346,7 @@ async def update_source_chat_session(
     request: UpdateSourceChatSessionRequest,
     source_id: str = Path(..., description="Source ID"),
     session_id: str = Path(..., description="Session ID"),
+    principal: Principal = Depends(get_principal),
 ):
     """Update source chat session title and/or model override."""
     try:
@@ -320,6 +357,7 @@ async def update_source_chat_session(
             full_session_id,
             session,
         ) = await get_verified_source_session(source_id, session_id)
+        await check_chat_session(principal, full_session_id, NB_EDITOR)
 
         # Update session fields
         if request.title is not None:
@@ -360,6 +398,7 @@ async def update_source_chat_session(
 async def delete_source_chat_session(
     source_id: str = Path(..., description="Source ID"),
     session_id: str = Path(..., description="Session ID"),
+    principal: Principal = Depends(get_principal),
 ):
     """Delete a source chat session."""
     try:
@@ -370,6 +409,7 @@ async def delete_source_chat_session(
             full_session_id,
             session,
         ) = await get_verified_source_session(source_id, session_id)
+        await check_chat_session(principal, full_session_id, NB_EDITOR)
 
         await session.delete()
 
@@ -480,6 +520,7 @@ async def send_message_to_source_chat(
     request: SendMessageRequest,
     source_id: str = Path(..., description="Source ID"),
     session_id: str = Path(..., description="Session ID"),
+    principal: Principal = Depends(get_principal),
 ):
     """Send a message to source chat session with SSE streaming response."""
     try:
@@ -490,6 +531,7 @@ async def send_message_to_source_chat(
             full_session_id,
             session,
         ) = await get_verified_source_session(source_id, session_id)
+        await check_chat_session(principal, full_session_id, NB_EDITOR)
 
         if not request.message:
             raise HTTPException(status_code=400, detail="Message content is required")

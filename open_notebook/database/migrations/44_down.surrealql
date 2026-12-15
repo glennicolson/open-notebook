@@ -1,0 +1,12 @@
+REMOVE EVENT IF EXISTS user_share_cleanup ON TABLE user;
+REMOVE EVENT IF EXISTS notebook_share_cleanup ON TABLE notebook;
+REMOVE TABLE IF EXISTS share_link;
+REMOVE TABLE IF EXISTS notebook_share;
+REMOVE INDEX IF EXISTS idx_notebook_owner ON notebook;
+UPDATE notebook UNSET owner;
+UPDATE source UNSET owner;
+UPDATE note UNSET owner;
+UPDATE chat_session UNSET owner;
+REMOVE FIELD IF EXISTS owner ON notebook;
+REMOVE FIELD IF EXISTS owner ON source;
+REMOVE FIELD IF EXISTS owner ON note;

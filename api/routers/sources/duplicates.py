@@ -4,7 +4,7 @@ import os
 from typing import Any, List, Optional
 from urllib.parse import urlparse
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from loguru import logger
 
 from api.credentials_service import validate_url
@@ -13,6 +13,7 @@ from api.models import (
     DuplicateCheckResponse,
     DuplicateSourceInfo,
 )
+from api.permissions import Principal, get_principal
 from open_notebook.database.repository import repo_query
 from open_notebook.exceptions import InvalidInputError
 from open_notebook.utils.source_dedup import (
@@ -48,6 +49,7 @@ async def find_duplicate_sources(
     title: Optional[str] = None,
     content: Optional[str] = None,
     filename: Optional[str] = None,
+    principal: Optional[Principal] = None,
 ) -> List[DuplicateSourceInfo]:
     """Find existing sources matching the candidate (#257).
 
@@ -98,6 +100,16 @@ async def find_duplicate_sources(
         params["weak_file"] = weak.rsplit(".", 1)[0] if "." in weak else weak
     if not clauses:
         return []
+    where = " OR ".join(clauses)
+    if principal is not None:
+        # Only sources the caller can read (ADR-029): a probe must not say
+        # what is in someone else's notebooks.
+        from api.routers.sources._shared import readable_sources_clause
+
+        readable, readable_params = await readable_sources_clause(principal)
+        if readable:
+            where = f"({where}) AND {readable}"
+            params.update(readable_params)
     # Select full_text only for rows that can content-match; filename/URL-only
     # candidates skip the heavy column in the query and get excerpt=NONE.
     want_text = bool(wanted_hash)
@@ -106,7 +118,7 @@ async def find_duplicate_sources(
             "SELECT id, title, asset, created, updated"
             + (", full_text" if want_text else "")
             + " FROM source WHERE "
-            + " OR ".join(clauses),
+            + where,
             params,
         )
     except Exception as e:  # pragma: no cover - defensive
@@ -137,7 +149,9 @@ async def find_duplicate_sources(
 
 
 @router.post("/sources/check-duplicates", response_model=DuplicateCheckResponse)
-async def check_duplicates(payload: DuplicateCheckRequest):
+async def check_duplicates(
+    payload: DuplicateCheckRequest, principal: Principal = Depends(get_principal)
+):
     """Pre-creation duplicate probe for the add-source flow (#257).
 
     Returns matching sources with a summary (title, filename, dates, excerpt)
@@ -159,5 +173,6 @@ async def check_duplicates(payload: DuplicateCheckRequest):
         title=payload.title,
         content=payload.content,
         filename=payload.filename,
+        principal=principal,
     )
     return DuplicateCheckResponse(duplicates=duplicates)

@@ -21,6 +21,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/access-keys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Keys */
+        get: operations["list_keys_api_access_keys_get"];
+        put?: never;
+        /**
+         * Create Key
+         * @description Create an access key for your account. It can do at most what your role
+         *     allows, limited further by its scopes and, optionally, to some notebooks.
+         */
+        post: operations["create_key_api_access_keys_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/access-keys/{key_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Revoke Key
+         * @description Revoke a key: it stops working at once.
+         */
+        delete: operations["revoke_key_api_access_keys__key_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/agents": {
         parameters: {
             query?: never;
@@ -387,7 +429,7 @@ export interface paths {
         put?: never;
         /**
          * Generate Artifact
-         * @description Queue an artifact for generation in the background.
+         * @description Queue an artifact for generation in the background (editors of the notebook).
          */
         post: operations["generate_artifact_api_artifacts_post"];
         delete?: never;
@@ -571,6 +613,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/audit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Audit Events */
+        get: operations["list_audit_events_api_audit_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/audit/export.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Export Audit Events */
+        get: operations["export_audit_events_api_audit_export_csv_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/audit/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Audit Settings */
+        get: operations["get_audit_settings_api_audit_settings_get"];
+        /** Update Audit Settings */
+        put: operations["update_audit_settings_api_audit_settings_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/account": {
         parameters: {
             query?: never;
@@ -580,14 +674,14 @@ export interface paths {
         };
         /**
          * Get Login Account
-         * @description Where the login comes from, for the Settings page. Never the password.
+         * @description The signed-in account and where the login comes from. Never a password.
          */
         get: operations["get_login_account_api_auth_account_get"];
         /**
          * Change Login Account
-         * @description Change the username, the password or both. Asks for the current password
-         *     again, signs every session out and answers with a new session for this
-         *     client.
+         * @description Change one's username, password or both. Asks for the current password
+         *     again, signs the account out everywhere and answers with a new session
+         *     for this client.
          */
         put: operations["change_login_account_api_auth_account_put"];
         post?: never;
@@ -608,11 +702,13 @@ export interface paths {
         put?: never;
         /**
          * Login
-         * @description Exchange the password for a session token. When the login has a username
-         *     (``username_required`` in GET /api/auth/status) it must be sent too.
+         * @description Exchange a username and password for a session token (the environment
+         *     login without a username takes the password alone; see
+         *     ``username_required`` in GET /api/auth/status).
          *
-         *     A login with passkeys answers with ``second_step`` instead of a token:
-         *     finish at POST /api/auth/login/passkey or /api/auth/login/recovery.
+         *     An account with a second step answers with ``second_step`` instead of a
+         *     token: finish at POST /api/auth/login/passkey, /login/totp or
+         *     /login/recovery.
          *
          *     The token is random, stored server-side as a hash and expires after
          *     OPEN_NOTEBOOK_SESSION_TTL_HOURS without use. Send it as
@@ -658,10 +754,30 @@ export interface paths {
         put?: never;
         /**
          * Login With Recovery Code
-         * @description Second step of a sign-in without a passkey: one unused recovery code.
-         *     Each code works once.
+         * @description Second step of a sign-in without a passkey or the app: one unused
+         *     recovery code. Each code works once.
          */
         post: operations["login_with_recovery_code_api_auth_login_recovery_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/login/totp": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Login With Totp
+         * @description Second step of a sign-in: a six-digit code from the authenticator app.
+         */
+        post: operations["login_with_totp_api_auth_login_totp_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -691,6 +807,62 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/auth/oidc/callback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Oidc Callback */
+        post: operations["oidc_callback_api_auth_oidc_callback_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/oidc/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Oidc Config */
+        get: operations["get_oidc_config_api_auth_oidc_config_get"];
+        /**
+         * Set Oidc Config
+         * @description Set up the provider. Asks for the admin's password again.
+         */
+        put: operations["set_oidc_config_api_auth_oidc_config_put"];
+        post?: never;
+        /** Delete Oidc Config */
+        delete: operations["delete_oidc_config_api_auth_oidc_config_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/oidc/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Oidc Start */
+        post: operations["oidc_start_api_auth_oidc_start_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/passkeys": {
         parameters: {
             query?: never;
@@ -700,15 +872,15 @@ export interface paths {
         };
         /**
          * List Passkeys
-         * @description The login's passkeys and how many recovery codes are left.
+         * @description This account's passkeys, app and how many recovery codes are left.
          */
         get: operations["list_passkeys_api_auth_passkeys_get"];
         put?: never;
         /**
          * Add Passkey
-         * @description Second half of adding a passkey. The first one switches the second step
-         *     on: every other session is signed out, this client gets a new one, and
-         *     the recovery codes are returned once.
+         * @description Second half of adding a passkey. The account's first second step switches
+         *     it on: every other session of the account is signed out, this client gets
+         *     a new one, and the recovery codes are returned once.
          */
         post: operations["add_passkey_api_auth_passkeys_post"];
         delete?: never;
@@ -750,10 +922,30 @@ export interface paths {
         put?: never;
         /**
          * Remove Passkey
-         * @description Remove a passkey. Signs every session out and answers with a new one for
-         *     this client. Removing the last one switches the second step off.
+         * @description Remove a passkey. Signs the account out everywhere and answers with a new
+         *     session for this client. Removing the last second step switches it off.
          */
         post: operations["remove_passkey_api_auth_passkeys__passkey_id__remove_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Update Profile
+         * @description Change one's display name and e-mail address.
+         */
+        put: operations["update_profile_api_auth_profile_put"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -780,6 +972,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/auth/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Sessions
+         * @description This account's live sessions (browsers and clients signed in).
+         */
+        get: operations["list_sessions_api_auth_sessions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/sessions/revoke-all": {
         parameters: {
             query?: never;
@@ -791,11 +1003,31 @@ export interface paths {
         put?: never;
         /**
          * Revoke All
-         * @description Sign out everywhere: end every session, this one included. For a browser
-         *     that was lost or left signed in somewhere; signing in again needs the
-         *     password (and the passkey, if there is one).
+         * @description Sign out everywhere: end every session of this account, this one
+         *     included. For a browser that was lost or left signed in somewhere;
+         *     signing in again needs the password (and the second step, if any).
          */
         post: operations["revoke_all_api_auth_sessions_revoke_all_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/sessions/{session_id}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Revoke One Session
+         * @description End one of this account's sessions.
+         */
+        post: operations["revoke_one_session_api_auth_sessions__session_id__revoke_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -813,14 +1045,36 @@ export interface paths {
         put?: never;
         /**
          * Setup Login
-         * @description Create the instance's login and sign in with it.
+         * @description Create the first account, an admin, and sign in with it.
          *
-         *     Works once, while no login exists, and needs the one-time setup code the
-         *     API wrote to ``login-setup-code`` in its data folder: until a login exists
-         *     the instance is open, so creating one must take more than reaching the
-         *     page. The password is stored only as a salted scrypt hash.
+         *     Works once, while no account exists, and needs the one-time setup code
+         *     the API wrote to ``login-setup-code`` in its data folder: until a login
+         *     exists the instance is open, so creating one must take more than reaching
+         *     the page. The password is stored only as a salted scrypt hash. Notebooks
+         *     made so far become this admin's.
          */
         post: operations["setup_login_api_auth_setup_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/setup-account": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Setup Account
+         * @description Choose a password with the one-time setup code an admin handed over (a
+         *     new account, or a reset of a forgotten password), and sign in.
+         */
+        post: operations["setup_account_api_auth_setup_account_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -837,11 +1091,74 @@ export interface paths {
         /**
          * Get Auth Status
          * @description Whether a login is required, for the sign-in page. Public: it says what
-         *     the form must ask for and nothing about the login itself.
+         *     the form must ask for and nothing about the accounts themselves.
          */
         get: operations["get_auth_status_api_auth_status_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/totp/disable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Totp Disable
+         * @description Remove the authenticator app. Signs the account out everywhere and
+         *     answers with a new session for this client.
+         */
+        post: operations["totp_disable_api_auth_totp_disable_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/totp/enable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Totp Enable
+         * @description Switch the app on with a code it shows. The first second step returns
+         *     the recovery codes (once) and a new session for this client.
+         */
+        post: operations["totp_enable_api_auth_totp_enable_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/totp/setup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Totp Setup
+         * @description First half of adding an authenticator app: the secret and a QR code to
+         *     scan. Nothing changes until POST /api/auth/totp/enable confirms a code.
+         */
+        post: operations["totp_setup_api_auth_totp_setup_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1158,13 +1475,13 @@ export interface paths {
         };
         /**
          * Get Sessions
-         * @description Get all chat sessions for a notebook.
+         * @description Get the caller's chat sessions for a notebook (chats are personal).
          */
         get: operations["get_sessions_api_chat_sessions_get"];
         put?: never;
         /**
          * Create Session
-         * @description Create a new chat session.
+         * @description Create a new chat session (chatting reads the notebook; the chat is yours).
          */
         post: operations["create_session_api_chat_sessions_post"];
         delete?: never;
@@ -1337,7 +1654,10 @@ export interface paths {
         };
         /** Get Citation Settings */
         get: operations["get_citation_settings_api_citations_settings_get"];
-        /** Update Citation Settings */
+        /**
+         * Update Citation Settings
+         * @description Instance-wide settings: admins only.
+         */
         put: operations["update_citation_settings_api_citations_settings_put"];
         post?: never;
         delete?: never;
@@ -1499,7 +1819,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get Collections */
+        /**
+         * Get Collections
+         * @description Collections, each listing only the notebooks the caller can read.
+         */
         get: operations["get_collections_api_collections_get"];
         put?: never;
         /** Create Collection */
@@ -1560,7 +1883,11 @@ export interface paths {
         };
         /**
          * Get Command Job Status
-         * @description Get the status of a specific command job
+         * @description Get the status of a specific command job.
+         *
+         *     Anyone signed in may poll a job whose id they were handed (the page waits
+         *     on the jobs it started); only an admin sees its ``result``, which can
+         *     carry content from any notebook.
          */
         get: operations["get_command_job_status_api_commands_jobs__job_id__get"];
         put?: never;
@@ -2103,7 +2430,10 @@ export interface paths {
         };
         /** Get Discovery Settings */
         get: operations["get_discovery_settings_api_discovery_settings_get"];
-        /** Update Discovery Settings */
+        /**
+         * Update Discovery Settings
+         * @description Instance-wide search settings: admins only.
+         */
         put: operations["update_discovery_settings_api_discovery_settings_put"];
         post?: never;
         delete?: never;
@@ -2123,7 +2453,7 @@ export interface paths {
         put?: never;
         /**
          * Embed Content
-         * @description Embed content for vector search.
+         * @description Embed content for vector search. Needs editor on the item.
          */
         post: operations["embed_content_api_embed_post"];
         delete?: never;
@@ -2507,7 +2837,7 @@ export interface paths {
         };
         /**
          * Get Library Sessions
-         * @description List library chat sessions, most recently used first.
+         * @description List the caller's library chat sessions, most recently used first.
          */
         get: operations["get_library_sessions_api_library_chat_sessions_get"];
         put?: never;
@@ -2953,13 +3283,13 @@ export interface paths {
         };
         /**
          * Get Notebooks
-         * @description Get all notebooks with optional filtering and ordering.
+         * @description Get the notebooks the caller can read, with optional filtering and ordering.
          */
         get: operations["get_notebooks_api_notebooks_get"];
         put?: never;
         /**
          * Create Notebook
-         * @description Create a new notebook.
+         * @description Create a new notebook, owned by the caller.
          */
         post: operations["create_notebook_api_notebooks_post"];
         delete?: never;
@@ -3193,6 +3523,8 @@ export interface paths {
         /**
          * Export Notebook Bundle
          * @description Download one notebook as a zip bundle (JSON + original files + Markdown).
+         *
+         *     Anyone who can read the notebook can export it.
          */
         get: operations["export_notebook_bundle_api_notebooks__notebook_id__export_get"];
         put?: never;
@@ -3275,8 +3607,30 @@ export interface paths {
          * @description Move the sources, notes and chats of another notebook into this one.
          *
          *     One transaction: a failure leaves both notebooks exactly as they were.
+         *     Needs editor on this notebook and ownership of the one emptied.
          */
         post: operations["merge_notebook_api_notebooks__notebook_id__merge_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/notebooks/{notebook_id}/owner": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Transfer Notebook
+         * @description Give the notebook to another user. The previous owner keeps editing it
+         *     (an editor share) unless they are an admin.
+         */
+        put: operations["transfer_notebook_api_notebooks__notebook_id__owner_put"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3342,6 +3696,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/notebooks/{notebook_id}/share-links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Share Links */
+        get: operations["list_share_links_api_notebooks__notebook_id__share_links_get"];
+        put?: never;
+        /**
+         * Create Share Link
+         * @description A read-only link anyone who has it can open without signing in: the
+         *     notebook (notes, source list, Studio artifacts), one artifact, or a
+         *     snapshot of one chat as it is now.
+         */
+        post: operations["create_share_link_api_notebooks__notebook_id__share_links_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/notebooks/{notebook_id}/shares": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Shares */
+        get: operations["list_shares_api_notebooks__notebook_id__shares_get"];
+        /**
+         * Share Notebook
+         * @description Share with a user as viewer or editor, or change their role.
+         */
+        put: operations["share_notebook_api_notebooks__notebook_id__shares_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/notebooks/{notebook_id}/shares/{user_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Unshare Notebook
+         * @description Stop sharing with a user. Anyone may take themselves off a notebook.
+         */
+        delete: operations["unshare_notebook_api_notebooks__notebook_id__shares__user_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/notebooks/{notebook_id}/sources/{source_id}": {
         parameters: {
             query?: never;
@@ -3354,6 +3772,9 @@ export interface paths {
         /**
          * Add Source To Notebook
          * @description Add an existing source to a notebook (create the reference).
+         *
+         *     Needs editor on the notebook and read access to the source: linking must
+         *     not be a way to reach someone else's source.
          */
         post: operations["add_source_to_notebook_api_notebooks__notebook_id__sources__source_id__post"];
         /**
@@ -3393,13 +3814,13 @@ export interface paths {
         };
         /**
          * Get Notes
-         * @description Get all notes with optional notebook filtering.
+         * @description Get the notes the caller can read, optionally of one notebook.
          */
         get: operations["get_notes_api_notes_get"];
         put?: never;
         /**
          * Create Note
-         * @description Create a new note.
+         * @description Create a new note, owned by the caller.
          */
         post: operations["create_note_api_notes_post"];
         delete?: never;
@@ -3520,7 +3941,8 @@ export interface paths {
         };
         /**
          * List Podcast Episodes
-         * @description List all podcast episodes
+         * @description List the podcast episodes the caller can reach (through their notebook;
+         *     episodes without one: admins only).
          */
         get: operations["list_podcast_episodes_api_podcasts_episodes_get"];
         put?: never;
@@ -3604,7 +4026,8 @@ export interface paths {
         };
         /**
          * List Podcast Feeds
-         * @description List the feeds that exist. Never returns a token or a link.
+         * @description List the feeds the caller manages (admins: all of them; others: the
+         *     feeds of notebooks they own). Never returns a token or a link.
          */
         get: operations["list_podcast_feeds_api_podcasts_feeds_get"];
         put?: never;
@@ -3734,7 +4157,7 @@ export interface paths {
         get?: never;
         /**
          * Update Privacy Settings
-         * @description Change local-only mode, usage recording or retention.
+         * @description Change local-only mode, usage recording or retention (admins only).
          *
          *     Returns 422 when the environment overrides the setting being changed.
          */
@@ -3815,7 +4238,7 @@ export interface paths {
         };
         /**
          * Get Recently Viewed
-         * @description Get recently viewed notebooks and sources, newest first.
+         * @description Get recently viewed notebooks and sources the caller can read, newest first.
          */
         get: operations["get_recently_viewed_api_recently_viewed_get"];
         put?: never;
@@ -3973,7 +4396,7 @@ export interface paths {
         put?: never;
         /**
          * Search Knowledge Base
-         * @description Search the knowledge base using text or vector search.
+         * @description Search the notebooks the caller can read, by text or by meaning.
          */
         post: operations["search_knowledge_base_api_search_post"];
         delete?: never;
@@ -4036,9 +4459,46 @@ export interface paths {
         get: operations["get_settings_api_settings_get"];
         /**
          * Update Settings
-         * @description Update application settings.
+         * @description Update application settings (admins only).
          */
         put: operations["update_settings_api_settings_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/share-links/{link_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Revoke Share Link */
+        delete: operations["revoke_share_link_api_share_links__link_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/shared/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Shared
+         * @description What the link shares, read only. Never credentials or other notebooks.
+         */
+        get: operations["get_shared_api_shared__token__get"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -4055,13 +4515,16 @@ export interface paths {
         };
         /**
          * Get Sources
-         * @description Get sources with pagination and sorting support.
+         * @description Get the sources the caller can read, with pagination and sorting.
          */
         get: operations["get_sources_api_sources_get"];
         put?: never;
         /**
          * Create Source
          * @description Create a new source with support for both JSON and multipart form data.
+         *
+         *     Needs editor on every notebook it goes into; a source in no notebook needs
+         *     an account that may create (editor or admin). The caller owns it.
          */
         post: operations["create_source_api_sources_post"];
         delete?: never;
@@ -4134,7 +4597,7 @@ export interface paths {
         post?: never;
         /**
          * Delete Source
-         * @description Delete a source.
+         * @description Delete a source. Needs editor on every notebook it is in (or owning it).
          */
         delete: operations["delete_source_api_sources__source_id__delete"];
         options?: never;
@@ -4151,13 +4614,13 @@ export interface paths {
         };
         /**
          * Get Source Chat Sessions
-         * @description Get all chat sessions for a source.
+         * @description Get the caller's chat sessions for a source (chats are personal).
          */
         get: operations["get_source_chat_sessions_api_sources__source_id__chat_sessions_get"];
         put?: never;
         /**
          * Create Source Chat Session
-         * @description Create a new chat session for a source.
+         * @description Create a new chat session for a source (chatting reads it; the chat is yours).
          */
         post: operations["create_source_chat_session_api_sources__source_id__chat_sessions_post"];
         delete?: never;
@@ -4522,7 +4985,7 @@ export interface paths {
         put?: never;
         /**
          * Review Card
-         * @description Grade a card; FSRS schedules when it comes back.
+         * @description Grade a card; FSRS schedules when it comes back (a change: editors).
          */
         post: operations["review_card_api_study_cards__card_id__review_post"];
         delete?: never;
@@ -4666,7 +5129,7 @@ export interface paths {
         };
         /**
          * Get Tag Assignments
-         * @description Map of item id to tag names, for filtering lists.
+         * @description Map of item id to tag names, for filtering lists (readable items only).
          */
         get: operations["get_tag_assignments_api_tags_assignments_get"];
         put?: never;
@@ -4919,6 +5382,131 @@ export interface paths {
         get: operations["get_usage_summary_api_usage_summary_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Users */
+        get: operations["list_users_api_users_get"];
+        put?: never;
+        /**
+         * Create User
+         * @description Create an account. Answers with a one-time setup code (shown once, valid
+         *     for a week) that the person uses at /setup-account to choose a password.
+         */
+        post: operations["create_user_api_users_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/users/directory": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * User Directory
+         * @description Who a notebook can be shared with: enabled accounts, names only.
+         */
+        get: operations["user_directory_api_users_directory_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/users/{user_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update User
+         * @description Change an account. Disabling it signs it out everywhere.
+         */
+        patch: operations["update_user_api_users__user_id__patch"];
+        trace?: never;
+    };
+    "/api/users/{user_id}/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Delete User
+         * @description Delete the account. Its notebooks, sources, notes and chats go to
+         *     ``reassign_to``; its sessions, passkeys, access keys and shares go away.
+         */
+        post: operations["delete_user_api_users__user_id__delete_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/users/{user_id}/setup-code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reset User
+         * @description A new one-time setup code for the account. Its password stops working at
+         *     once and it is signed out everywhere; the person chooses a new password
+         *     with the code. Its passkeys and app stay.
+         */
+        post: operations["reset_user_api_users__user_id__setup_code_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/users/{user_id}/sign-out": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sign Out User
+         * @description End every session of the account (its access keys keep working).
+         */
+        post: operations["sign_out_user_api_users__user_id__sign_out_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5496,6 +6084,90 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AccessKeyCreateRequest */
+        AccessKeyCreateRequest: {
+            /**
+             * Current Password
+             * @description Your password, asked again
+             */
+            current_password?: string | null;
+            /**
+             * Expires In Days
+             * @description Days until the key stops working; null: never
+             */
+            expires_in_days?: number | null;
+            /** Name */
+            name: string;
+            /**
+             * Notebook Ids
+             * @description Limit the key to these notebooks; null for all you can reach
+             */
+            notebook_ids?: string[] | null;
+            /** Scopes */
+            scopes?: ("read" | "write" | "admin")[];
+            /**
+             * Totp Code
+             * @description An app code instead, for accounts without a password
+             */
+            totp_code?: string | null;
+        };
+        /** AccessKeyCreatedResponse */
+        AccessKeyCreatedResponse: {
+            key: components["schemas"]["AccessKeyInfo"];
+            /**
+             * Token
+             * @description The access key. Shown once; store it now.
+             */
+            token: string;
+        };
+        /** AccessKeyInfo */
+        AccessKeyInfo: {
+            /** Created */
+            created?: string | null;
+            /**
+             * Expired
+             * @default false
+             */
+            expired?: boolean;
+            /** Expires At */
+            expires_at?: string | null;
+            /**
+             * Hint
+             * @description Last four characters of the key
+             */
+            hint: string;
+            /** Id */
+            id: string;
+            /** Last Used */
+            last_used?: string | null;
+            /** Name */
+            name: string;
+            /**
+             * Notebook Ids
+             * @description The notebooks the key is limited to; null for all
+             */
+            notebook_ids?: string[] | null;
+            /** Scopes */
+            scopes: ("read" | "write" | "admin")[];
+            /** User Id */
+            user_id?: string | null;
+            /** Username */
+            username?: string | null;
+        };
+        /** AccessKeyListResponse */
+        AccessKeyListResponse: {
+            /** Keys */
+            keys: components["schemas"]["AccessKeyInfo"][];
+        };
+        /** AccountSetupRequest */
+        AccountSetupRequest: {
+            /** Password */
+            password: string;
+            /** Setup Code */
+            setup_code: string;
+            /** Username */
+            username: string;
+        };
         /** ActivityEvent */
         ActivityEvent: {
             /** Finished At */
@@ -6005,6 +6677,48 @@ export interface components {
             file_path?: string | null;
             /** Url */
             url?: string | null;
+        };
+        /** AuditEventEntry */
+        AuditEventEntry: {
+            /** Actor */
+            actor?: string | null;
+            /** Actor Name */
+            actor_name?: string | null;
+            /** At */
+            at?: string | null;
+            /** Client */
+            client?: string | null;
+            /** Detail */
+            detail?: {
+                [key: string]: unknown;
+            } | null;
+            /** Event */
+            event: string;
+            /** Id */
+            id: string;
+            /** Outcome */
+            outcome: string;
+            /** Target */
+            target?: string | null;
+            /** Via */
+            via?: string | null;
+        };
+        /** AuditEventListResponse */
+        AuditEventListResponse: {
+            /** Event Types */
+            event_types: string[];
+            /** Events */
+            events: components["schemas"]["AuditEventEntry"][];
+        };
+        /** AuditSettingsRequest */
+        AuditSettingsRequest: {
+            /** Retention Days */
+            retention_days: number;
+        };
+        /** AuditSettingsResponse */
+        AuditSettingsResponse: {
+            /** Retention Days */
+            retention_days: number;
         };
         /**
          * AutoAssignResult
@@ -8365,8 +9079,23 @@ export interface components {
              * @description Whether PUT /api/auth/account can change this login
              */
             can_change: boolean;
+            /** Display Name */
+            display_name?: string | null;
+            /** Email */
+            email?: string | null;
+            /**
+             * Has Password
+             * @description Whether the account has a password (single sign-on may not)
+             * @default false
+             */
+            has_password?: boolean;
             /** Password Min Length */
             password_min_length: number;
+            /**
+             * Role
+             * @description Role of the caller; admin without accounts
+             */
+            role?: ("admin" | "editor" | "viewer") | null;
             /**
              * Setup Available
              * @description Whether POST /api/auth/setup can create a login now
@@ -8383,6 +9112,17 @@ export interface components {
              * @enum {string}
              */
             source: "none" | "environment" | "database";
+            /**
+             * Totp Enabled
+             * @description Whether an authenticator app is the account's second step
+             * @default false
+             */
+            totp_enabled?: boolean;
+            /**
+             * User Id
+             * @description Record id of the signed-in user
+             */
+            user_id?: string | null;
             /**
              * Username
              * @description The login's username, if any
@@ -8998,6 +9738,11 @@ export interface components {
             /** Warnings */
             warnings?: string[];
         };
+        /** NotebookOwnerRequest */
+        NotebookOwnerRequest: {
+            /** User Id */
+            user_id: string;
+        };
         /** NotebookRef */
         NotebookRef: {
             /** Id */
@@ -9023,6 +9768,43 @@ export interface components {
             source_count: number;
             /** Updated */
             updated: string;
+        };
+        /** NotebookShareEntry */
+        NotebookShareEntry: {
+            /** Created */
+            created?: string | null;
+            /** Display Name */
+            display_name: string;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "viewer" | "editor";
+            /** User Id */
+            user_id: string;
+            /** Username */
+            username: string;
+        };
+        /** NotebookShareRequest */
+        NotebookShareRequest: {
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "viewer" | "editor";
+            /** User Id */
+            user_id: string;
+        };
+        /** NotebookSharesResponse */
+        NotebookSharesResponse: {
+            owner?: components["schemas"]["UserDirectoryEntry"] | null;
+            /** Shares */
+            shares: components["schemas"]["NotebookShareEntry"][];
+            /**
+             * Your Role
+             * @enum {string}
+             */
+            your_role: "viewer" | "editor" | "owner";
         };
         /** NotebookUpdate */
         NotebookUpdate: {
@@ -9065,6 +9847,105 @@ export interface components {
         };
         /** OAuthStartResponse */
         OAuthStartResponse: {
+            /** Authorization Url */
+            authorization_url: string;
+        };
+        /** OidcCallbackRequest */
+        OidcCallbackRequest: {
+            /** Code */
+            code: string;
+            /** State */
+            state: string;
+        };
+        /** OidcConfigRequest */
+        OidcConfigRequest: {
+            /** Allowed Domains */
+            allowed_domains?: string[];
+            /** Allowed Emails */
+            allowed_emails?: string[];
+            /**
+             * Auto Create
+             * @default false
+             */
+            auto_create?: boolean;
+            /** Client Id */
+            client_id: string;
+            /**
+             * Client Secret
+             * @description Omit to keep the stored one
+             */
+            client_secret?: string | null;
+            /** Current Password */
+            current_password?: string | null;
+            /**
+             * Default Role
+             * @default viewer
+             * @enum {string}
+             */
+            default_role?: "viewer" | "editor";
+            /** Display Name */
+            display_name?: string | null;
+            /**
+             * Enabled
+             * @default true
+             */
+            enabled?: boolean;
+            /** Issuer */
+            issuer: string;
+        };
+        /** OidcConfigResponse */
+        OidcConfigResponse: {
+            /** Allowed Domains */
+            allowed_domains?: string[];
+            /** Allowed Emails */
+            allowed_emails?: string[];
+            /**
+             * Auto Create
+             * @default false
+             */
+            auto_create?: boolean;
+            /**
+             * Client Id
+             * @default
+             */
+            client_id?: string;
+            /** Configured */
+            configured: boolean;
+            /**
+             * Default Role
+             * @default viewer
+             * @enum {string}
+             */
+            default_role?: "viewer" | "editor";
+            /**
+             * Display Name
+             * @default Single sign-on
+             */
+            display_name?: string;
+            /**
+             * Enabled
+             * @default false
+             */
+            enabled?: boolean;
+            /**
+             * Has Client Secret
+             * @default false
+             */
+            has_client_secret?: boolean;
+            /**
+             * Issuer
+             * @default
+             */
+            issuer?: string;
+            /**
+             * Redirect Path
+             * @description Register <the app's address> + this path at the provider
+             * @default /auth/oidc/callback
+             */
+            redirect_path?: string;
+        };
+        /** OidcStartResponse */
+        OidcStartResponse: {
             /** Authorization Url */
             authorization_url: string;
         };
@@ -9206,6 +10087,12 @@ export interface components {
              * @default 0
              */
             recovery_codes_left?: number;
+            /**
+             * Totp Enabled
+             * @description Whether an authenticator app is also a second step
+             * @default false
+             */
+            totp_enabled?: boolean;
         };
         /** PasskeyRegistrationOptionsResponse */
         PasskeyRegistrationOptionsResponse: {
@@ -9486,6 +10373,16 @@ export interface components {
             requests: number;
             /** Start */
             start: string;
+        };
+        /** ProfileUpdateRequest */
+        ProfileUpdateRequest: {
+            /** Display Name */
+            display_name?: string | null;
+            /**
+             * Email
+             * @description Empty text removes it; null keeps it
+             */
+            email?: string | null;
         };
         /** ProviderAvailabilityResponse */
         ProviderAvailabilityResponse: {
@@ -10502,6 +11399,12 @@ export interface components {
              * @description Send it back with the passkey answer or a recovery code
              */
             token: string;
+            /**
+             * Totp
+             * @description Whether a code from an authenticator app can answer (POST /api/auth/login/totp)
+             * @default false
+             */
+            totp?: boolean;
         };
         /** SendMessageRequest */
         SendMessageRequest: {
@@ -10554,6 +11457,34 @@ export interface components {
              * @description The sentence without markers or markdown
              */
             text: string;
+        };
+        /** SessionEntry */
+        SessionEntry: {
+            /** Client */
+            client?: string | null;
+            /** Created */
+            created?: string | null;
+            /**
+             * Current
+             * @default false
+             */
+            current?: boolean;
+            /** Expires At */
+            expires_at?: string | null;
+            /** Id */
+            id: string;
+            /** Last Used */
+            last_used?: string | null;
+            /**
+             * Method
+             * @default password
+             */
+            method?: string;
+        };
+        /** SessionListResponse */
+        SessionListResponse: {
+            /** Sessions */
+            sessions: components["schemas"]["SessionEntry"][];
         };
         /** SetTagsRequest */
         SetTagsRequest: {
@@ -10612,6 +11543,190 @@ export interface components {
             docling_vision_url?: string | null;
             /** Youtube Preferred Languages */
             youtube_preferred_languages?: string[] | null;
+        };
+        /** SetupCodeRequest */
+        SetupCodeRequest: {
+            /** Current Password */
+            current_password?: string | null;
+        };
+        /** SetupCodeResponse */
+        SetupCodeResponse: {
+            /**
+             * Setup Code
+             * @description One-time code for the user to choose a password with. Shown once.
+             */
+            setup_code?: string | null;
+            /**
+             * Setup Url Path
+             * @description Path of the page where the code is used
+             */
+            setup_url_path?: string | null;
+            user: components["schemas"]["UserInfo"];
+        };
+        /** ShareLinkCreateRequest */
+        ShareLinkCreateRequest: {
+            /** Expires In Days */
+            expires_in_days?: number | null;
+            /**
+             * Kind
+             * @default notebook
+             * @enum {string}
+             */
+            kind?: "notebook" | "artifact" | "chat";
+            /** Label */
+            label?: string | null;
+            /**
+             * Target Id
+             * @description The artifact or chat session for kind artifact or chat
+             */
+            target_id?: string | null;
+        };
+        /** ShareLinkCreatedResponse */
+        ShareLinkCreatedResponse: {
+            link: components["schemas"]["ShareLinkInfo"];
+            /**
+             * Token
+             * @description Shown once
+             */
+            token: string;
+            /**
+             * Url Path
+             * @description Path of the read-only page, e.g. /shared/<token>
+             */
+            url_path: string;
+        };
+        /** ShareLinkInfo */
+        ShareLinkInfo: {
+            /** Created */
+            created?: string | null;
+            /** Created By */
+            created_by?: string | null;
+            /**
+             * Expired
+             * @default false
+             */
+            expired?: boolean;
+            /** Expires At */
+            expires_at?: string | null;
+            /** Hint */
+            hint: string;
+            /** Id */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "notebook" | "artifact" | "chat";
+            /**
+             * Label
+             * @default
+             */
+            label?: string;
+            /** Last Used */
+            last_used?: string | null;
+            /** Notebook Id */
+            notebook_id: string;
+            /** Target Id */
+            target_id?: string | null;
+            /**
+             * Views
+             * @default 0
+             */
+            views?: number;
+        };
+        /** ShareLinkListResponse */
+        ShareLinkListResponse: {
+            /** Links */
+            links: components["schemas"]["ShareLinkInfo"][];
+        };
+        /** SharedArtifact */
+        SharedArtifact: {
+            /** Content */
+            content?: unknown | null;
+            /** Created */
+            created?: string | null;
+            /** Format */
+            format?: string | null;
+            /** Id */
+            id: string;
+            /**
+             * Renderer
+             * @description The Studio renderer that displays it (as in the app)
+             */
+            renderer?: string | null;
+            /** Title */
+            title?: string | null;
+            /** Type Name */
+            type_name?: string | null;
+        };
+        /** SharedChatMessage */
+        SharedChatMessage: {
+            /** Content */
+            content: string;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "human" | "ai";
+        };
+        /** SharedNote */
+        SharedNote: {
+            /** Content */
+            content?: string | null;
+            /** Id */
+            id: string;
+            /** Title */
+            title?: string | null;
+            /** Updated */
+            updated?: string | null;
+        };
+        /** SharedSource */
+        SharedSource: {
+            /** Id */
+            id: string;
+            /** Kind */
+            kind?: string | null;
+            /** Title */
+            title?: string | null;
+            /** Url */
+            url?: string | null;
+        };
+        /**
+         * SharedView
+         * @description What a read-only share link shows. Never credentials or other notebooks.
+         */
+        SharedView: {
+            /** Artifacts */
+            artifacts?: components["schemas"]["SharedArtifact"][];
+            /** Chat Title */
+            chat_title?: string | null;
+            /** Expires At */
+            expires_at?: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "notebook" | "artifact" | "chat";
+            /**
+             * Label
+             * @default
+             */
+            label?: string;
+            /** Messages */
+            messages?: components["schemas"]["SharedChatMessage"][];
+            /** Notebook Description */
+            notebook_description?: string | null;
+            /** Notebook Name */
+            notebook_name: string;
+            /** Notes */
+            notes?: components["schemas"]["SharedNote"][];
+            /** Sources */
+            sources?: components["schemas"]["SharedSource"][];
+        };
+        /** SignedOutResponse */
+        SignedOutResponse: {
+            /** Revoked */
+            revoked: number;
         };
         /** SourceChatSessionResponse */
         SourceChatSessionResponse: {
@@ -11338,6 +12453,51 @@ export interface components {
             /** Unavailable Reason */
             unavailable_reason?: string | null;
         };
+        /** TotpEnableRequest */
+        TotpEnableRequest: {
+            /** Code */
+            code: string;
+            /** Setup Token */
+            setup_token: string;
+        };
+        /** TotpEnabledResponse */
+        TotpEnabledResponse: {
+            /**
+             * Recovery Codes
+             * @description Shown once, when this is the account's first second step
+             */
+            recovery_codes?: string[] | null;
+            session?: components["schemas"]["LoginResponse"] | null;
+        };
+        /** TotpSetupRequest */
+        TotpSetupRequest: {
+            /** Current Password */
+            current_password: string;
+        };
+        /** TotpSetupResponse */
+        TotpSetupResponse: {
+            /** Otpauth Uri */
+            otpauth_uri: string;
+            /**
+             * Qr Svg
+             * @description SVG of a QR code of otpauth_uri
+             */
+            qr_svg: string;
+            /**
+             * Secret
+             * @description Base32 secret, for typing into the app
+             */
+            secret: string;
+            /** Setup Token */
+            setup_token: string;
+        };
+        /** TotpSignInRequest */
+        TotpSignInRequest: {
+            /** Code */
+            code: string;
+            /** Second Step Token */
+            second_step_token: string;
+        };
         /** TranscribeResponse */
         TranscribeResponse: {
             /** Duration */
@@ -11842,6 +13002,117 @@ export interface components {
             input_tokens: number;
             /** Output Tokens */
             output_tokens: number;
+        };
+        /** UserCreateRequest */
+        UserCreateRequest: {
+            /**
+             * Current Password
+             * @description Your password, asked again to create an admin
+             */
+            current_password?: string | null;
+            /** Display Name */
+            display_name?: string | null;
+            /** Email */
+            email?: string | null;
+            /**
+             * Role
+             * @default viewer
+             * @enum {string}
+             */
+            role?: "admin" | "editor" | "viewer";
+            /** Username */
+            username: string;
+        };
+        /** UserDeleteRequest */
+        UserDeleteRequest: {
+            /** Current Password */
+            current_password?: string | null;
+            /**
+             * Reassign To
+             * @description User who takes over the notebooks, sources and notes
+             */
+            reassign_to: string;
+        };
+        /** UserDirectoryEntry */
+        UserDirectoryEntry: {
+            /** Display Name */
+            display_name: string;
+            /** Id */
+            id: string;
+            /** Username */
+            username: string;
+        };
+        /** UserDirectoryResponse */
+        UserDirectoryResponse: {
+            /** Users */
+            users: components["schemas"]["UserDirectoryEntry"][];
+        };
+        /** UserInfo */
+        UserInfo: {
+            /** Created */
+            created?: string | null;
+            /** Disabled */
+            disabled: boolean;
+            /** Display Name */
+            display_name: string;
+            /** Email */
+            email?: string | null;
+            /** Has Password */
+            has_password: boolean;
+            /** Id */
+            id: string;
+            /** Last Login */
+            last_login?: string | null;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "admin" | "editor" | "viewer";
+            /**
+             * Second Step
+             * @description Signing in takes a passkey or an app code
+             * @default false
+             */
+            second_step?: boolean;
+            /** Setup Code Expires */
+            setup_code_expires?: string | null;
+            /**
+             * Setup Pending
+             * @description A one-time setup code is waiting to be used
+             */
+            setup_pending: boolean;
+            /**
+             * Sso
+             * @description Linked to the single sign-on provider
+             * @default false
+             */
+            sso?: boolean;
+            /** Username */
+            username: string;
+        };
+        /** UserListResponse */
+        UserListResponse: {
+            /** Users */
+            users: components["schemas"]["UserInfo"][];
+        };
+        /** UserUpdateRequest */
+        UserUpdateRequest: {
+            /**
+             * Current Password
+             * @description Your password, asked again to make someone an admin
+             */
+            current_password?: string | null;
+            /** Disabled */
+            disabled?: boolean | null;
+            /** Display Name */
+            display_name?: string | null;
+            /**
+             * Email
+             * @description Empty text removes it
+             */
+            email?: string | null;
+            /** Role */
+            role?: ("admin" | "editor" | "viewer") | null;
         };
         /** ValidationError */
         ValidationError: {
@@ -12439,6 +13710,102 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+        };
+    };
+    list_keys_api_access_keys_get: {
+        parameters: {
+            query?: {
+                /** @description Admins: every account's keys */
+                everyone?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccessKeyListResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_key_api_access_keys_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccessKeyCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccessKeyCreatedResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    revoke_key_api_access_keys__key_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccessKeyInfo"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -13717,6 +15084,131 @@ export interface operations {
             };
         };
     };
+    list_audit_events_api_audit_get: {
+        parameters: {
+            query?: {
+                event?: string | null;
+                actor?: string | null;
+                outcome?: string | null;
+                since?: string | null;
+                until?: string | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditEventListResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    export_audit_events_api_audit_export_csv_get: {
+        parameters: {
+            query?: {
+                event?: string | null;
+                actor?: string | null;
+                outcome?: string | null;
+                since?: string | null;
+                until?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_audit_settings_api_audit_settings_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditSettingsResponse"];
+                };
+            };
+        };
+    };
+    update_audit_settings_api_audit_settings_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AuditSettingsRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditSettingsResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_login_account_api_auth_account_get: {
         parameters: {
             query?: never;
@@ -13869,6 +15361,39 @@ export interface operations {
             };
         };
     };
+    login_with_totp_api_auth_login_totp_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TotpSignInRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoginResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     logout_api_auth_logout_post: {
         parameters: {
             query?: never;
@@ -13885,6 +15410,144 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LogoutResponse"];
+                };
+            };
+        };
+    };
+    oidc_callback_api_auth_oidc_callback_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OidcCallbackRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoginStartResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_oidc_config_api_auth_oidc_config_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OidcConfigResponse"];
+                };
+            };
+        };
+    };
+    set_oidc_config_api_auth_oidc_config_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OidcConfigRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OidcConfigResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_oidc_config_api_auth_oidc_config_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OidcConfigResponse"];
+                };
+            };
+        };
+    };
+    oidc_start_api_auth_oidc_start_post: {
+        parameters: {
+            query: {
+                /** @description This app's /auth/oidc/callback address */
+                redirect_uri: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OidcStartResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -14010,6 +15673,39 @@ export interface operations {
             };
         };
     };
+    update_profile_api_auth_profile_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProfileUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoginAccountResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     new_recovery_codes_api_auth_recovery_codes_post: {
         parameters: {
             query?: never;
@@ -14043,6 +15739,26 @@ export interface operations {
             };
         };
     };
+    list_sessions_api_auth_sessions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionListResponse"];
+                };
+            };
+        };
+    };
     revoke_all_api_auth_sessions_revoke_all_post: {
         parameters: {
             query?: never;
@@ -14059,6 +15775,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RevokeAllSessionsResponse"];
+                };
+            };
+        };
+    };
+    revoke_one_session_api_auth_sessions__session_id__revoke_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RevokeAllSessionsResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -14096,6 +15843,39 @@ export interface operations {
             };
         };
     };
+    setup_account_api_auth_setup_account_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccountSetupRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoginStartResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_auth_status_api_auth_status_get: {
         parameters: {
             query?: never;
@@ -14112,6 +15892,105 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+        };
+    };
+    totp_disable_api_auth_totp_disable_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CurrentPasswordRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoginResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    totp_enable_api_auth_totp_enable_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TotpEnableRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TotpEnabledResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    totp_setup_api_auth_totp_setup_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TotpSetupRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TotpSetupResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -19021,6 +20900,41 @@ export interface operations {
             };
         };
     };
+    transfer_notebook_api_notebooks__notebook_id__owner_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                notebook_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NotebookOwnerRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotebookSharesResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     paste_rich_content_api_notebooks__notebook_id__paste_post: {
         parameters: {
             query?: never;
@@ -19175,6 +21089,170 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ResyncPolicyResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_share_links_api_notebooks__notebook_id__share_links_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                notebook_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShareLinkListResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_share_link_api_notebooks__notebook_id__share_links_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                notebook_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShareLinkCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShareLinkCreatedResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_shares_api_notebooks__notebook_id__shares_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                notebook_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotebookSharesResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    share_notebook_api_notebooks__notebook_id__shares_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                notebook_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NotebookShareRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotebookSharesResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    unshare_notebook_api_notebooks__notebook_id__shares__user_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                notebook_id: string;
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotebookSharesResponse"];
                 };
             };
             /** @description Validation Error */
@@ -20581,6 +22659,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SettingsResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    revoke_share_link_api_share_links__link_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                link_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShareLinkInfo"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_shared_api_shared__token__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharedView"];
                 };
             };
             /** @description Validation Error */
@@ -22543,6 +24683,215 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UsageSummaryResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_users_api_users_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserListResponse"];
+                };
+            };
+        };
+    };
+    create_user_api_users_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UserCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SetupCodeResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    user_directory_api_users_directory_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserDirectoryResponse"];
+                };
+            };
+        };
+    };
+    update_user_api_users__user_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UserUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserInfo"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_user_api_users__user_id__delete_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UserDeleteRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignedOutResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reset_user_api_users__user_id__setup_code_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetupCodeRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SetupCodeResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    sign_out_user_api_users__user_id__sign_out_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignedOutResponse"];
                 };
             };
             /** @description Validation Error */

@@ -80,6 +80,8 @@ dependencies = [
     # (voice also uses imageio-ffmpeg, declared above by the outputs batch)
     # (the built-in MCP server at /mcp, api/mcp_server.py, ADR-041, uses the
     # same mcp package declared above by the agents batch)
+    "pyjwt[crypto]>=2.10",
+    "segno>=1.6",
 ]
 
 [project.optional-dependencies]

@@ -1,5 +1,6 @@
 import type { TranslationShape } from '../en-US';
 import { voice } from './voice';
+import { accounts } from './accounts';
 
 export const ruRU = {
   common: {
@@ -2808,4 +2809,5 @@ export const ruRU = {
       unsetHint: "Не задан — фрагменты остаются в порядке поиска (или их оценивает модель инструментов, если чат это запросит)",
     },
   },
+  accounts,
 } satisfies TranslationShape;

@@ -1,9 +1,10 @@
 from typing import Any, Dict, List, Optional
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from loguru import logger
 from pydantic import BaseModel, Field
 
+from api.permissions import require_admin
 from open_notebook.ai.models import Model
 from open_notebook.database.repository import ensure_record_id, repo_query
 from open_notebook.exceptions import (
@@ -120,7 +121,11 @@ async def _validate_voice_models(
             raise ConfigurationError("voice_model must be a text-to-speech model")
 
 
-@router.post("/speaker-profiles", response_model=SpeakerProfileResponse)
+@router.post(
+    "/speaker-profiles",
+    response_model=SpeakerProfileResponse,
+    dependencies=[Depends(require_admin)],
+)
 async def create_speaker_profile(profile_data: SpeakerProfileCreate):
     """Create a new speaker profile"""
     try:
@@ -149,7 +154,11 @@ async def create_speaker_profile(profile_data: SpeakerProfileCreate):
         raise HTTPException(status_code=500, detail="Failed to create speaker profile")
 
 
-@router.put("/speaker-profiles/{profile_id}", response_model=SpeakerProfileResponse)
+@router.put(
+    "/speaker-profiles/{profile_id}",
+    response_model=SpeakerProfileResponse,
+    dependencies=[Depends(require_admin)],
+)
 async def update_speaker_profile(profile_id: str, profile_data: SpeakerProfileCreate):
     """Update an existing speaker profile"""
     try:
@@ -184,7 +193,7 @@ async def update_speaker_profile(profile_id: str, profile_data: SpeakerProfileCr
         raise HTTPException(status_code=500, detail="Failed to update speaker profile")
 
 
-@router.delete("/speaker-profiles/{profile_id}")
+@router.delete("/speaker-profiles/{profile_id}", dependencies=[Depends(require_admin)])
 async def delete_speaker_profile(profile_id: str):
     """Delete a speaker profile"""
     try:
@@ -209,7 +218,9 @@ async def delete_speaker_profile(profile_id: str):
 
 
 @router.post(
-    "/speaker-profiles/{profile_id}/duplicate", response_model=SpeakerProfileResponse
+    "/speaker-profiles/{profile_id}/duplicate",
+    response_model=SpeakerProfileResponse,
+    dependencies=[Depends(require_admin)],
 )
 async def duplicate_speaker_profile(profile_id: str):
     """Duplicate a speaker profile"""

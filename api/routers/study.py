@@ -6,16 +6,27 @@ import re
 from datetime import datetime
 from typing import Any, Dict, List, Literal, Optional
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Depends, Query
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
+from api.permissions import (
+    NB_EDITOR,
+    NB_VIEWER,
+    Principal,
+    accessible_notebook_ids,
+    caller,
+    get_principal,
+    require_artifact_role,
+    require_notebook_field_role,
+    require_notebook_role,
+)
 from open_notebook.artifacts.export import csv_cell
 from open_notebook.database.repository import ensure_record_id, repo_query
 from open_notebook.domain.artifact import GeneratedArtifact
 from open_notebook.domain.notebook import Notebook
 from open_notebook.domain.study import Flashcard, QuizAttempt
-from open_notebook.exceptions import InvalidInputError
+from open_notebook.exceptions import InvalidInputError, NotFoundError
 from open_notebook.study import service
 from open_notebook.study.anki import AnkiNote, build_apkg
 
@@ -139,6 +150,20 @@ class QuizAttemptResponse(BaseModel):
     results: List[QuizQuestionResult] = []
 
 
+def _full_id(value: str, table: str) -> str:
+    value = (value or "").strip()
+    return value if ":" in value else f"{table}:{value}"
+
+
+async def _require_card(principal: Principal, card_id: str, needed: str) -> str:
+    """A card's notebook decides (cards are shared, like the notebook)."""
+    full = _full_id(card_id, "flashcard")
+    if not full.startswith("flashcard:"):
+        raise NotFoundError("Card not found")
+    await require_notebook_field_role(principal, full, needed, "Card")
+    return full
+
+
 def _card_response(card: Flashcard, now: Optional[datetime] = None) -> CardResponse:
     return CardResponse(
         id=card.id or "",
@@ -167,10 +192,15 @@ def _card_response(card: Flashcard, now: Optional[datetime] = None) -> CardRespo
 
 
 @router.get("/study/summary", response_model=StudySummary)
-async def get_study_summary(tz_offset: int = TzOffset):
+async def get_study_summary(
+    tz_offset: int = TzOffset, principal: Principal = Depends(get_principal)
+):
     """Due and new counts per notebook and overall, with today's progress."""
     now = service.utcnow()
     counts = await service.due_counts(now=now)
+    allowed = await accessible_notebook_ids(caller(principal))
+    if allowed is not None:
+        counts = {nb: entry for nb, entry in counts.items() if str(nb) in allowed}
     names = {
         str(row["id"]): row.get("name") or ""
         for row in await repo_query("SELECT id, name FROM notebook")
@@ -199,7 +229,10 @@ async def get_study_stats(
     notebook_id: Optional[str] = None,
     days: int = Query(30, ge=1, le=365),
     tz_offset: int = TzOffset,
+    principal: Principal = Depends(get_principal),
 ):
+    if notebook_id:
+        await require_notebook_role(principal, notebook_id, NB_VIEWER)
     return await service.study_stats(
         notebook_id, days=days, tz_offset_minutes=tz_offset
     )
@@ -213,15 +246,28 @@ async def list_cards(
     notebook_id: Optional[str] = None,
     artifact_id: Optional[str] = None,
     limit: int = Query(500, ge=1, le=2000),
+    principal: Principal = Depends(get_principal),
 ):
+    principal = caller(principal)
     clauses: List[str] = ["true"]
     params: Dict[str, Any] = {}
     if notebook_id:
+        await require_notebook_role(principal, notebook_id, NB_VIEWER)
         clauses.append("notebook = $notebook")
         params["notebook"] = ensure_record_id(notebook_id)
     if artifact_id:
-        clauses.append("artifact = $artifact")
-        params["artifact"] = artifact_id
+        full_artifact = _full_id(artifact_id, "generated_artifact")
+        await require_artifact_role(principal, full_artifact, NB_VIEWER)
+        # Cards made by older builds keep the artifact as text, newer ones
+        # as a record link: match either, never the raw input.
+        clauses.append("(artifact = $artifact OR artifact = $artifact_text)")
+        params["artifact"] = ensure_record_id(full_artifact)
+        params["artifact_text"] = full_artifact
+    if not notebook_id and not artifact_id:
+        allowed = await accessible_notebook_ids(principal)
+        if allowed is not None:
+            clauses.append("notebook IN $allowed")
+            params["allowed"] = [ensure_record_id(nb) for nb in sorted(allowed)]
     cards = await Flashcard.query(
         " AND ".join(clauses), params, f"ORDER BY created ASC LIMIT {limit}"
     )
@@ -233,17 +279,30 @@ async def get_review_queue(
     notebook_id: Optional[str] = None,
     limit: int = Query(20, ge=1, le=100),
     tz_offset: int = TzOffset,
+    principal: Principal = Depends(get_principal),
 ):
     """Cards to study now, each with the interval every grade would give."""
+    principal = caller(principal)
+    allowed = None
+    if notebook_id:
+        await require_notebook_role(principal, notebook_id, NB_VIEWER)
+    else:
+        allowed = await accessible_notebook_ids(principal)
     now = service.utcnow()
     cards = await service.review_queue(
-        notebook_id, limit=limit, now=now, tz_offset_minutes=tz_offset
+        notebook_id,
+        limit=limit if allowed is None else 1000,
+        now=now,
+        tz_offset_minutes=tz_offset,
     )
+    if allowed is not None:
+        cards = [card for card in cards if str(card.notebook) in allowed][:limit]
     return [_card_response(card, now) for card in cards]
 
 
 @router.post("/study/cards", response_model=CardResponse, status_code=201)
-async def create_card(body: CardCreate):
+async def create_card(body: CardCreate, principal: Principal = Depends(get_principal)):
+    await require_notebook_role(principal, body.notebook_id, NB_EDITOR)
     notebook = await Notebook.get(body.notebook_id)
     card = Flashcard(
         notebook=str(notebook.id),
@@ -256,8 +315,10 @@ async def create_card(body: CardCreate):
 
 
 @router.put("/study/cards/{card_id}", response_model=CardResponse)
-async def update_card(card_id: str, body: CardUpdate):
-    card = await Flashcard.get(card_id)
+async def update_card(
+    card_id: str, body: CardUpdate, principal: Principal = Depends(get_principal)
+):
+    card = await Flashcard.get(await _require_card(principal, card_id, NB_EDITOR))
     for key, value in body.model_dump(exclude_unset=True).items():
         if value is not None:
             setattr(card, key, value.strip() if isinstance(value, str) else value)
@@ -266,16 +327,18 @@ async def update_card(card_id: str, body: CardUpdate):
 
 
 @router.delete("/study/cards/{card_id}")
-async def delete_card(card_id: str):
-    card = await Flashcard.get(card_id)
+async def delete_card(card_id: str, principal: Principal = Depends(get_principal)):
+    card = await Flashcard.get(await _require_card(principal, card_id, NB_EDITOR))
     await card.delete()
     return {"message": "Card deleted"}
 
 
 @router.post("/study/cards/{card_id}/review", response_model=CardResponse)
-async def review_card(card_id: str, body: ReviewRequest):
-    """Grade a card; FSRS schedules when it comes back."""
-    card = await Flashcard.get(card_id)
+async def review_card(
+    card_id: str, body: ReviewRequest, principal: Principal = Depends(get_principal)
+):
+    """Grade a card; FSRS schedules when it comes back (a change: editors)."""
+    card = await Flashcard.get(await _require_card(principal, card_id, NB_EDITOR))
     now = service.utcnow()
     card = await service.review_card(
         card, body.rating, now=now, tz_offset_minutes=body.tz_offset
@@ -290,8 +353,10 @@ async def review_card(card_id: str, body: ReviewRequest):
 async def export_cards(
     notebook_id: str = Query(...),
     format: Literal["apkg", "csv"] = Query("apkg"),
+    principal: Principal = Depends(get_principal),
 ):
     """Download a notebook's cards as an Anki package or CSV."""
+    await require_notebook_role(principal, notebook_id, NB_VIEWER)
     notebook = await Notebook.get(notebook_id)
     cards = await Flashcard.query(
         "notebook = $notebook",
@@ -384,9 +449,12 @@ async def _quiz_questions(
 @router.post(
     "/study/quiz-attempts", response_model=QuizAttemptResponse, status_code=201
 )
-async def submit_quiz_attempt(body: QuizAttemptRequest):
+async def submit_quiz_attempt(
+    body: QuizAttemptRequest, principal: Principal = Depends(get_principal)
+):
     """Score a quiz and keep the attempt. Grading happens here so its rules
     (case, punctuation, small typos) are the same for every client."""
+    await require_artifact_role(principal, body.artifact_id, NB_EDITOR)
     artifact, questions = await _quiz_questions(body.artifact_id)
     results = service.grade_quiz(
         questions, {answer.index: answer.response for answer in body.answers}
@@ -410,10 +478,14 @@ async def submit_quiz_attempt(body: QuizAttemptRequest):
 
 
 @router.get("/study/quiz-attempts", response_model=List[QuizAttemptResponse])
-async def list_quiz_attempts(artifact_id: str = Query(...)):
+async def list_quiz_attempts(
+    artifact_id: str = Query(...), principal: Principal = Depends(get_principal)
+):
     """Past attempts at a quiz, newest first, without per-question detail."""
+    full_artifact = _full_id(artifact_id, "generated_artifact")
+    await require_artifact_role(principal, full_artifact, NB_VIEWER)
     rows = await repo_query(
         "SELECT * FROM quiz_attempt WHERE artifact = $artifact ORDER BY created DESC LIMIT 50",
-        {"artifact": ensure_record_id(artifact_id)},
+        {"artifact": ensure_record_id(full_artifact)},
     )
     return [_attempt_response(QuizAttempt(**row), []) for row in rows]

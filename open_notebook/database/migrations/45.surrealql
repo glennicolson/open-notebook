@@ -1,0 +1,58 @@
+-- Migration 45: audit log, a lockout that survives a restart, authenticator
+-- apps and single sign-on (ADR-030)
+--
+-- audit_event: append-only record of security-relevant actions. The API only
+-- ever creates rows; the only deletion is the retention purge.
+-- auth_lockout: failed sign-in attempts per client address (the record id is
+-- the SHA-256 of the address), so a restart does not reset the count.
+-- auth_settings:main: instance-wide settings of the accounts system
+-- (audit retention).
+-- user.totp_*: an authenticator app (RFC 6238) as a second step; the secret
+-- is encrypted with OPEN_NOTEBOOK_ENCRYPTION_KEY like provider keys.
+-- user.oidc_*: the identity at the single sign-on provider.
+-- auth_oidc:main: the single sign-on provider; client_secret is encrypted.
+-- auth_challenge.nonce / verifier / redirect: state of a sign-on round trip.
+
+DEFINE TABLE IF NOT EXISTS audit_event SCHEMAFULL;
+DEFINE FIELD IF NOT EXISTS at ON audit_event TYPE datetime DEFAULT time::now();
+DEFINE FIELD IF NOT EXISTS event ON audit_event TYPE string;
+DEFINE FIELD IF NOT EXISTS outcome ON audit_event TYPE string DEFAULT "success";
+DEFINE FIELD IF NOT EXISTS actor ON audit_event TYPE option<string>;
+DEFINE FIELD IF NOT EXISTS actor_name ON audit_event TYPE option<string>;
+DEFINE FIELD IF NOT EXISTS via ON audit_event TYPE option<string>;
+DEFINE FIELD IF NOT EXISTS target ON audit_event TYPE option<string>;
+DEFINE FIELD IF NOT EXISTS client ON audit_event TYPE option<string>;
+DEFINE FIELD IF NOT EXISTS detail ON audit_event FLEXIBLE TYPE option<object>;
+DEFINE INDEX IF NOT EXISTS idx_audit_event_at ON audit_event FIELDS at;
+DEFINE INDEX IF NOT EXISTS idx_audit_event_event ON audit_event FIELDS event;
+
+DEFINE TABLE IF NOT EXISTS auth_lockout SCHEMAFULL;
+DEFINE FIELD IF NOT EXISTS failures ON auth_lockout TYPE int DEFAULT 0;
+DEFINE FIELD IF NOT EXISTS lockouts ON auth_lockout TYPE int DEFAULT 0;
+DEFINE FIELD IF NOT EXISTS locked_until ON auth_lockout TYPE float DEFAULT 0;
+DEFINE FIELD IF NOT EXISTS last_failure ON auth_lockout TYPE float DEFAULT 0;
+
+DEFINE TABLE IF NOT EXISTS auth_settings SCHEMAFULL;
+DEFINE FIELD IF NOT EXISTS audit_retention_days ON auth_settings TYPE int DEFAULT 365;
+
+DEFINE FIELD IF NOT EXISTS totp_secret ON user TYPE option<string>;
+DEFINE FIELD IF NOT EXISTS totp_enabled ON user TYPE bool DEFAULT false;
+DEFINE FIELD IF NOT EXISTS totp_last_step ON user TYPE int DEFAULT 0;
+DEFINE FIELD IF NOT EXISTS oidc_subject ON user TYPE option<string>;
+DEFINE INDEX IF NOT EXISTS idx_user_oidc_subject ON user FIELDS oidc_subject;
+
+DEFINE TABLE IF NOT EXISTS auth_oidc SCHEMAFULL;
+DEFINE FIELD IF NOT EXISTS enabled ON auth_oidc TYPE bool DEFAULT false;
+DEFINE FIELD IF NOT EXISTS display_name ON auth_oidc TYPE string DEFAULT "Single sign-on";
+DEFINE FIELD IF NOT EXISTS issuer ON auth_oidc TYPE string;
+DEFINE FIELD IF NOT EXISTS client_id ON auth_oidc TYPE string;
+DEFINE FIELD IF NOT EXISTS client_secret ON auth_oidc TYPE option<string>;
+DEFINE FIELD IF NOT EXISTS allowed_domains ON auth_oidc TYPE array<string> DEFAULT [];
+DEFINE FIELD IF NOT EXISTS allowed_emails ON auth_oidc TYPE array<string> DEFAULT [];
+DEFINE FIELD IF NOT EXISTS auto_create ON auth_oidc TYPE bool DEFAULT false;
+DEFINE FIELD IF NOT EXISTS default_role ON auth_oidc TYPE string DEFAULT "viewer" ASSERT $value IN ["editor", "viewer"];
+DEFINE FIELD IF NOT EXISTS updated ON auth_oidc TYPE datetime DEFAULT time::now();
+
+DEFINE FIELD IF NOT EXISTS nonce ON auth_challenge TYPE option<string>;
+DEFINE FIELD IF NOT EXISTS verifier ON auth_challenge TYPE option<string>;
+DEFINE FIELD IF NOT EXISTS redirect ON auth_challenge TYPE option<string>;

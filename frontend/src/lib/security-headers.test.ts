@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { SECURITY_HEADERS } from './security-headers'
+import { newNonce, nonceFromPolicy, pageContentSecurityPolicy, SECURITY_HEADERS } from './security-headers'
 
 const header = (name: string) =>
   SECURITY_HEADERS.find((h) => h.key.toLowerCase() === name.toLowerCase())?.value
@@ -31,7 +31,33 @@ describe('SECURITY_HEADERS', () => {
     expect(policy).toContain('geolocation=()')
   })
 
-  it('has no script policy that would block the inline scripts the app streams', () => {
+  it('leaves the script policy to the per-page nonce policy', () => {
+    // Static files and the API rewrite have no nonce; pages get theirs from the proxy.
     expect(header('Content-Security-Policy')).not.toMatch(/script-src|default-src/)
+  })
+})
+
+describe('pageContentSecurityPolicy', () => {
+  it('lets scripts run only with the nonce, and keeps the base policy', () => {
+    const policy = pageContentSecurityPolicy('abc123==')
+    expect(policy).toContain("script-src 'self' 'nonce-abc123==' 'strict-dynamic'")
+    expect(policy).toContain("frame-ancestors 'none'")
+    expect(policy).not.toContain('unsafe-eval')
+    expect(policy).not.toContain('unsafe-inline')
+  })
+
+  it('allows eval only in development', () => {
+    expect(pageContentSecurityPolicy('n', true)).toContain("'unsafe-eval'")
+  })
+
+  it('reads the nonce back from the policy', () => {
+    expect(nonceFromPolicy(pageContentSecurityPolicy('Zm9vYmFy+/=='))).toBe('Zm9vYmFy+/==')
+    expect(nonceFromPolicy(null)).toBeUndefined()
+  })
+
+  it('makes a different nonce every time', () => {
+    const a = newNonce()
+    expect(a).toMatch(/^[A-Za-z0-9+/]{22}==$/)
+    expect(newNonce()).not.toBe(a)
   })
 })

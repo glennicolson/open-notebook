@@ -2,7 +2,7 @@
 
 from typing import Any, List, Optional
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from loguru import logger
 
 from api.models import (
@@ -11,10 +11,20 @@ from api.models import (
     SourceResponse,
     SourceUpdate,
 )
+from api.permissions import (
+    NB_EDITOR,
+    NB_VIEWER,
+    Principal,
+    caller,
+    get_principal,
+    require_notebook_role,
+    require_source_role,
+)
 from api.routers.sources._shared import (
     _source_to_response,
     _truncate_error,
     _with_truncated_error,
+    readable_sources_clause,
 )
 from api.routers.sources.files import _is_source_file_available
 from open_notebook.database.repository import ensure_record_id, repo_query
@@ -45,6 +55,20 @@ SOURCE_TYPE_EXPRESSION = (
 )
 
 
+async def _visible_notebooks(
+    principal: Principal, notebook_ids: List[str]
+) -> List[str]:
+    from api.permissions import notebook_roles
+
+    principal = caller(principal)
+    if not notebook_ids or (
+        principal.sees_all_notebooks and principal.notebook_ids is None
+    ):
+        return notebook_ids
+    roles = await notebook_roles(principal, notebook_ids)
+    return [n for n in notebook_ids if roles.get(n)]
+
+
 async def _stamp_source_view(source_id: str) -> None:
     # Best-effort write-on-read: recording the view timestamp must never turn a
     # successful read into a 500. Log and move on if the stamp update fails.
@@ -69,8 +93,9 @@ async def get_sources(
         description="Field to sort by (type, title, created, updated, insights_count, or embedded)",
     ),
     sort_order: str = Query("desc", description="Sort order (asc or desc)"),
+    principal: Principal = Depends(get_principal),
 ):
-    """Get sources with pagination and sorting support."""
+    """Get the sources the caller can read, with pagination and sorting."""
     try:
         # Validate sort parameters
         if sort_by not in SOURCE_SORT_FIELDS:
@@ -94,7 +119,9 @@ async def get_sources(
         # Build the query - same projection with or without the notebook
         # filter; only the FROM clause and bound params differ.
         params: dict[str, Any] = {"limit": limit, "offset": offset}
+        where_clause = ""
         if notebook_id:
+            await require_notebook_role(principal, notebook_id, NB_VIEWER)
             # Verify notebook exists first
             notebook = await Notebook.get(notebook_id)
             if not notebook:
@@ -104,6 +131,11 @@ async def get_sources(
             params["notebook_id"] = ensure_record_id(notebook_id)
         else:
             from_clause = "source"
+            # Only sources in a notebook the caller can read, or their own.
+            clause, clause_params = await readable_sources_clause(principal)
+            if clause:
+                where_clause = f"WHERE {clause}"
+                params.update(clause_params)
 
         # Query sources - include command field with FETCH
         query = f"""
@@ -113,6 +145,7 @@ async def get_sources(
             (SELECT VALUE count() FROM source_insight WHERE source = $parent.id GROUP ALL)[0].count OR 0 AS insights_count,
             (SELECT VALUE id FROM source_embedding WHERE source = $parent.id LIMIT 1) != [] AS embedded
             FROM {from_clause}
+            {where_clause}
             {order_clause}
             LIMIT $limit START $offset
             FETCH command
@@ -185,9 +218,10 @@ async def get_sources(
 
 
 @router.get("/sources/{source_id}", response_model=SourceResponse)
-async def get_source(source_id: str):
+async def get_source(source_id: str, principal: Principal = Depends(get_principal)):
     """Get a specific source by ID."""
     try:
+        await require_source_role(principal, source_id, NB_VIEWER)
         source = await Source.get(source_id)
         if not source:
             raise HTTPException(status_code=404, detail="Source not found")
@@ -217,6 +251,8 @@ async def get_source(source_id: str):
         notebook_ids = (
             [str(nb_id) for nb_id in notebooks_query] if notebooks_query else []
         )
+        # Name only the notebooks the caller can see.
+        notebook_ids = await _visible_notebooks(principal, notebook_ids)
 
         return _source_to_response(
             source,
@@ -241,9 +277,14 @@ async def get_source(source_id: str):
 
 
 @router.put("/sources/{source_id}", response_model=SourceResponse)
-async def update_source(source_id: str, source_update: SourceUpdate):
+async def update_source(
+    source_id: str,
+    source_update: SourceUpdate,
+    principal: Principal = Depends(get_principal),
+):
     """Update a source."""
     try:
+        await require_source_role(principal, source_id, NB_EDITOR)
         source = await Source.get(source_id)
         if not source:
             raise HTTPException(status_code=404, detail="Source not found")
@@ -270,9 +311,10 @@ async def update_source(source_id: str, source_update: SourceUpdate):
 
 
 @router.delete("/sources/{source_id}")
-async def delete_source(source_id: str):
-    """Delete a source."""
+async def delete_source(source_id: str, principal: Principal = Depends(get_principal)):
+    """Delete a source. Needs editor on every notebook it is in (or owning it)."""
     try:
+        await require_source_role(principal, source_id, NB_EDITOR, all_notebooks=True)
         source = await Source.get(source_id)
         if not source:
             raise HTTPException(status_code=404, detail="Source not found")

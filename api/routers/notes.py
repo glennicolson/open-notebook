@@ -1,9 +1,22 @@
 from typing import List, Literal, Optional
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from loguru import logger
 
 from api.models import NoteCreate, NoteResponse, NoteUpdate
+from api.permissions import (
+    NB_EDITOR,
+    NB_VIEWER,
+    Principal,
+    caller,
+    get_principal,
+    require_can_create,
+    require_note_role,
+    require_notebook_role,
+    set_owner,
+)
+from api.routers.sources._shared import readable_items_clause
+from open_notebook.database.repository import repo_query
 from open_notebook.domain.notebook import Note
 from open_notebook.exceptions import (
     InvalidInputError,
@@ -17,10 +30,12 @@ router = APIRouter()
 @router.get("/notes", response_model=List[NoteResponse])
 async def get_notes(
     notebook_id: Optional[str] = Query(None, description="Filter by notebook ID"),
+    principal: Principal = Depends(get_principal),
 ):
-    """Get all notes with optional notebook filtering."""
+    """Get the notes the caller can read, optionally of one notebook."""
     try:
         if notebook_id:
+            await require_notebook_role(principal, notebook_id, NB_VIEWER)
             # Get notes for a specific notebook
             from open_notebook.domain.notebook import Notebook
 
@@ -29,6 +44,16 @@ async def get_notes(
         else:
             # Get all notes
             notes = await Note.get_all(order_by="updated desc")
+            clause, params = await readable_items_clause(principal, "artifact")
+            if clause:
+                readable = {
+                    str(n)
+                    for n in await repo_query(
+                        f"SELECT VALUE id FROM note WHERE {clause}", params
+                    )
+                    or []
+                }
+                notes = [note for note in notes if str(note.id) in readable]
 
         return [
             NoteResponse(
@@ -53,9 +78,16 @@ async def get_notes(
 
 
 @router.post("/notes", response_model=NoteResponse)
-async def create_note(note_data: NoteCreate):
-    """Create a new note."""
+async def create_note(
+    note_data: NoteCreate, principal: Principal = Depends(get_principal)
+):
+    """Create a new note, owned by the caller."""
     try:
+        principal = caller(principal)
+        if note_data.notebook_id:
+            await require_notebook_role(principal, note_data.notebook_id, NB_EDITOR)
+        else:
+            await require_can_create(principal)
         # Auto-generate title if not provided and it's an AI note
         title = note_data.title
         if not title and note_data.note_type == "ai" and note_data.content:
@@ -87,6 +119,8 @@ async def create_note(note_data: NoteCreate):
             note_type=note_type,
         )
         command_id = await new_note.save()
+        if new_note.id:
+            await set_owner(new_note.id, principal)
 
         # Add to notebook if specified
         if note_data.notebook_id:
@@ -119,9 +153,10 @@ async def create_note(note_data: NoteCreate):
 
 
 @router.get("/notes/{note_id}", response_model=NoteResponse)
-async def get_note(note_id: str):
+async def get_note(note_id: str, principal: Principal = Depends(get_principal)):
     """Get a specific note by ID."""
     try:
+        await require_note_role(principal, note_id, NB_VIEWER)
         note = await Note.get(note_id)
 
         return NoteResponse(
@@ -144,9 +179,14 @@ async def get_note(note_id: str):
 
 
 @router.put("/notes/{note_id}", response_model=NoteResponse)
-async def update_note(note_id: str, note_update: NoteUpdate):
+async def update_note(
+    note_id: str,
+    note_update: NoteUpdate,
+    principal: Principal = Depends(get_principal),
+):
     """Update a note."""
     try:
+        await require_note_role(principal, note_id, NB_EDITOR)
         note = await Note.get(note_id)
 
         # Update only provided fields
@@ -187,9 +227,10 @@ async def update_note(note_id: str, note_update: NoteUpdate):
 
 
 @router.delete("/notes/{note_id}")
-async def delete_note(note_id: str):
+async def delete_note(note_id: str, principal: Principal = Depends(get_principal)):
     """Delete a note."""
     try:
+        await require_note_role(principal, note_id, NB_EDITOR, all_notebooks=True)
         note = await Note.get(note_id)
 
         await note.delete()

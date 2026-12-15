@@ -479,4 +479,9 @@ class TestAuthExemption:
 
         auth = [m for m in app.user_middleware if m.cls is PasswordAuthMiddleware]
         assert len(auth) == 1
-        assert auth[0].kwargs["excluded_path_patterns"] == PUBLIC_FEED_PATH_PATTERNS
+        from api.routers.shared import SHARED_PATH_PATTERNS
+
+        # The feeds, and the read-only share links (ADR-029), nothing else.
+        assert auth[0].kwargs["excluded_path_patterns"] == (
+            PUBLIC_FEED_PATH_PATTERNS + SHARED_PATH_PATTERNS
+        )

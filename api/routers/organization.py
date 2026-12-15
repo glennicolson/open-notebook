@@ -1,11 +1,29 @@
 """Tags, collections and notebook merging (working across notebooks)."""
 
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Set
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field
 
+from api.permissions import (
+    NB_EDITOR,
+    NB_OWNER,
+    NB_VIEWER,
+    Principal,
+    accessible_notebook_ids,
+    caller,
+    get_principal,
+    require_admin,
+    require_can_create,
+    require_note_role,
+    require_notebook_role,
+    require_notebooks_role,
+    require_source_role,
+)
+from api.routers.sources._shared import readable_items_clause
+from open_notebook.database.repository import repo_query
 from open_notebook.domain import organization
+from open_notebook.exceptions import NotFoundError
 
 router = APIRouter()
 
@@ -75,6 +93,48 @@ class DeletedResponse(BaseModel):
     success: bool = True
 
 
+# --- who may touch what (ADR-029) ---------------------------------------------
+#
+# Tags and collections are shared names across the instance. Renaming, merging
+# or deleting one changes everyone's view, so that is for admins; tagging an
+# item is changing that item.
+
+
+async def _require_item_role(principal: Principal, item_id: str, needed: str) -> None:
+    table = (item_id or "").split(":", 1)[0]
+    if table == "notebook":
+        await require_notebook_role(principal, item_id, needed)
+    elif table == "source":
+        await require_source_role(principal, item_id, needed)
+    elif table == "note":
+        await require_note_role(principal, item_id, needed)
+    else:
+        raise NotFoundError("Item not found")
+
+
+async def _readable_items(principal: Principal) -> Optional[Set[str]]:
+    """Ids of the notebooks, sources and notes the caller can read; None: all."""
+    principal = caller(principal)
+    notebooks = await accessible_notebook_ids(principal)
+    if notebooks is None:
+        return None
+    readable: Set[str] = set(notebooks)
+    for table, edge in (("source", "reference"), ("note", "artifact")):
+        clause, params = await readable_items_clause(principal, edge)
+        rows = await repo_query(f"SELECT VALUE id FROM {table} WHERE {clause}", params)
+        readable.update(str(r) for r in rows or [])
+    return readable
+
+
+async def _readable_notebooks_only(
+    principal: Principal, notebook_ids: List[str]
+) -> List[str]:
+    allowed = await accessible_notebook_ids(caller(principal))
+    if allowed is None:
+        return notebook_ids
+    return [n for n in notebook_ids if str(n) in allowed]
+
+
 # --- tags ---------------------------------------------------------------------
 
 
@@ -85,8 +145,11 @@ async def get_tags():
 
 
 @router.post("/tags", response_model=TagResponse)
-async def create_tag(request: CreateTagRequest):
+async def create_tag(
+    request: CreateTagRequest, principal: Principal = Depends(get_principal)
+):
     """Create a tag (returns the existing one when the name is taken)."""
+    await require_can_create(principal)
     return TagResponse(
         **await organization.get_or_create_tag(request.name, request.color)
     )
@@ -95,27 +158,42 @@ async def create_tag(request: CreateTagRequest):
 @router.get("/tags/assignments", response_model=Dict[str, List[str]])
 async def get_tag_assignments(
     type: Optional[str] = Query(None, description="notebook, source or note"),
+    principal: Principal = Depends(get_principal),
 ):
-    """Map of item id to tag names, for filtering lists."""
-    return await organization.tag_assignments(type)
+    """Map of item id to tag names, for filtering lists (readable items only)."""
+    assignments = await organization.tag_assignments(type)
+    readable = await _readable_items(principal)
+    if readable is None:
+        return assignments
+    return {k: v for k, v in assignments.items() if k in readable}
 
 
 @router.get("/tags/items/{item_id}", response_model=List[TagResponse])
-async def get_item_tags(item_id: str):
+async def get_item_tags(item_id: str, principal: Principal = Depends(get_principal)):
     """Tags of one notebook, source or note."""
+    await _require_item_role(principal, item_id, NB_VIEWER)
     return [TagResponse(**tag) for tag in await organization.get_tags(item_id)]
 
 
 @router.put("/tags/items/{item_id}", response_model=List[TagResponse])
-async def set_item_tags(item_id: str, request: SetTagsRequest):
+async def set_item_tags(
+    item_id: str,
+    request: SetTagsRequest,
+    principal: Principal = Depends(get_principal),
+):
     """Replace the tags of one notebook, source or note."""
+    await _require_item_role(principal, item_id, NB_EDITOR)
     return [
         TagResponse(**tag) for tag in await organization.set_tags(item_id, request.tags)
     ]
 
 
 @router.put("/tags/{tag_id}", response_model=TagResponse)
-async def update_tag(tag_id: str, request: UpdateTagRequest):
+async def update_tag(
+    tag_id: str,
+    request: UpdateTagRequest,
+    principal: Principal = Depends(require_admin),
+):
     """Rename or recolor a tag."""
     return TagResponse(
         **await organization.update_tag(tag_id, request.name, request.color)
@@ -123,7 +201,7 @@ async def update_tag(tag_id: str, request: UpdateTagRequest):
 
 
 @router.delete("/tags/{tag_id}", response_model=DeletedResponse)
-async def delete_tag(tag_id: str):
+async def delete_tag(tag_id: str, principal: Principal = Depends(require_admin)):
     """Delete a tag everywhere. The tagged items themselves are untouched."""
     await organization.delete_tag(tag_id)
     return DeletedResponse()
@@ -133,12 +211,26 @@ async def delete_tag(tag_id: str):
 
 
 @router.get("/collections", response_model=List[CollectionResponse])
-async def get_collections():
-    return [CollectionResponse(**c) for c in await organization.list_collections()]
+async def get_collections(principal: Principal = Depends(get_principal)):
+    """Collections, each listing only the notebooks the caller can read."""
+    collections = await organization.list_collections()
+    result = []
+    for collection in collections:
+        collection = dict(collection)
+        collection["notebook_ids"] = await _readable_notebooks_only(
+            principal, list(collection.get("notebook_ids") or [])
+        )
+        result.append(CollectionResponse(**collection))
+    return result
 
 
 @router.post("/collections", response_model=CollectionResponse)
-async def create_collection(request: CreateCollectionRequest):
+async def create_collection(
+    request: CreateCollectionRequest, principal: Principal = Depends(get_principal)
+):
+    await require_can_create(principal)
+    if request.notebook_ids:
+        await require_notebooks_role(principal, request.notebook_ids, NB_VIEWER)
     return CollectionResponse(
         **await organization.create_collection(
             request.name, request.description, request.notebook_ids
@@ -147,7 +239,23 @@ async def create_collection(request: CreateCollectionRequest):
 
 
 @router.put("/collections/{collection_id}", response_model=CollectionResponse)
-async def update_collection(collection_id: str, request: UpdateCollectionRequest):
+async def update_collection(
+    collection_id: str,
+    request: UpdateCollectionRequest,
+    principal: Principal = Depends(get_principal),
+):
+    principal = caller(principal)
+    await require_can_create(principal)
+    if request.notebook_ids is not None:
+        await require_notebooks_role(principal, request.notebook_ids, NB_VIEWER)
+        # Notebooks in the collection the caller cannot see stay in it.
+        allowed = await accessible_notebook_ids(principal)
+        if allowed is not None:
+            current = await organization.get_collection(collection_id)
+            hidden = [
+                n for n in current.get("notebook_ids") or [] if str(n) not in allowed
+            ]
+            request.notebook_ids = list(dict.fromkeys(request.notebook_ids + hidden))
     return CollectionResponse(
         **await organization.update_collection(
             collection_id, request.name, request.description, request.notebook_ids
@@ -156,7 +264,9 @@ async def update_collection(collection_id: str, request: UpdateCollectionRequest
 
 
 @router.delete("/collections/{collection_id}", response_model=DeletedResponse)
-async def delete_collection(collection_id: str):
+async def delete_collection(
+    collection_id: str, principal: Principal = Depends(require_admin)
+):
     """Delete a collection. Its notebooks are untouched."""
     await organization.delete_collection(collection_id)
     return DeletedResponse()
@@ -166,11 +276,18 @@ async def delete_collection(collection_id: str):
 
 
 @router.post("/notebooks/{notebook_id}/merge", response_model=MergeNotebookResponse)
-async def merge_notebook(notebook_id: str, request: MergeNotebookRequest):
+async def merge_notebook(
+    notebook_id: str,
+    request: MergeNotebookRequest,
+    principal: Principal = Depends(get_principal),
+):
     """Move the sources, notes and chats of another notebook into this one.
 
     One transaction: a failure leaves both notebooks exactly as they were.
+    Needs editor on this notebook and ownership of the one emptied.
     """
+    await require_notebook_role(principal, notebook_id, NB_EDITOR)
+    await require_notebook_role(principal, request.source_notebook_id, NB_OWNER)
     return MergeNotebookResponse(
         **await organization.merge_notebooks(
             notebook_id, request.source_notebook_id, request.delete_source_notebook

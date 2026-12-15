@@ -1,0 +1,13 @@
+REMOVE FIELD IF EXISTS nonce ON auth_challenge;
+REMOVE FIELD IF EXISTS verifier ON auth_challenge;
+REMOVE FIELD IF EXISTS redirect ON auth_challenge;
+REMOVE TABLE IF EXISTS auth_oidc;
+REMOVE INDEX IF EXISTS idx_user_oidc_subject ON user;
+UPDATE user UNSET totp_secret, totp_enabled, totp_last_step, oidc_subject;
+REMOVE FIELD IF EXISTS oidc_subject ON user;
+REMOVE FIELD IF EXISTS totp_last_step ON user;
+REMOVE FIELD IF EXISTS totp_enabled ON user;
+REMOVE FIELD IF EXISTS totp_secret ON user;
+REMOVE TABLE IF EXISTS auth_settings;
+REMOVE TABLE IF EXISTS auth_lockout;
+REMOVE TABLE IF EXISTS audit_event;

@@ -918,6 +918,19 @@ class LoginAccountResponse(BaseModel):
         ),
     )
     password_min_length: int
+    # The signed-in account (ADR-028). Absent without accounts.
+    user_id: Optional[str] = Field(None, description="Record id of the signed-in user")
+    display_name: Optional[str] = None
+    email: Optional[str] = None
+    role: Optional[Literal["admin", "editor", "viewer"]] = Field(
+        None, description="Role of the caller; admin without accounts"
+    )
+    has_password: bool = Field(
+        False, description="Whether the account has a password (single sign-on may not)"
+    )
+    totp_enabled: bool = Field(
+        False, description="Whether an authenticator app is the account's second step"
+    )
 
 
 class LoginResponse(BaseModel):
@@ -954,6 +967,11 @@ class SecondStepChallenge(BaseModel):
     passkey_origins: List[str] = Field(
         default_factory=list,
         description="The addresses the login's passkeys work at",
+    )
+    totp: bool = Field(
+        False,
+        description="Whether a code from an authenticator app can answer "
+        "(POST /api/auth/login/totp)",
     )
 
 
@@ -1005,6 +1023,9 @@ class PasskeyListResponse(BaseModel):
     passkeys: List[PasskeyInfo] = Field(default_factory=list)
     recovery_codes_left: int = 0
     max_passkeys: int = 0
+    totp_enabled: bool = Field(
+        False, description="Whether an authenticator app is also a second step"
+    )
 
 
 class PasskeyRegistrationOptionsResponse(BaseModel):

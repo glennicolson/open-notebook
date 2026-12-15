@@ -1,6 +1,6 @@
 from typing import List, Optional
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from loguru import logger
 from surrealdb import RecordID
 
@@ -11,6 +11,18 @@ from api.models import (
     NotebookResponse,
     NotebookUpdate,
     RecentlyViewedResponse,
+)
+from api.permissions import (
+    NB_EDITOR,
+    NB_OWNER,
+    NB_VIEWER,
+    Principal,
+    accessible_notebook_ids,
+    get_principal,
+    require_can_create,
+    require_notebook_role,
+    require_source_role,
+    set_owner,
 )
 from open_notebook.database.repository import ensure_record_id, repo_query
 from open_notebook.domain.notebook import Notebook, Source
@@ -63,8 +75,9 @@ def _recently_viewed_source(row: dict) -> RecentlyViewedResponse:
 async def get_notebooks(
     archived: Optional[bool] = Query(None, description="Filter by archived status"),
     order_by: str = Query("updated desc", description="Order by field and direction"),
+    principal: Principal = Depends(get_principal),
 ):
-    """Get all notebooks with optional filtering and ordering."""
+    """Get the notebooks the caller can read, with optional filtering and ordering."""
     try:
         # Normalize through the central validator (SurrealQL injection guard),
         # then apply this endpoint's stricter allowlist: a single clause on one
@@ -98,6 +111,11 @@ async def get_notebooks(
 
         result = await repo_query(query)
 
+        # Only the notebooks the caller can read (ADR-029).
+        allowed = await accessible_notebook_ids(principal)
+        if allowed is not None:
+            result = [nb for nb in result if str(nb.get("id", "")) in allowed]
+
         # Filter by archived status if specified
         if archived is not None:
             result = [nb for nb in result if nb.get("archived") == archived]
@@ -127,14 +145,19 @@ async def get_notebooks(
 
 
 @router.post("/notebooks", response_model=NotebookResponse)
-async def create_notebook(notebook: NotebookCreate):
-    """Create a new notebook."""
+async def create_notebook(
+    notebook: NotebookCreate, principal: Principal = Depends(get_principal)
+):
+    """Create a new notebook, owned by the caller."""
     try:
+        await require_can_create(principal)
         new_notebook = Notebook(
             name=notebook.name,
             description=notebook.description,
         )
         await new_notebook.save()
+        if new_notebook.id:
+            await set_owner(new_notebook.id, principal)
 
         return NotebookResponse(
             id=new_notebook.id or "",
@@ -162,8 +185,9 @@ async def create_notebook(notebook: NotebookCreate):
 @router.get("/recently-viewed", response_model=List[RecentlyViewedResponse])
 async def get_recently_viewed(
     limit: int = Query(12, ge=1, le=50, description="Number of items to return"),
+    principal: Principal = Depends(get_principal),
 ):
-    """Get recently viewed notebooks and sources, newest first."""
+    """Get recently viewed notebooks and sources the caller can read, newest first."""
     try:
         notebooks = await repo_query(
             """
@@ -186,6 +210,11 @@ async def get_recently_viewed(
             {"limit": limit},
         )
 
+        allowed = await accessible_notebook_ids(principal)
+        if allowed is not None:
+            notebooks = [nb for nb in notebooks if str(nb.get("id", "")) in allowed]
+            sources = [src for src in sources if await _can_read_source(principal, src)]
+
         items = [
             *[_recently_viewed_notebook(nb) for nb in notebooks],
             *[_recently_viewed_source(src) for src in sources],
@@ -205,12 +234,23 @@ async def get_recently_viewed(
         )
 
 
+async def _can_read_source(principal: Principal, row: dict) -> bool:
+    try:
+        await require_source_role(principal, str(row.get("id", "")), NB_VIEWER)
+        return True
+    except OpenNotebookError:
+        return False
+
+
 @router.get(
     "/notebooks/{notebook_id}/delete-preview", response_model=NotebookDeletePreview
 )
-async def get_notebook_delete_preview(notebook_id: str):
+async def get_notebook_delete_preview(
+    notebook_id: str, principal: Principal = Depends(get_principal)
+):
     """Get a preview of what will be deleted when this notebook is deleted."""
     try:
+        await require_notebook_role(principal, notebook_id, NB_OWNER)
         notebook = await Notebook.get(notebook_id)
 
         preview = await notebook.get_delete_preview()
@@ -263,9 +303,11 @@ def _notebook_record_id(notebook_id: str) -> RecordID:
 
 
 @router.get("/notebooks/{notebook_id}", response_model=NotebookResponse)
-async def get_notebook(notebook_id: str):
+async def get_notebook(notebook_id: str, principal: Principal = Depends(get_principal)):
     """Get a specific notebook by ID."""
     try:
+        _notebook_record_id(notebook_id)
+        await require_notebook_role(principal, notebook_id, NB_VIEWER)
         # Query with counts for single notebook
         query = """
             SELECT *,
@@ -305,9 +347,14 @@ async def get_notebook(notebook_id: str):
 
 
 @router.put("/notebooks/{notebook_id}", response_model=NotebookResponse)
-async def update_notebook(notebook_id: str, notebook_update: NotebookUpdate):
+async def update_notebook(
+    notebook_id: str,
+    notebook_update: NotebookUpdate,
+    principal: Principal = Depends(get_principal),
+):
     """Update a notebook."""
     try:
+        await require_notebook_role(principal, notebook_id, NB_EDITOR)
         notebook = await Notebook.get(notebook_id)
 
         # Update only provided fields
@@ -371,9 +418,17 @@ async def update_notebook(notebook_id: str, notebook_update: NotebookUpdate):
 
 
 @router.post("/notebooks/{notebook_id}/sources/{source_id}")
-async def add_source_to_notebook(notebook_id: str, source_id: str):
-    """Add an existing source to a notebook (create the reference)."""
+async def add_source_to_notebook(
+    notebook_id: str, source_id: str, principal: Principal = Depends(get_principal)
+):
+    """Add an existing source to a notebook (create the reference).
+
+    Needs editor on the notebook and read access to the source: linking must
+    not be a way to reach someone else's source.
+    """
     try:
+        await require_notebook_role(principal, notebook_id, NB_EDITOR)
+        await require_source_role(principal, source_id, NB_VIEWER)
         # Verify the notebook and source exist (raises NotFoundError -> 404)
         await Notebook.get(notebook_id)
         await Source.get(source_id)
@@ -414,9 +469,12 @@ async def add_source_to_notebook(notebook_id: str, source_id: str):
 
 
 @router.delete("/notebooks/{notebook_id}/sources/{source_id}")
-async def remove_source_from_notebook(notebook_id: str, source_id: str):
+async def remove_source_from_notebook(
+    notebook_id: str, source_id: str, principal: Principal = Depends(get_principal)
+):
     """Remove a source from a notebook (delete the reference)."""
     try:
+        await require_notebook_role(principal, notebook_id, NB_EDITOR)
         # Verify the notebook exists (raises NotFoundError -> 404)
         await Notebook.get(notebook_id)
 
@@ -452,6 +510,7 @@ async def delete_notebook(
         False,
         description="Whether to delete sources that belong only to this notebook",
     ),
+    principal: Principal = Depends(get_principal),
 ):
     """
     Delete a notebook with cascade deletion.
@@ -461,6 +520,7 @@ async def delete_notebook(
     to this notebook (not linked to any other notebooks).
     """
     try:
+        await require_notebook_role(principal, notebook_id, NB_OWNER)
         notebook = await Notebook.get(notebook_id)
 
         result = await notebook.delete(

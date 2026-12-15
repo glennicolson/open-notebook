@@ -1,5 +1,6 @@
 import type { TranslationShape } from '../en-US';
 import { voice } from './voice';
+import { accounts } from './accounts';
 
 export const frFR = {
   common: {
@@ -2808,4 +2809,5 @@ export const frFR = {
       unsetHint: "Non défini — les passages gardent l'ordre de la recherche (ou sont notés par le modèle d'outils, si le chat le demande)",
     },
   },
+  accounts,
 } satisfies TranslationShape;

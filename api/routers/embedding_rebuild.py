@@ -1,4 +1,4 @@
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from loguru import logger
 from surreal_commands import get_command_status
 
@@ -10,6 +10,7 @@ from api.models import (
     RebuildStats,
     RebuildStatusResponse,
 )
+from api.permissions import Principal, require_admin
 from open_notebook.database.repository import repo_query
 from open_notebook.exceptions import OpenNotebookError
 
@@ -17,7 +18,9 @@ router = APIRouter()
 
 
 @router.post("/rebuild", response_model=RebuildResponse)
-async def start_rebuild(request: RebuildRequest):
+async def start_rebuild(
+    request: RebuildRequest, principal: Principal = Depends(require_admin)
+):
     """
     Start a background job to rebuild embeddings.
 
@@ -126,7 +129,9 @@ async def start_rebuild(request: RebuildRequest):
 
 
 @router.get("/rebuild/{command_id}/status", response_model=RebuildStatusResponse)
-async def get_rebuild_status(command_id: str):
+async def get_rebuild_status(
+    command_id: str, principal: Principal = Depends(require_admin)
+):
     """
     Get the status of a rebuild operation.
 

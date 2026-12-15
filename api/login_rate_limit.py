@@ -7,8 +7,12 @@ out for ``OPEN_NOTEBOOK_LOGIN_LOCKOUT_SECONDS`` (default 30); every failure
 after that doubles the lockout, up to 15 minutes. A successful login clears
 the count.
 
-The state is in memory, per API process: a restart forgets it, which is fine
-for a throttle (it only ever makes guessing slower, never grants access).
+The count is kept in memory and written through to the database
+(``auth_lockout``, migration 45; the record id is a SHA-256 of the address),
+so a restart does not reset a lockout and several API processes share it.
+Use the async methods (``check``, ``failure``, ``success``); they read the
+stored count before deciding. When the database cannot be reached the
+in-memory count still applies: the throttle never gets weaker than before.
 
 Client address: ``request.client.host``. uvicorn fills it from
 ``X-Forwarded-For`` for requests from 127.0.0.1 (its default
@@ -22,6 +26,7 @@ right-most entry is used); otherwise a client could dodge the lockout by
 sending a different header each time.
 """
 
+import hashlib
 import os
 import time
 from dataclasses import dataclass
@@ -71,7 +76,8 @@ class LoginRateLimiter:
         lockout_seconds: Optional[int] = None,
         max_lockout_seconds: int = MAX_LOCKOUT_SECONDS,
         window_seconds: int = FAILURE_WINDOW_SECONDS,
-        clock: Callable[[], float] = time.monotonic,
+        clock: Callable[[], float] = time.time,
+        persist: bool = False,
     ) -> None:
         self.max_attempts = max_attempts or _positive_int_env(
             "OPEN_NOTEBOOK_LOGIN_MAX_ATTEMPTS", DEFAULT_MAX_ATTEMPTS
@@ -83,6 +89,9 @@ class LoginRateLimiter:
         self.window_seconds = window_seconds
         self._clock = clock
         self._clients: Dict[str, _ClientState] = {}
+        # Write through to the database (wall-clock times, so they survive a
+        # restart). Off for limiters made in tests and when no table exists.
+        self.persist = persist
 
     def retry_after(self, key: str) -> int:
         """Seconds left on the lockout for ``key``; 0 when it may try again."""
@@ -128,8 +137,97 @@ class LoginRateLimiter:
         self._clients.pop(key, None)
 
     def reset(self) -> None:
-        """Forget everything (tests)."""
+        """Forget everything in memory (tests)."""
         self._clients.clear()
+
+    # --- persistent: what the routers and the middleware use -------------------
+
+    @staticmethod
+    def _record_key(key: str) -> str:
+        return hashlib.sha256(("lockout\x00" + key).encode("utf-8")).hexdigest()
+
+    async def _load(self, key: str) -> None:
+        if not self.persist:
+            return
+        from open_notebook.database.repository import repo_query
+
+        try:
+            rows = await repo_query(
+                "SELECT * FROM type::thing('auth_lockout', $id)",
+                {"id": self._record_key(key)},
+            )
+        except Exception as e:
+            logger.warning(f"Could not read the sign-in lockout: {e}")
+            return
+        row = rows[0] if rows and isinstance(rows[0], dict) else None
+        if row is None:
+            return
+        stored = _ClientState(
+            failures=int(row.get("failures") or 0),
+            lockouts=int(row.get("lockouts") or 0),
+            locked_until=float(row.get("locked_until") or 0.0),
+            last_failure=float(row.get("last_failure") or 0.0),
+        )
+        current = self._clients.get(key)
+        if current is None or stored.last_failure > current.last_failure:
+            self._clients[key] = stored
+
+    async def _save(self, key: str) -> None:
+        if not self.persist:
+            return
+        from open_notebook.database.repository import repo_query
+
+        state = self._clients.get(key)
+        try:
+            if state is None:
+                await repo_query(
+                    "DELETE type::thing('auth_lockout', $id) RETURN NONE",
+                    {"id": self._record_key(key)},
+                )
+            else:
+                await repo_query(
+                    "UPSERT type::thing('auth_lockout', $id) SET failures = $failures, "
+                    "lockouts = $lockouts, locked_until = $locked_until, "
+                    "last_failure = $last_failure RETURN NONE",
+                    {
+                        "id": self._record_key(key),
+                        "failures": state.failures,
+                        "lockouts": state.lockouts,
+                        "locked_until": float(state.locked_until),
+                        "last_failure": float(state.last_failure),
+                    },
+                )
+                if self._clock() - getattr(self, "_last_purge", 0.0) > 3600:
+                    self._last_purge = self._clock()
+                    await repo_query(
+                        "DELETE auth_lockout WHERE locked_until < $now AND "
+                        "last_failure < $stale RETURN NONE",
+                        {
+                            "now": float(self._clock()),
+                            "stale": float(self._clock() - self.window_seconds),
+                        },
+                    )
+        except Exception as e:
+            logger.warning(f"Could not store the sign-in lockout: {e}")
+
+    async def check(self, key: str) -> int:
+        """Seconds left on the lockout for ``key`` (stored count included)."""
+        await self._load(key)
+        return self.retry_after(key)
+
+    async def failure(self, key: str) -> int:
+        """Count a failed attempt and store it. Returns a lockout it started."""
+        await self._load(key)
+        lockout = self.record_failure(key)
+        await self._save(key)
+        return lockout
+
+    async def success(self, key: str) -> None:
+        """Forget the failures of ``key``, here and in the database."""
+        had = key in self._clients
+        self.record_success(key)
+        if had or self.persist:
+            await self._save(key)
 
     def _prune(self, now: float) -> None:
         if len(self._clients) < MAX_TRACKED_CLIENTS:
@@ -163,4 +261,4 @@ def client_key(request: Request) -> str:
 
 # Shared by POST /api/auth/login and the deprecated password-bearer path, so
 # guesses through either one count against the same budget.
-login_rate_limiter = LoginRateLimiter()
+login_rate_limiter = LoginRateLimiter(persist=True)

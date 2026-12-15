@@ -199,9 +199,7 @@ def test_http_endpoint_speaks_streamable_http(client):
 def _login_on():
     from api.auth_login import SOURCE_DATABASE, LoginConfig
 
-    return LoginConfig(
-        source=SOURCE_DATABASE, username="tester", password_hash="x", session_secret="s"
-    )
+    return LoginConfig(source=SOURCE_DATABASE, session_secret="s", users=1)
 
 
 def test_http_endpoint_requires_the_bearer_when_a_login_is_set(client):
@@ -214,11 +212,26 @@ def test_http_endpoint_requires_the_bearer_when_a_login_is_set(client):
     assert wrong.status_code == 401
 
 
+def _key_principal(notebook_ids=None):
+    from api.principal import KIND_ACCESS_KEY, Principal
+
+    return Principal(
+        kind=KIND_ACCESS_KEY,
+        role="admin",
+        user_id="user:tester",
+        username="tester",
+        key_id="access_key:test",
+        notebook_ids=notebook_ids,
+    )
+
+
 def test_http_endpoint_accepts_a_valid_bearer(client):
     with (
         patch("api.auth.get_login_config", AsyncMock(return_value=_login_on())),
-        patch("api.auth.looks_like_session_token", return_value=True),
-        patch("api.auth.validate_session", AsyncMock(return_value=True)),
+        patch(
+            "api.auth.access_keys.authenticate_access_key",
+            AsyncMock(return_value=(_key_principal(), False)),
+        ),
     ):
         response = client.post(
             "/mcp",

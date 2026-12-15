@@ -1,5 +1,6 @@
 import type { TranslationShape } from '../en-US';
 import { voice } from './voice';
+import { accounts } from './accounts';
 
 export const zhCN = {
   common: {
@@ -2808,4 +2809,5 @@ export const zhCN = {
       unsetHint: "未设置 — 段落保持搜索顺序（如果聊天需要，则由工具模型评分）",
     },
   },
+  accounts,
 } satisfies TranslationShape;

@@ -3,19 +3,25 @@
 `POST /api/backup` runs as a background job (the worker writes the archive);
 restore runs in the request, because it replaces the database the job queue
 itself lives in.
+
+Admins only, signed in to the app: a backup holds every notebook of every
+user, and an access key never reaches /api/backup or /api/restore
+(api/auth.py, ADR-028).
 """
 
 import os
 import uuid
 from typing import Any, Dict, List, Optional
 
-from fastapi import APIRouter, File, Form, Request, UploadFile
+from fastapi import APIRouter, Depends, File, Form, Request, UploadFile
 from fastapi.responses import FileResponse
 from loguru import logger
 from pydantic import BaseModel, Field
 
+from api import audit
 from api.auth_login import hold_login
 from api.command_service import CommandService
+from api.principal import require_interactive_admin
 from api.routers.auth import confirm_current_password
 from open_notebook.backup.archive import is_contained
 from open_notebook.backup.service import (
@@ -27,7 +33,7 @@ from open_notebook.backup.service import (
 )
 from open_notebook.exceptions import InvalidInputError
 
-router = APIRouter()
+router = APIRouter(dependencies=[Depends(require_interactive_admin)])
 
 _UPLOAD_CHUNK = 1024 * 1024
 
@@ -76,7 +82,9 @@ class DeleteBackupResponse(BaseModel):
 
 
 @router.post("/backup", response_model=BackupJobResponse)
-async def start_backup(request: Optional[CreateBackupRequest] = None):
+async def start_backup(
+    http_request: Request, request: Optional[CreateBackupRequest] = None
+):
     """Start a backup as a background job and return its job id."""
     # The API process must know the command before it can submit it.
     import commands.backup_commands  # noqa: F401
@@ -84,6 +92,11 @@ async def start_backup(request: Optional[CreateBackupRequest] = None):
     args: Dict[str, Any] = {"label": request.label if request else None}
     job_id = await CommandService.submit_command_job(
         "open_notebook", "create_backup", args
+    )
+    await audit.record(
+        "backup.created",
+        request=http_request,
+        detail={"label": args["label"], "job": str(job_id)},
     )
     return BackupJobResponse(job_id=job_id)
 
@@ -102,10 +115,20 @@ async def download_backup(name: str):
 
 
 @router.delete("/backup/{name}", response_model=DeleteBackupResponse)
-async def remove_backup(name: str):
+async def remove_backup(name: str, request: Request):
     """Delete one backup archive from the data folder."""
     delete_backup(name)
+    await audit.record("backup.deleted", request=request, target=name)
     return DeleteBackupResponse(name=name)
+
+
+async def _audit_restore(request: Request, name: str, force: bool) -> None:
+    await audit.record(
+        "backup.restored",
+        request=request,
+        target=name,
+        detail={"force": force},
+    )
 
 
 @router.post("/restore", response_model=RestoreResponse)
@@ -136,6 +159,7 @@ async def restore(
         # hold_login: the login stays enforced while the database is replaced.
         async with hold_login():
             result = await restore_backup(resolve_backup_path(backup_name), force=force)
+        await _audit_restore(request, result.backup_name or backup_name, force)
         return RestoreResponse(**result.to_dict())
 
     assert file is not None
@@ -154,6 +178,7 @@ async def restore(
         async with hold_login():
             result = await restore_backup(staged, force=force)
         result.backup_name = os.path.basename(file.filename or "uploaded backup")
+        await _audit_restore(request, result.backup_name, force)
         return RestoreResponse(**result.to_dict())
     finally:
         try:

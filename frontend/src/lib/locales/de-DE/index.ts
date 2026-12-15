@@ -1,5 +1,6 @@
 import type { TranslationShape } from '../en-US';
 import { voice } from './voice';
+import { accounts } from './accounts';
 
 // German locale.
 // Translate values only; do not change keys, placeholders or structure.
@@ -2811,4 +2812,5 @@ export const deDE = {
       unsetHint: "Nicht gesetzt — Textstellen behalten die Suchreihenfolge (oder werden vom Tools-Modell bewertet, wenn der Chat das anfordert)",
     },
   },
+  accounts,
 } satisfies TranslationShape;

@@ -762,78 +762,140 @@ async def _fail_interrupted_jobs() -> int:
         return 0
 
 
-# The second step of the login (api/auth_passkeys.py) is kept with it.
-_SECOND_STEP_TABLES = ("auth_passkey", "auth_recovery_code")
+# The accounts belong to this installation, not to the data (ADR-028): the
+# users, how they sign in (passkeys, recovery codes, sessions, access keys,
+# single sign-on), the read-only links that open data without a login, and
+# the audit log of what happened here. Users first: deleting them fires the
+# clean-up events of migrations 43 and 44, and the rest is put back after.
+_ACCOUNT_TABLES = (
+    "user",
+    "auth_passkey",
+    "auth_recovery_code",
+    "auth_session",
+    "access_key",
+    "auth_oidc",
+    "auth_settings",
+    "share_link",
+    "audit_event",
+)
+
+# Record links in those tables read back as text (repo_query) and must go
+# back in as record ids.
+_LINK_FIELDS = {
+    "id",
+    "user",
+    "notebook",
+    "notebooks",
+    "created_by",
+}
+
+_INSERT_BATCH = 500
+
+
+def _as_record(value: Any) -> Any:
+    if isinstance(value, list):
+        return [_as_record(item) for item in value]
+    if isinstance(value, str) and ":" in value:
+        return ensure_record_id(value)
+    return value
+
+
+def _insertable(row: Dict[str, Any]) -> Dict[str, Any]:
+    # An unset optional field reads back as None, which is not a value the
+    # schema accepts on the way in.
+    return {
+        key: _as_record(value) if key in _LINK_FIELDS else value
+        for key, value in row.items()
+        if value is not None
+    }
 
 
 async def _current_login() -> Optional[Dict[str, Any]]:
     """
-    The stored login (api/auth_login.py, table auth_login), if there is one,
-    with its passkeys and recovery codes.
+    The accounts of this installation (api/users.py) and everything that
+    belongs with them, or None when there are none.
     """
     try:
-        rows = await repo_query(
-            "SELECT username, password_hash FROM type::thing('auth_login', 'main')"
-        )
-        row = rows[0] if rows else None
-        if not isinstance(row, dict) or not row.get("password_hash"):
+        users = await repo_query("SELECT id, username, password_hash FROM user")
+        if not users:
             return None
-        second_step = {
+        tables = {
             table: await repo_query(f"SELECT * FROM {table}")
-            for table in _SECOND_STEP_TABLES
+            for table in _ACCOUNT_TABLES
         }
     except Exception as e:
-        logger.warning(f"Could not read the current login before restoring: {e}")
+        logger.warning(f"Could not read the current accounts before restoring: {e}")
         return None
     return {
-        "username": row.get("username"),
-        "password_hash": row["password_hash"],
-        "second_step": second_step,
+        "identity": sorted(
+            (str(u.get("id")), str(u.get("username")), str(u.get("password_hash")))
+            for u in users
+            if isinstance(u, dict)
+        ),
+        "tables": tables,
     }
 
 
 async def _keep_login(login_before: Optional[Dict[str, Any]]) -> bool:
     """
-    Put the login this installation had before the restore back in place,
-    passkeys and recovery codes included: an old backup must not bring back
-    an old password, nor switch the second step off or on.
+    Put the accounts this installation had before the restore back in place:
+    an old backup must not bring back an old password, a revoked access key
+    or share link, a removed user, nor erase the audit log.
 
-    Returns True when the backup carried a different login that was replaced.
-    An installation without a login takes the backup's, so a restore onto a
-    new machine comes back protected as it was.
+    The data's sharing is kept where its users still exist; notebooks, sources,
+    notes and chats owned by a user who does not exist here go to the first
+    admin. Returns True when the backup carried different accounts that were
+    replaced. An installation without accounts takes the backup's, so a
+    restore onto a new machine comes back protected as it was.
     """
     if login_before is None:
         return False
     restored = await _current_login()
-    await repo_query(
-        "UPSERT type::thing('auth_login', 'main') SET username = $username, "
-        "password_hash = $password_hash, updated = time::now()",
-        {
-            "username": login_before["username"],
-            "password_hash": login_before["password_hash"],
-        },
-    )
-    for table, rows in (login_before.get("second_step") or {}).items():
+    shares = await repo_query("SELECT * FROM notebook_share")
+    for table in _ACCOUNT_TABLES:
         await repo_query(f"DELETE {table} RETURN NONE")
-        # An unset optional field reads back as None, which is not a value
-        # the schema accepts on the way in, and the id reads back as text.
-        kept = [
-            {
-                key: ensure_record_id(value) if key == "id" else value
-                for key, value in row.items()
-                if value is not None
-            }
-            for row in rows
+    await repo_query("DELETE notebook_share RETURN NONE")
+    for table in _ACCOUNT_TABLES:
+        rows = [
+            _insertable(row)
+            for row in (login_before.get("tables") or {}).get(table) or []
             if isinstance(row, dict)
         ]
-        if kept:
-            await repo_query(f"INSERT INTO {table} $rows RETURN NONE", {"rows": kept})
+        for start in range(0, len(rows), _INSERT_BATCH):
+            await repo_query(
+                f"INSERT INTO {table} $rows RETURN NONE",
+                {"rows": rows[start : start + _INSERT_BATCH]},
+            )
+    user_ids = {str(u[0]) for u in login_before.get("identity") or []}
+    kept_shares = [
+        _insertable(row)
+        for row in shares or []
+        if isinstance(row, dict) and str(row.get("user")) in user_ids
+    ]
+    if kept_shares:
+        await repo_query(
+            "INSERT INTO notebook_share $rows RETURN NONE", {"rows": kept_shares}
+        )
+    admins = await repo_query(
+        "SELECT id, created FROM user WHERE role = 'admin' AND disabled = false "
+        "ORDER BY created ASC LIMIT 1"
+    )
+    if admins and isinstance(admins[0], dict):
+        for table in ("notebook", "source", "note", "chat_session"):
+            await repo_query(
+                f"UPDATE {table} SET owner = $admin WHERE owner != NONE "
+                "AND owner NOT IN (SELECT VALUE id FROM user) RETURN NONE",
+                {"admin": ensure_record_id(str(admins[0]["id"]))},
+            )
+    await repo_query(
+        "DELETE share_link WHERE notebook NOT IN (SELECT VALUE id FROM notebook) "
+        "RETURN NONE"
+    )
     await repo_query("DELETE auth_challenge RETURN NONE")
 
-    def identity(login: Dict[str, Any]) -> tuple:
-        return login.get("username"), login.get("password_hash")
-
-    return restored is not None and identity(restored) != identity(login_before)
+    return restored is not None and restored.get("identity") != login_before.get(
+        "identity"
+    )
 
 
 async def restore_backup(
@@ -874,7 +936,7 @@ async def restore_backup(
         extract_archive(archive_path, extracted)
         export_file = os.path.join(extracted, *EXPORT_PATH.split("/"))
 
-        # The login belongs to this installation, not to the data: an older
+        # The accounts belong to this installation, not to the data: an older
         # backup must not bring back a password that was changed since, nor
         # switch the login off.
         login_before = await _current_login()
@@ -928,8 +990,8 @@ async def restore_backup(
         after = await schema_version()
         if await _keep_login(login_before):
             warnings.append(
-                "The login of this installation was kept; the one in the "
-                "backup was not restored."
+                "The accounts of this installation were kept; the ones in the "
+                "backup were not restored."
             )
 
         files_restored = _restore_files(extracted)
