@@ -1,8 +1,12 @@
 """Web search inside chat.
 
-Uses the source-discovery search providers (``open_notebook.discovery``):
-the providers the user enabled in **Settings → Source discovery** that are
-configured. The question is sent to them, so:
+Uses the same search providers as agents and deep research
+(``open_notebook.discovery.config``): the web search services chosen in
+**Settings → Web search** (SearXNG, DuckDuckGo and the keyed services, with
+their keys from the credential store), tried in the order set there with
+failover, plus the academic sources enabled in **Settings → Source
+discovery** (arXiv, OpenAlex, …), searched alongside. The question is sent
+to them, so:
 
 - Every search goes through the same privacy rules as a discovery search:
   it is listed in the privacy ledger, and in local-only mode a provider on a
@@ -24,6 +28,7 @@ from typing import Any, Dict, List, Optional
 import httpx
 from loguru import logger
 
+from open_notebook.discovery.config import search_config
 from open_notebook.discovery.providers import (
     DEFAULT_ENABLED_PROVIDERS,
     MAX_RESULTS_PER_QUERY,
@@ -32,7 +37,6 @@ from open_notebook.discovery.providers import (
     clean_text,
 )
 from open_notebook.discovery.service import rank_candidates
-from open_notebook.discovery.settings import DiscoverySettings
 from open_notebook.exceptions import (
     ConfigurationError,
     ExternalServiceError,
@@ -71,26 +75,61 @@ class WebSearchLocalOnlyError(LocalOnlyError):
 
 
 def _provider_config(settings: Any) -> Dict[str, Any]:
-    """What a provider's ``search`` gets as ``settings`` (as discovery does).
+    """The provider ``settings`` dict for explicitly given discovery settings
+    (as ``search_config()`` builds it, without stored keys).
 
-    Every declared field of the discovery settings, so providers added to
-    the registry later find their own settings here too.
+    Every declared field of the settings is kept, so providers added to the
+    registry later find their own settings here too.
     """
     try:
         config = dict(settings.model_dump())
     except Exception:
         config = {}
     config.setdefault("searxng_url", getattr(settings, "searxng_url", None))
+    config.setdefault("enabled_providers", getattr(settings, "enabled_providers", None))
+    config.setdefault("web_providers", getattr(settings, "web_providers", None))
+    config.setdefault(
+        "options", dict(getattr(settings, "provider_options", None) or {})
+    )
+    config.setdefault("api_keys", {})
     config.pop("id", None)
     return config
 
 
-def _enabled_providers(settings: Any, config: Dict[str, Any]) -> List[str]:
-    enabled = getattr(settings, "enabled_providers", None)
+def _is_web(name: str) -> bool:
+    return getattr(PROVIDERS[name], "kind", "academic") == "web"
+
+
+def chat_providers(config: Dict[str, Any]) -> tuple[List[str], List[str]]:
+    """The web services (in failover order) and the academic sources a chat
+    search uses; only configured ones.
+
+    Web services: the order chosen in Settings → Web search, else every
+    enabled web service in registry order (as agents and deep research do).
+    Academic sources: those enabled for source discovery.
+    """
+    enabled = config.get("enabled_providers")
     if enabled is None:
         enabled = list(DEFAULT_ENABLED_PROVIDERS)
-    names = [name for name in dict.fromkeys(enabled) if name in PROVIDERS]
-    return [name for name in names if PROVIDERS[name].is_configured(config)]
+    explicit = config.get("web_providers")
+    web_names = (
+        list(explicit)
+        if explicit
+        else [name for name in PROVIDERS if name in enabled and _is_web(name)]
+    )
+    web_names = [
+        name
+        for name in dict.fromkeys(web_names)
+        if name in PROVIDERS and _is_web(name) and PROVIDERS[name].is_configured(config)
+    ]
+    academic = [
+        name
+        for name in dict.fromkeys(enabled)
+        if name in PROVIDERS
+        and not _is_web(name)
+        and PROVIDERS[name].is_configured(config)
+    ]
+    return web_names, academic
 
 
 async def _search_one(
@@ -133,6 +172,28 @@ async def _search_one(
         )
 
 
+async def _search_web_in_order(
+    names: List[str],
+    query: str,
+    limit: int,
+    config: Dict[str, Any],
+    client: Optional[httpx.AsyncClient],
+) -> List[Candidate]:
+    """The first web service that answers, as agents' ``web_search`` does: a
+    failure (outage, rate limit) moves on to the next; a local-only refusal
+    stops at once."""
+    errors: List[str] = []
+    for name in names:
+        try:
+            return await _search_one(name, query, limit, config, client)
+        except LocalOnlyError:
+            raise
+        except Exception as e:
+            logger.warning(f"Web search in chat: {name} failed: {e}")
+            errors.append(f"{PROVIDERS[name].label}: {e}")
+    raise ExternalServiceError("; ".join(errors) or "no web search service answered")
+
+
 async def _is_public(url: str) -> bool:
     try:
         await require_public_link(url)
@@ -173,15 +234,17 @@ async def web_search_for_chat(
     limit = max(1, min(int(limit or DEFAULT_WEB_RESULTS), MAX_WEB_RESULTS))
     deadline = time.monotonic() + timeout
 
-    if settings is None:
-        settings = await DiscoverySettings.get_instance(force_reload=True)
-    config = _provider_config(settings)
-    names = _enabled_providers(settings, config)
-    if not names:
+    config = (
+        await search_config(force_reload=True)
+        if settings is None
+        else _provider_config(settings)
+    )
+    web_names, academic = chat_providers(config)
+    if not web_names and not academic:
         raise WebSearchUnavailableError(
             "Web search is not set up: no search service is enabled and "
-            "configured. Choose one in Settings → Source discovery (SearXNG "
-            "for general web search)."
+            "configured. Choose one in Settings → Web search (DuckDuckGo "
+            "needs no key), or enable a source in Settings → Source discovery."
         )
 
     if await refresh_local_only():
@@ -201,8 +264,15 @@ async def web_search_for_chat(
             asyncio.create_task(
                 _search_one(name, query, per_provider, config, client)
             ): name
-            for name in names
+            for name in academic
         }
+        if web_names:
+            # The web services count as one search: the first that answers.
+            tasks[
+                asyncio.create_task(
+                    _search_web_in_order(web_names, query, per_provider, config, client)
+                )
+            ] = web_names[0]
         done, pending = await asyncio.wait(
             tasks, timeout=max(0.0, deadline - time.monotonic())
         )
@@ -223,7 +293,8 @@ async def web_search_for_chat(
                 logger.info(f"Web search in chat: {name} refused ({error})")
             else:
                 logger.warning(f"Web search in chat: {name} failed: {error}")
-            failures.append(f"{PROVIDERS[name].label}: {error}")
+            label = "Web search" if name in web_names else PROVIDERS[name].label
+            failures.append(f"{label}: {error}")
     for task in pending:
         failures.append(f"{PROVIDERS[tasks[task]].label}: no answer in {timeout:g} s")
 

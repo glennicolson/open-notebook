@@ -39,7 +39,7 @@ Chat can search the web for a question and add the results to what the model see
 
 ### Search services
 
-Web search uses the same services as [Discover Sources](discover-sources.md): those you enable in **Settings → Source discovery**. For general web search set up **SearXNG** (see [Run SearXNG](discover-sources.md#run-searxng)); arXiv, OpenAlex, Semantic Scholar and Crossref return academic papers. If no service is enabled and set up, chat says that web search is not set up.
+Web search uses the same [web search services](web-search.md) as agents and Deep Research: the eleven services in **Settings → Web search** (SearXNG, DuckDuckGo, which needs no key, and Brave, Tavily, Serper, Exa, Bing-compatible, Google Programmable Search, Kagi, Jina and Firecrawl with your keys). They are tried in the order you set; when one fails (an outage, a rate limit) the next one answers. The academic sources you enable for [Discover Sources](discover-sources.md) in **Settings → Source discovery** (arXiv, OpenAlex, Semantic Scholar, Crossref) are searched alongside and return papers. If no service is set up, chat says that web search is not set up.
 
 ### What is sent and what comes back
 

@@ -1,6 +1,6 @@
 # Web Search Providers
 
-Web search is used by [Discover Sources](discover-sources.md), [Deep Research](deep-research.md), scheduled research and the agents' **Web search** tool. You choose which search services it may use in **Settings → Web search**.
+Web search is used by [Discover Sources](discover-sources.md), [Deep Research](deep-research.md), scheduled research, the agents' **Web search** tool and [web search in chat](chat-routing-web-images.md#web-search-in-chat). You choose which search services it may use in **Settings → Web search**.
 
 ---
 
@@ -34,7 +34,7 @@ Only the search words go to the search service. Each search is recorded in the [
 
 The links in the results are chosen by the search service, not by you. Before Open Notebook reads or adds one, it must point at the public internet; results that point at this machine or your network are dropped, except pages on the host of your own SearXNG.
 
-**Local-only mode** refuses every hosted search service. Only SearXNG on your own network keeps working.
+**Local-only mode** refuses every hosted search service. Only SearXNG on your own network keeps working, except in chat: chat web search is off altogether in local-only mode, since SearXNG passes the question on to public search engines.
 
 ## Troubleshooting
 

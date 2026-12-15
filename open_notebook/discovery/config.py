@@ -27,12 +27,19 @@ from open_notebook.observability.destinations import host_from_url
 SECRET_SCOPE = "websearch"
 
 
-async def search_config() -> Dict[str, Any]:
+async def search_config(force_reload: bool = False) -> Dict[str, Any]:
     """The settings dict for ``SearchProvider.search``. Holds secrets: never
-    return it from an endpoint or log it."""
+    return it from an endpoint or log it.
+
+    ``force_reload`` reads the stored settings instead of the cached ones
+    (chat does, so a change in Settings applies to the next message)."""
     from open_notebook.discovery.settings import DiscoverySettings
 
-    settings: Any = await DiscoverySettings.get_instance()
+    settings: Any = (
+        await DiscoverySettings.get_instance(force_reload=True)
+        if force_reload
+        else await DiscoverySettings.get_instance()
+    )
     try:
         keys = await service_secret.get_secrets(SECRET_SCOPE)
     except Exception as e:  # unreadable store: keyless providers still work

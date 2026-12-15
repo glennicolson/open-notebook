@@ -61,8 +61,10 @@ class FakeProvider(SearchProvider):
         delay: float = 0.0,
         error: Exception | None = None,
         configured: bool = True,
+        kind: str = "academic",
     ):
         self.name = name
+        self.kind = kind
         self.label = name.title()
         self.URL = url
         self.rows = rows
@@ -297,17 +299,81 @@ async def test_timeout_with_no_answers_raises(providers):
 
 
 @pytest.mark.asyncio
-async def test_reads_discovery_settings_when_none_given(providers, monkeypatch):
+async def test_reads_the_shared_search_config_when_none_given(providers, monkeypatch):
+    """Stored settings and keys, as agents and deep research read them."""
     from unittest.mock import AsyncMock
 
-    fake = FakeProvider("alpha", [cand("A", PUBLIC_A)])
+    fake = FakeProvider("brave", [cand("A", PUBLIC_A)], kind="web")
     providers(fake)
-    load = AsyncMock(return_value=settings("alpha"))
-    monkeypatch.setattr(web.DiscoverySettings, "get_instance", load)
+    load = AsyncMock(
+        return_value={
+            "searxng_url": None,
+            "api_keys": {"brave": "test-key"},
+            "options": {},
+            "enabled_providers": [],
+            "web_providers": ["brave"],
+        }
+    )
+    monkeypatch.setattr(web, "search_config", load)
     await web_search_for_chat("q")
     assert load.await_args is not None
     assert load.await_args.kwargs == {"force_reload": True}
-    assert fake.calls
+    assert fake.calls[0]["settings"]["api_keys"] == {"brave": "test-key"}
+
+
+@pytest.mark.asyncio
+async def test_web_services_fail_over_in_the_chosen_order(providers):
+    first = FakeProvider("first", [], kind="web", error=ExternalServiceError("429"))
+    second = FakeProvider("second", [cand("B", PUBLIC_B)], kind="web")
+    third = FakeProvider("third", [cand("A", PUBLIC_A)], kind="web")
+    providers(third, second, first)
+    results = await web_search_for_chat(
+        "q",
+        settings=settings(web_providers=["first", "second", "third"]),
+    )
+    assert [r["url"] for r in results] == [PUBLIC_B]
+    assert first.calls and second.calls and not third.calls
+
+
+@pytest.mark.asyncio
+async def test_enabled_web_services_and_academic_sources_are_both_used(providers):
+    web_service = FakeProvider("ddg", [cand("Web", PUBLIC_A)], kind="web")
+    unused_web = FakeProvider("brave", [cand("Other", PUBLIC_A)], kind="web")
+    papers = FakeProvider("arxiv", [cand("Paper", PUBLIC_B)])
+    providers(web_service, unused_web, papers)
+    results = await web_search_for_chat("q", settings=settings("ddg", "arxiv"))
+    assert {r["url"] for r in results} == {PUBLIC_A, PUBLIC_B}
+    assert web_service.calls and papers.calls and not unused_web.calls
+
+
+@pytest.mark.asyncio
+async def test_unconfigured_web_services_are_skipped(providers):
+    keyless = FakeProvider("ddg", [cand("A", PUBLIC_A)], kind="web")
+    no_key = FakeProvider("brave", [], kind="web", configured=False)
+    providers(no_key, keyless)
+    await web_search_for_chat("q", settings=settings(web_providers=["brave", "ddg"]))
+    assert keyless.calls and not no_key.calls
+
+
+@pytest.mark.asyncio
+async def test_local_only_mode_turns_off_hosted_web_services_too(
+    providers, monkeypatch, _isolated_observability
+):
+    local_only_on(monkeypatch)
+    hosted = FakeProvider("brave", [cand("A", PUBLIC_A)], kind="web")
+    providers(hosted)
+    with pytest.raises(WebSearchLocalOnlyError):
+        await web_search_for_chat("q", settings=settings(web_providers=["brave"]))
+    assert not hosted.calls
+
+
+def test_all_eleven_web_services_are_offered():
+    """The registry chat reads holds SearXNG and the ten hosted services."""
+    from open_notebook.discovery.providers import PROVIDERS as REGISTRY
+
+    web_names = [n for n, p in REGISTRY.items() if p.kind == "web"]
+    assert len(web_names) == 11
+    assert {"searxng", "duckduckgo", "brave", "tavily"} <= set(web_names)
 
 
 # --- format_web_context --------------------------------------------------------
