@@ -2571,7 +2571,7 @@
             "title": "Location"
           },
           "modalities": {
-            "description": "Supported modalities (language, embedding, text_to_speech, speech_to_text)",
+            "description": "Supported modalities (language, embedding, text_to_speech, speech_to_text, reranker)",
             "items": {
               "type": "string"
             },
@@ -2626,6 +2626,7 @@
               "ppq",
               "cohere",
               "voyage",
+              "jina",
               "elevenlabs",
               "deepgram",
               "ollama",
@@ -3101,6 +3102,17 @@
               }
             ],
             "title": "Default Embedding Model"
+          },
+          "default_reranker_model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default Reranker Model"
           },
           "default_speech_to_text_model": {
             "anyOf": [
@@ -4166,6 +4178,262 @@
         "title": "JobQueueHealth",
         "type": "object"
       },
+      "KnowledgeGraphBuildRequest": {
+        "properties": {
+          "rebuild": {
+            "default": false,
+            "description": "Clear the notebook's graph and read every passage again",
+            "title": "Rebuild",
+            "type": "boolean"
+          }
+        },
+        "title": "KnowledgeGraphBuildRequest",
+        "type": "object"
+      },
+      "KnowledgeGraphDeleteResponse": {
+        "properties": {
+          "deleted": {
+            "title": "Deleted",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "deleted"
+        ],
+        "title": "KnowledgeGraphDeleteResponse",
+        "type": "object"
+      },
+      "KnowledgeGraphEdge": {
+        "properties": {
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "keywords": {
+            "title": "Keywords",
+            "type": "string"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "target": {
+            "title": "Target",
+            "type": "string"
+          },
+          "weight": {
+            "title": "Weight",
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "source",
+          "target",
+          "description",
+          "keywords",
+          "weight"
+        ],
+        "title": "KnowledgeGraphEdge",
+        "type": "object"
+      },
+      "KnowledgeGraphNode": {
+        "properties": {
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "mention_count": {
+            "title": "Mention Count",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "type",
+          "description",
+          "mention_count"
+        ],
+        "title": "KnowledgeGraphNode",
+        "type": "object"
+      },
+      "KnowledgeGraphStatus": {
+        "properties": {
+          "chunks_done": {
+            "default": 0,
+            "title": "Chunks Done",
+            "type": "integer"
+          },
+          "chunks_total": {
+            "default": 0,
+            "title": "Chunks Total",
+            "type": "integer"
+          },
+          "command_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Command Id"
+          },
+          "created_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By"
+          },
+          "entities": {
+            "default": 0,
+            "title": "Entities",
+            "type": "integer"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "failed_chunks": {
+            "default": 0,
+            "title": "Failed Chunks",
+            "type": "integer"
+          },
+          "finished": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished"
+          },
+          "notebook_id": {
+            "title": "Notebook Id",
+            "type": "string"
+          },
+          "processed": {
+            "default": 0,
+            "title": "Processed",
+            "type": "integer"
+          },
+          "relations": {
+            "default": 0,
+            "title": "Relations",
+            "type": "integer"
+          },
+          "remaining": {
+            "default": 0,
+            "description": "Unread passages left for a later run",
+            "title": "Remaining",
+            "type": "integer"
+          },
+          "started": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started"
+          },
+          "status": {
+            "description": "none | queued | running | completed | failed | cancelled",
+            "title": "Status",
+            "type": "string"
+          },
+          "total": {
+            "default": 0,
+            "title": "Total",
+            "type": "integer"
+          },
+          "updated": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated"
+          }
+        },
+        "required": [
+          "notebook_id",
+          "status"
+        ],
+        "title": "KnowledgeGraphStatus",
+        "type": "object"
+      },
+      "KnowledgeGraphView": {
+        "properties": {
+          "edges": {
+            "items": {
+              "$ref": "#/components/schemas/KnowledgeGraphEdge"
+            },
+            "title": "Edges",
+            "type": "array"
+          },
+          "nodes": {
+            "items": {
+              "$ref": "#/components/schemas/KnowledgeGraphNode"
+            },
+            "title": "Nodes",
+            "type": "array"
+          },
+          "total_entities": {
+            "title": "Total Entities",
+            "type": "integer"
+          },
+          "total_relations": {
+            "title": "Total Relations",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "nodes",
+          "edges",
+          "total_entities",
+          "total_relations"
+        ],
+        "title": "KnowledgeGraphView",
+        "type": "object"
+      },
       "LanguageResponse": {
         "properties": {
           "code": {
@@ -4676,6 +4944,278 @@
         "title": "LogoutResponse",
         "type": "object"
       },
+      "MemoryCreate": {
+        "properties": {
+          "content": {
+            "maxLength": 1000,
+            "minLength": 3,
+            "title": "Content",
+            "type": "string"
+          }
+        },
+        "required": [
+          "content"
+        ],
+        "title": "MemoryCreate",
+        "type": "object"
+      },
+      "MemoryCreateResponse": {
+        "properties": {
+          "content": {
+            "title": "Content",
+            "type": "string"
+          },
+          "created": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created"
+          },
+          "created_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By"
+          },
+          "duplicate": {
+            "default": false,
+            "description": "True when an equivalent memory already existed",
+            "title": "Duplicate",
+            "type": "boolean"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "has_embedding": {
+            "default": false,
+            "title": "Has Embedding",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "origin": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Origin"
+          },
+          "updated": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated"
+          }
+        },
+        "required": [
+          "id",
+          "content",
+          "enabled"
+        ],
+        "title": "MemoryCreateResponse",
+        "type": "object"
+      },
+      "MemoryDeleteAllResponse": {
+        "properties": {
+          "deleted": {
+            "title": "Deleted",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "deleted"
+        ],
+        "title": "MemoryDeleteAllResponse",
+        "type": "object"
+      },
+      "MemoryResponse": {
+        "properties": {
+          "content": {
+            "title": "Content",
+            "type": "string"
+          },
+          "created": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created"
+          },
+          "created_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "has_embedding": {
+            "default": false,
+            "title": "Has Embedding",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "origin": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Origin"
+          },
+          "updated": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated"
+          }
+        },
+        "required": [
+          "id",
+          "content",
+          "enabled"
+        ],
+        "title": "MemoryResponse",
+        "type": "object"
+      },
+      "MemorySettingsResponse": {
+        "properties": {
+          "auto_capture": {
+            "title": "Auto Capture",
+            "type": "boolean"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "max_in_prompt": {
+            "title": "Max In Prompt",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "enabled",
+          "auto_capture",
+          "max_in_prompt"
+        ],
+        "title": "MemorySettingsResponse",
+        "type": "object"
+      },
+      "MemorySettingsUpdate": {
+        "properties": {
+          "auto_capture": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Auto Capture"
+          },
+          "enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Enabled"
+          },
+          "max_in_prompt": {
+            "anyOf": [
+              {
+                "maximum": 20.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max In Prompt"
+          }
+        },
+        "title": "MemorySettingsUpdate",
+        "type": "object"
+      },
+      "MemoryUpdate": {
+        "properties": {
+          "content": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "minLength": 3,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Content"
+          },
+          "enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Enabled"
+          }
+        },
+        "title": "MemoryUpdate",
+        "type": "object"
+      },
       "MergeNotebookRequest": {
         "properties": {
           "delete_source_notebook": {
@@ -4764,7 +5304,7 @@
             "type": "string"
           },
           "type": {
-            "description": "Model type (language, embedding, text_to_speech, speech_to_text)",
+            "description": "Model type (language, embedding, text_to_speech, speech_to_text, reranker)",
             "title": "Type",
             "type": "string"
           }
@@ -7015,6 +7555,229 @@
         "title": "RevokeAllSessionsResponse",
         "type": "object"
       },
+      "RouteDecision": {
+        "description": "Which model answers a question, and why.",
+        "properties": {
+          "classifier": {
+            "title": "Classifier",
+            "type": "string"
+          },
+          "model_id": {
+            "title": "Model Id",
+            "type": "string"
+          },
+          "model_name": {
+            "title": "Model Name",
+            "type": "string"
+          },
+          "provider": {
+            "title": "Provider",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "tier": {
+            "enum": [
+              "fast",
+              "strong"
+            ],
+            "title": "Tier",
+            "type": "string"
+          }
+        },
+        "required": [
+          "model_id",
+          "model_name",
+          "provider",
+          "tier",
+          "reason",
+          "classifier"
+        ],
+        "title": "RouteDecision",
+        "type": "object"
+      },
+      "RoutePreviewRequest": {
+        "properties": {
+          "context_tokens": {
+            "default": 0,
+            "maximum": 10000000.0,
+            "minimum": 0.0,
+            "title": "Context Tokens",
+            "type": "integer"
+          },
+          "has_images": {
+            "default": false,
+            "title": "Has Images",
+            "type": "boolean"
+          },
+          "history_turns": {
+            "default": 0,
+            "maximum": 10000.0,
+            "minimum": 0.0,
+            "title": "History Turns",
+            "type": "integer"
+          },
+          "question": {
+            "maxLength": 20000,
+            "minLength": 1,
+            "title": "Question",
+            "type": "string"
+          }
+        },
+        "required": [
+          "question"
+        ],
+        "title": "RoutePreviewRequest",
+        "type": "object"
+      },
+      "RoutePreviewResponse": {
+        "properties": {
+          "decision": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RouteDecision"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What routing would choose, even while it is off. None when no fast or strong model is set (or neither exists any more)."
+          },
+          "enabled": {
+            "description": "Whether routing is on for real chats",
+            "title": "Enabled",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled"
+        ],
+        "title": "RoutePreviewResponse",
+        "type": "object"
+      },
+      "RoutingSettingsResponse": {
+        "properties": {
+          "classifier": {
+            "default": "rules",
+            "enum": [
+              "rules",
+              "llm"
+            ],
+            "title": "Classifier",
+            "type": "string"
+          },
+          "classifier_model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Classifier Model"
+          },
+          "enabled": {
+            "default": false,
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "fast_model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fast Model"
+          },
+          "strong_model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Strong Model"
+          }
+        },
+        "title": "RoutingSettingsResponse",
+        "type": "object"
+      },
+      "RoutingSettingsUpdate": {
+        "properties": {
+          "classifier": {
+            "anyOf": [
+              {
+                "enum": [
+                  "rules",
+                  "llm"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Classifier"
+          },
+          "classifier_model": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Classifier Model"
+          },
+          "enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Enabled"
+          },
+          "fast_model": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fast Model"
+          },
+          "strong_model": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Strong Model"
+          }
+        },
+        "title": "RoutingSettingsUpdate",
+        "type": "object"
+      },
       "RunResponse": {
         "properties": {
           "command_id": {
@@ -8227,6 +8990,60 @@
         "title": "SourceStatusResponse",
         "type": "object"
       },
+      "SourceTimingResponse": {
+        "properties": {
+          "kind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kind"
+          },
+          "media_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Media Url"
+          },
+          "segments": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/TimingSegment"
+            },
+            "title": "Segments",
+            "type": "array"
+          },
+          "source_id": {
+            "title": "Source Id",
+            "type": "string"
+          },
+          "timestamp": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timestamp"
+          }
+        },
+        "required": [
+          "source_id"
+        ],
+        "title": "SourceTimingResponse",
+        "type": "object"
+      },
       "SourceUpdate": {
         "properties": {
           "title": {
@@ -8605,6 +9422,29 @@
           "name"
         ],
         "title": "TagResponse",
+        "type": "object"
+      },
+      "TimingSegment": {
+        "properties": {
+          "end": {
+            "title": "End",
+            "type": "number"
+          },
+          "start": {
+            "title": "Start",
+            "type": "number"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "start",
+          "end",
+          "text"
+        ],
+        "title": "TimingSegment",
         "type": "object"
       },
       "TransformationCreate": {
@@ -9752,6 +10592,57 @@
           }
         },
         "title": "VerificationSummary",
+        "type": "object"
+      },
+      "VisionOverridesBody": {
+        "properties": {
+          "models": {
+            "additionalProperties": {
+              "type": "boolean"
+            },
+            "title": "Models",
+            "type": "object"
+          }
+        },
+        "title": "VisionOverridesBody",
+        "type": "object"
+      },
+      "VisionSupportResponse": {
+        "properties": {
+          "model_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Id"
+          },
+          "source": {
+            "default": "unknown",
+            "enum": [
+              "override",
+              "name",
+              "unknown"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "supports_vision": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Supports Vision"
+          }
+        },
+        "title": "VisionSupportResponse",
         "type": "object"
       },
       "WatcherCreate": {
@@ -11598,6 +12489,108 @@
         ]
       }
     },
+    "/api/chat/routing": {
+      "get": {
+        "operationId": "get_chat_routing_api_chat_routing_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoutingSettingsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Chat Routing",
+        "tags": [
+          "chat"
+        ]
+      },
+      "put": {
+        "operationId": "update_chat_routing_api_chat_routing_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoutingSettingsUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoutingSettingsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Chat Routing",
+        "tags": [
+          "chat"
+        ]
+      }
+    },
+    "/api/chat/routing/preview": {
+      "post": {
+        "description": "Show what the router would choose for a question (\"test the router\").",
+        "operationId": "preview_chat_routing_api_chat_routing_preview_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoutePreviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoutePreviewResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Preview Chat Routing",
+        "tags": [
+          "chat"
+        ]
+      }
+    },
     "/api/chat/sessions": {
       "get": {
         "description": "Get all chat sessions for a notebook.",
@@ -11817,6 +12810,184 @@
           }
         },
         "summary": "Update Session",
+        "tags": [
+          "chat"
+        ]
+      }
+    },
+    "/api/chat/sessions/{session_id}/export": {
+      "get": {
+        "description": "Export a chat session (notebook, source or Library Chat) as a file.\n\nCitations become numbered footnotes with the cited item's title and, when\nthe answer stored them, an excerpt and relevance score.",
+        "operationId": "export_chat_session_api_chat_sessions__session_id__export_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "markdown, json or pdf",
+            "in": "query",
+            "name": "format",
+            "required": false,
+            "schema": {
+              "default": "markdown",
+              "description": "markdown, json or pdf",
+              "enum": [
+                "markdown",
+                "json",
+                "pdf"
+              ],
+              "title": "Format",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {},
+              "application/pdf": {},
+              "text/markdown": {}
+            },
+            "description": "The conversation as a file download"
+          },
+          "400": {
+            "description": "The chat is over the export size limits"
+          },
+          "404": {
+            "description": "No chat session with this id"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Export Chat Session",
+        "tags": [
+          "chat"
+        ]
+      }
+    },
+    "/api/chat/vision-overrides": {
+      "get": {
+        "operationId": "get_vision_overrides_api_chat_vision_overrides_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VisionOverridesBody"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Vision Overrides",
+        "tags": [
+          "chat"
+        ]
+      },
+      "put": {
+        "description": "Replace the overrides. A model left out goes back to the name rules.",
+        "operationId": "update_vision_overrides_api_chat_vision_overrides_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VisionOverridesBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VisionOverridesBody"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Vision Overrides",
+        "tags": [
+          "chat"
+        ]
+      }
+    },
+    "/api/chat/vision-support": {
+      "get": {
+        "description": "Whether a model takes images: true, false or null (unknown).",
+        "operationId": "get_vision_support_api_chat_vision_support_get",
+        "parameters": [
+          {
+            "description": "Model id; the default chat model if empty",
+            "in": "query",
+            "name": "model_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Model id; the default chat model if empty",
+              "title": "Model Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VisionSupportResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Vision Support",
         "tags": [
           "chat"
         ]
@@ -14023,6 +15194,306 @@
         ]
       }
     },
+    "/api/memory": {
+      "delete": {
+        "operationId": "delete_all_memories_api_memory_delete",
+        "parameters": [
+          {
+            "description": "Must be true to delete every memory",
+            "in": "query",
+            "name": "confirm",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Must be true to delete every memory",
+              "title": "Confirm",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemoryDeleteAllResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete All Memories",
+        "tags": [
+          "memory"
+        ]
+      },
+      "get": {
+        "operationId": "list_memories_api_memory_get",
+        "parameters": [
+          {
+            "description": "Text to look for",
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Text to look for",
+              "title": "Q"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "maximum": 2000,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/MemoryResponse"
+                  },
+                  "title": "Response List Memories Api Memory Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Memories",
+        "tags": [
+          "memory"
+        ]
+      },
+      "post": {
+        "operationId": "create_memory_api_memory_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MemoryCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemoryCreateResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Memory",
+        "tags": [
+          "memory"
+        ]
+      }
+    },
+    "/api/memory/settings": {
+      "get": {
+        "operationId": "get_memory_settings_api_memory_settings_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemorySettingsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Memory Settings",
+        "tags": [
+          "memory"
+        ]
+      },
+      "put": {
+        "operationId": "update_memory_settings_api_memory_settings_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MemorySettingsUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemorySettingsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Memory Settings",
+        "tags": [
+          "memory"
+        ]
+      }
+    },
+    "/api/memory/{memory_id}": {
+      "delete": {
+        "operationId": "delete_memory_api_memory__memory_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "memory_id",
+            "required": true,
+            "schema": {
+              "title": "Memory Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Memory",
+        "tags": [
+          "memory"
+        ]
+      },
+      "put": {
+        "operationId": "update_memory_api_memory__memory_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "memory_id",
+            "required": true,
+            "schema": {
+              "title": "Memory Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MemoryUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemoryResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Memory",
+        "tags": [
+          "memory"
+        ]
+      }
+    },
     "/api/models": {
       "get": {
         "description": "Get all configured models with optional type filtering.",
@@ -15121,6 +16592,205 @@
         "summary": "Export Notebook Bundle",
         "tags": [
           "portability"
+        ]
+      }
+    },
+    "/api/notebooks/{notebook_id}/knowledge-graph": {
+      "delete": {
+        "description": "Remove the graph and its build state; a running build stops.",
+        "operationId": "delete_knowledge_graph_api_notebooks__notebook_id__knowledge_graph_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "notebook_id",
+            "required": true,
+            "schema": {
+              "title": "Notebook Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KnowledgeGraphDeleteResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Knowledge Graph",
+        "tags": [
+          "knowledge-graph"
+        ]
+      },
+      "get": {
+        "operationId": "get_knowledge_graph_api_notebooks__notebook_id__knowledge_graph_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "notebook_id",
+            "required": true,
+            "schema": {
+              "title": "Notebook Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Most-mentioned entities",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 200,
+              "description": "Most-mentioned entities",
+              "maximum": 1000,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KnowledgeGraphView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Knowledge Graph",
+        "tags": [
+          "knowledge-graph"
+        ]
+      }
+    },
+    "/api/notebooks/{notebook_id}/knowledge-graph/build": {
+      "post": {
+        "description": "Queue a build. Passages already read are skipped unless `rebuild`.",
+        "operationId": "build_knowledge_graph_api_notebooks__notebook_id__knowledge_graph_build_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "notebook_id",
+            "required": true,
+            "schema": {
+              "title": "Notebook Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/KnowledgeGraphBuildRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KnowledgeGraphStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Build Knowledge Graph",
+        "tags": [
+          "knowledge-graph"
+        ]
+      }
+    },
+    "/api/notebooks/{notebook_id}/knowledge-graph/status": {
+      "get": {
+        "operationId": "get_knowledge_graph_status_api_notebooks__notebook_id__knowledge_graph_status_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "notebook_id",
+            "required": true,
+            "schema": {
+              "title": "Notebook Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KnowledgeGraphStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Knowledge Graph Status",
+        "tags": [
+          "knowledge-graph"
         ]
       }
     },
@@ -17443,6 +19113,47 @@
         ]
       }
     },
+    "/api/sources/{source_id}/media": {
+      "get": {
+        "description": "Stream the original uploaded audio/video file (Range requests allowed).",
+        "operationId": "get_source_media_api_sources__source_id__media_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "source_id",
+            "required": true,
+            "schema": {
+              "title": "Source Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Source Media",
+        "tags": [
+          "source-media"
+        ]
+      }
+    },
     "/api/sources/{source_id}/retry": {
       "post": {
         "description": "Retry processing for a failed or stuck source.",
@@ -17526,6 +19237,83 @@
         "summary": "Get Source Status",
         "tags": [
           "sources"
+        ]
+      }
+    },
+    "/api/sources/{source_id}/timing": {
+      "get": {
+        "description": "Timed transcript segments of an audio, video or YouTube source.",
+        "operationId": "get_source_timing_api_sources__source_id__timing_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "source_id",
+            "required": true,
+            "schema": {
+              "title": "Source Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "start",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Start"
+            }
+          },
+          {
+            "in": "query",
+            "name": "end",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "End"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourceTimingResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Source Timing",
+        "tags": [
+          "source-media"
         ]
       }
     },
