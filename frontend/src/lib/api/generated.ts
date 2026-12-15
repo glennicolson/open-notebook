@@ -10887,6 +10887,8 @@ export interface components {
             segments?: components["schemas"]["TimingSegment"][];
             /** Source Id */
             source_id: string;
+            /** Speaker */
+            speaker?: string | null;
             /** Timestamp */
             timestamp?: number | null;
         };
@@ -11270,6 +11272,8 @@ export interface components {
         TimingSegment: {
             /** End */
             end: number;
+            /** Speaker */
+            speaker?: string | null;
             /** Start */
             start: number;
             /** Text */

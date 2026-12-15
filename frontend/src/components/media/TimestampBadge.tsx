@@ -16,13 +16,16 @@ export interface TimestampBadgeProps {
    * viewer at that point. Without it the chip is a plain label.
    */
   onOpen?: (sourceId: string, seconds: number) => void
+  /** Who was speaking, when the transcript labels speakers. */
+  speaker?: string | null
   className?: string
 }
 
 /** A small `12:34` chip shown next to a passage from audio or video. */
-export function TimestampBadge({ sourceId, seconds, onOpen, className }: TimestampBadgeProps) {
+export function TimestampBadge({ sourceId, seconds, onOpen, speaker, className }: TimestampBadgeProps) {
   const { t } = useTranslation()
-  const time = formatTimestamp(seconds)
+  // "12:34 · Speaker 2" when the transcript names the speaker.
+  const time = speaker ? `${formatTimestamp(seconds)} · ${speaker}` : formatTimestamp(seconds)
   const classes = cn(
     'inline-flex items-center gap-1 rounded-full border border-border bg-teal-tint px-2 py-0.5',
     'font-mono text-[11px] leading-none text-teal tabular-nums',

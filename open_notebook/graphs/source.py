@@ -15,14 +15,7 @@ from loguru import logger
 from typing_extensions import Annotated, TypedDict
 
 from open_notebook.ai.models import Model, ModelManager
-from open_notebook.chat.media import (
-    EXTRACTION_TIMING_KEY,
-    capture_stt_segments,
-    chunk_seconds_for,
-    install_stt_segment_capture,
-    store_extraction_timing,
-    timing_from_extraction,
-)
+from open_notebook.chat.media import youtube_transcript_segments
 from open_notebook.config import UPLOADS_FOLDER
 from open_notebook.domain.content_settings import ContentSettings
 from open_notebook.domain.notebook import (
@@ -57,9 +50,6 @@ from open_notebook.utils.url_validation import (
 logger.enable("content_core")
 # Pages fetched directly are requested under our own name (see the module).
 install_fetch_identity()
-# Keep the timed segments of speech-to-text transcriptions (citation
-# timestamps); content-core itself keeps only the text.
-install_stt_segment_capture()
 
 # Default preferred languages for YouTube transcript selection, used when
 # ContentSettings.youtube_preferred_languages is unset. content-core's own
@@ -375,7 +365,6 @@ async def content_process(state: SourceState) -> dict:
     with (
         usage_scope(feature="source_processing", source_id=state.get("source_id")),
         public_addresses_only(public_only),
-        capture_stt_segments() as stt_calls,
     ):
         # Images without Docling and Kindle e-books are read here; every
         # other input goes to content-core (open_notebook/extraction).
@@ -427,16 +416,19 @@ async def content_process(state: SourceState) -> dict:
             "The content may be empty, inaccessible, or in an unsupported format."
         )
 
-    # Timed transcript segments (YouTube captions, speech-to-text), handed to
-    # save_source in the metadata. Optional: never fails extraction.
-    try:
-        timing = timing_from_extraction(
-            processed, content_state, stt_calls, chunk_seconds_for(config)
-        )
-        if timing:
-            processed.metadata[EXTRACTION_TIMING_KEY] = timing
-    except Exception as e:
-        logger.warning(f"Could not read transcript timing: {e}")
+    # YouTube captions carry timing too: kept as transcript_segments, the
+    # same shape speech-to-text segments use (citation timestamps). Optional:
+    # never fails extraction.
+    if not (processed.metadata or {}).get("transcript_segments"):
+        try:
+            captions = youtube_transcript_segments(processed)
+            if captions:
+                processed.metadata = {
+                    **(processed.metadata or {}),
+                    "transcript_segments": captions,
+                }
+        except Exception as e:
+            logger.warning(f"Could not read YouTube caption timing: {e}")
 
     # content-core 2.x no longer deletes the uploaded source file after
     # extraction (the delete_source flag it used to honor is gone). Preserve the
@@ -481,8 +473,6 @@ async def save_source(state: SourceState) -> dict:
         source.title = extraction.title
 
     await source.save()
-    # Never raises: a failure only loses citation timestamps.
-    await store_extraction_timing(state["source_id"], extraction)
 
     # NOTE: Notebook associations are created by the API immediately for UI responsiveness
     # No need to create them here to avoid duplicate edges

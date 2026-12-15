@@ -1,45 +1,38 @@
-"""Timed transcripts of audio, video and YouTube sources.
+"""Timed transcripts of audio, video and YouTube sources, for citations.
 
-When a source is transcribed, the transcript often comes with timed segments:
-YouTube captions always carry ``start``/``duration``, and Esperanto's
-speech-to-text models return ``segments`` for Whisper-style providers. This
-module keeps those segments in the ``transcript_timing`` table (one record per
-source) and maps a cited passage back to the second it was spoken, so a
-citation can show ``12:34`` and the player can jump there.
+The timed segments live on the source itself, in ``Source.transcript_segments``
+(one shape for every writer and reader: ``{start, end, text, speaker}``, see
+``open_notebook/extraction/transcripts.py``):
 
-Everything here degrades quietly: no segments means nothing is stored, and a
-failure to store or read timing never fails source processing or a chat
-answer.
+- speech-to-text transcripts (audio, the audio of a video, voice recordings)
+  are captured by ``capture_transcript_segments()`` during extraction;
+- YouTube captions (``start``/``duration`` entries, or SRT from content-core's
+  fallback) are turned into the same shape here, by ``segments_from_youtube``.
 
-How speech-to-text segments are captured: content-core keeps only the text of
-each transcription (``_transcribe_segment`` returns ``response.text``).
-``install_stt_segment_capture()`` replaces that one function with an
-equivalent that also hands the full response to a per-task collector opened by
-``capture_stt_segments()``. Outside such a block it behaves exactly like the
-original.
+This module maps a cited passage back to the segment it was spoken in, so a
+citation can show ``12:34`` (and the speaker, when the provider named one) and
+the player can jump there. Everything degrades quietly: no segments means no
+timestamp, never a failed answer.
 """
 
 from __future__ import annotations
 
 import bisect
+import mimetypes
 import os
 import re
-from contextlib import contextmanager
-from contextvars import ContextVar
-from typing import Any, Dict, Iterator, List, Optional, Sequence, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Tuple
+from urllib.parse import urlparse
 
 from loguru import logger
 
 from open_notebook.database.repository import ensure_record_id, repo_query
+from open_notebook.extraction.transcripts import clean_transcript_segments
 
 # Upper bounds for what one source may store (a 10-hour recording with short
 # Whisper segments stays far below them).
 MAX_SEGMENTS = 50_000
 MAX_SEGMENT_TEXT = 2_000
-
-# Key under which content_process hands the timing to save_source, inside the
-# extraction's metadata dict.
-EXTRACTION_TIMING_KEY = "open_notebook_timing"
 
 MEDIA_KINDS = ("audio", "video", "youtube")
 
@@ -135,171 +128,22 @@ def segments_from_youtube(transcript: Any) -> List[Segment]:
     or an SRT string from the pytubefix fallback.
     """
     if isinstance(transcript, str):
-        return parse_srt(transcript)
-    return normalize_segments(transcript)
+        return clean_transcript_segments(parse_srt(transcript))
+    return clean_transcript_segments(normalize_segments(transcript))
 
 
-# ---------------------------------------------------------------------------
-# Capturing speech-to-text segments
-# ---------------------------------------------------------------------------
-
-# (audio file path, transcription response) per call, for the current task.
-_stt_calls: ContextVar[Optional[List[Tuple[str, Any]]]] = ContextVar(
-    "open_notebook_stt_calls", default=None
-)
-_installed = False
-
-
-def install_stt_segment_capture() -> bool:
-    """Make content-core's speech-to-text calls report their full response.
-
-    Idempotent. Returns False (and changes nothing) when content-core's
-    internals are not what this expects, in which case audio sources simply
-    get no timing.
-    """
-    global _installed
-    if _installed:
-        return True
-    try:
-        from content_core.common.retry import retry_audio_transcription
-        from content_core.processors.media import audio as cc_audio
-    except Exception as e:  # pragma: no cover - content-core layout changed
-        logger.debug(f"Speech-to-text timing capture unavailable: {e}")
-        return False
-    if not callable(getattr(cc_audio, "_transcribe_segment", None)):
-        logger.debug("Speech-to-text timing capture unavailable: no hook point")
-        return False
-
-    @retry_audio_transcription()
-    async def _transcribe_segment(audio_file, model):  # type: ignore[no-untyped-def]
-        response = await model.atranscribe(audio_file)
-        collector = _stt_calls.get()
-        if collector is not None:
-            collector.append((str(audio_file), response))
-        return response.text
-
-    cc_audio._transcribe_segment = _transcribe_segment
-    _installed = True
-    return True
-
-
-@contextmanager
-def capture_stt_segments() -> Iterator[List[Tuple[str, Any]]]:
-    """Collect the speech-to-text responses of the extraction run inside."""
-    calls: List[Tuple[str, Any]] = []
-    token = _stt_calls.set(calls)
-    try:
-        yield calls
-    finally:
-        _stt_calls.reset(token)
-
-
-_CHUNK_INDEX = re.compile(r"_(\d+)\.[A-Za-z0-9]+$")
-
-
-def segments_from_stt_calls(
-    calls: Sequence[Tuple[str, Any]], chunk_seconds: float
-) -> List[Segment]:
-    """Join the segments of one transcription, split into chunks or not.
-
-    content-core cuts long audio into ``chunk_seconds`` pieces named
-    ``<name>_001.ext``, ``<name>_002.ext``…; each piece's segments start at
-    zero, so they are shifted by the piece's offset. Every piece must have
-    segments, or nothing is returned (a gap would map passages wrongly).
-    """
-    if not calls:
+def youtube_transcript_segments(extraction: Any) -> List[Segment]:
+    """``transcript_segments`` for a YouTube extraction (empty otherwise)."""
+    if (getattr(extraction, "identified_type", "") or "").lower() != "youtube":
         return []
-    if len(calls) == 1:
-        ordered = [(0.0, calls[0][1])]
-    else:
-        indexed = []
-        for path, response in calls:
-            match = _CHUNK_INDEX.search(os.path.basename(path))
-            if not match:
-                return []
-            indexed.append((int(match.group(1)), response))
-        indexed.sort(key=lambda pair: pair[0])
-        ordered = [((idx - 1) * chunk_seconds, resp) for idx, resp in indexed]
-    joined: List[Segment] = []
-    for offset, response in ordered:
-        segments = normalize_segments(getattr(response, "segments", None))
-        if not segments:
-            return []
-        for seg in segments:
-            joined.append(
-                {
-                    "start": round(seg["start"] + offset, 3),
-                    "end": round(seg["end"] + offset, 3),
-                    "text": seg["text"],
-                }
-            )
-    return joined[:MAX_SEGMENTS]
-
-
-def _media_kind(identified_type: str, file_path: Optional[str]) -> Optional[str]:
-    kind = (identified_type or "").lower()
-    if kind == "youtube":
-        return "youtube"
-    if kind.startswith("video"):
-        return "video"
-    if kind.startswith("audio"):
-        return "audio"
-    if file_path:
-        import mimetypes
-
-        guessed = mimetypes.guess_type(file_path)[0] or ""
-        if guessed.startswith("video/"):
-            return "video"
-        if guessed.startswith("audio/"):
-            return "audio"
-    return None
-
-
-def timing_from_extraction(
-    extraction: Any,
-    content_state: Dict[str, Any],
-    stt_calls: Sequence[Tuple[str, Any]],
-    chunk_seconds: float,
-) -> Optional[Dict[str, Any]]:
-    """Work out ``{kind, segments, media_url}`` for one extraction.
-
-    None for a source that is not audio, video or YouTube. For a media source
-    without usable segments, ``segments`` is empty (which clears any timing a
-    previous processing of the source stored).
-    """
     metadata = getattr(extraction, "metadata", None)
     if not isinstance(metadata, dict):
-        metadata = {}
-    kind = _media_kind(
-        getattr(extraction, "identified_type", "") or "",
-        content_state.get("file_path"),
-    )
-    if kind == "youtube":
-        segments = segments_from_youtube(metadata.get("transcript"))
-        media_url = content_state.get("url")
-    elif kind in ("audio", "video"):
-        segments = segments_from_stt_calls(stt_calls, chunk_seconds)
-        media_url = None
-    else:
-        return None
-    return {"kind": kind, "segments": segments, "media_url": media_url}
-
-
-def chunk_seconds_for(config: Any) -> float:
-    """The length content-core splits long audio at, in seconds."""
-    minutes = getattr(config, "audio_segment_minutes", None)
-    if minutes is None:
-        try:
-            from content_core.config import get_default_config
-
-            minutes = get_default_config().audio_segment_minutes
-        except Exception:
-            minutes = 15
-    return float(minutes or 0) * 60
+        return []
+    return segments_from_youtube(metadata.get("transcript"))
 
 
 # ---------------------------------------------------------------------------
-# Storage
+# Reading a source's timing
 # ---------------------------------------------------------------------------
 
 
@@ -310,76 +154,45 @@ def _source_record(source_id: Any):
     return ensure_record_id(value)
 
 
-async def store_timing(
-    source_id: Any,
-    segments: List[Segment],
-    kind: str,
-    media_url: Optional[str] = None,
-) -> None:
-    """Replace the source's timing record (or remove it when no segments)."""
-    source = _source_record(source_id)
-    if not segments:
-        await repo_query(
-            "DELETE transcript_timing WHERE source = $source", {"source": source}
-        )
-        return
-    await repo_query(
-        "DELETE transcript_timing WHERE source = $source; "
-        "CREATE transcript_timing CONTENT $data;",
-        {
-            "source": source,
-            "data": {
-                "source": source,
-                "segments": segments[:MAX_SEGMENTS],
-                "kind": kind if kind in MEDIA_KINDS else "audio",
-                "media_url": media_url,
-            },
-        },
-    )
+def _is_youtube_url(url: Optional[str]) -> bool:
+    host = (urlparse(url or "").hostname or "").lower()
+    return host in ("youtube.com", "youtu.be") or host.endswith(".youtube.com")
 
 
-async def store_extraction_timing(source_id: Any, extraction: Any) -> None:
-    """Store (or clear) the timing ``content_process`` attached to an extraction.
+def media_kind(asset: Any) -> Tuple[str, Optional[str]]:
+    """``(kind, media_url)`` of a source with a timed transcript.
 
-    Nothing happens for a source that is not audio, video or YouTube. A media
-    source without segments clears stale timing from an earlier processing.
-    Never raises: timing is an extra, not part of processing a source.
+    YouTube links play from YouTube; uploaded video files are ``video``;
+    anything else with a transcript (audio files, voice recordings whose file
+    is gone) is ``audio``.
     """
-    try:
-        metadata = getattr(extraction, "metadata", None)
-        timing = (
-            metadata.get(EXTRACTION_TIMING_KEY) if isinstance(metadata, dict) else None
-        )
-        if not isinstance(timing, dict):
-            return
-        await store_timing(
-            source_id,
-            list(timing.get("segments") or []),
-            str(timing.get("kind") or "audio"),
-            timing.get("media_url"),
-        )
-    except Exception as e:
-        logger.warning(f"Could not store transcript timing for {source_id}: {e}")
+    asset = asset if isinstance(asset, dict) else {}
+    url = asset.get("url")
+    if url and _is_youtube_url(url):
+        return "youtube", url
+    file_path = asset.get("file_path") or ""
+    guessed = (mimetypes.guess_type(file_path)[0] or "") if file_path else ""
+    ext = os.path.splitext(file_path)[1].lower()
+    if guessed.startswith("video/") or ext in (".webm", ".mkv", ".mov", ".m4v"):
+        return "video", None
+    return "audio", None
 
 
 async def timing_for_source(source_id: Any) -> Optional[Dict[str, Any]]:
-    """The source's timing record ``{kind, media_url, segments}``, or None."""
+    """``{kind, media_url, segments}`` from the source's transcript_segments,
+    or None when it has none."""
     rows = await repo_query(
-        "SELECT kind, media_url, segments FROM transcript_timing "
-        "WHERE source = $source LIMIT 1",
+        "SELECT transcript_segments, asset FROM $source",
         {"source": _source_record(source_id)},
     )
     if not rows:
         return None
     row = rows[0]
-    segments = normalize_segments(row.get("segments"))
+    segments = clean_transcript_segments(row.get("transcript_segments"))
     if not segments:
         return None
-    return {
-        "kind": row.get("kind") or "audio",
-        "media_url": row.get("media_url"),
-        "segments": segments,
-    }
+    kind, media_url = media_kind(row.get("asset"))
+    return {"kind": kind, "media_url": media_url, "segments": segments}
 
 
 # ---------------------------------------------------------------------------
@@ -439,7 +252,13 @@ def _fuzzy_word_match(
 
 
 def locate_passage(segments: Sequence[Segment], passage: str) -> Optional[float]:
-    """Start time of the segment a passage begins in, or None.
+    """Start time of the segment a passage begins in, or None."""
+    segment = locate_segment(segments, passage)
+    return float(segment["start"]) if segment else None
+
+
+def locate_segment(segments: Sequence[Segment], passage: str) -> Optional[Segment]:
+    """The segment a passage begins in, or None.
 
     Matching is on normalized words: the first 12 words, then shorter
     prefixes, also skipping one or two leading words (a chunk may start in
@@ -479,13 +298,21 @@ def locate_passage(segments: Sequence[Segment], passage: str) -> Optional[float]
     if position is None:
         return None
     index = max(0, bisect.bisect_right(offsets, position) - 1)
-    return float(segments[index]["start"])
+    return segments[index]
 
 
 def timestamp_for_offset(
     full_text: str, segments: Sequence[Segment], offset: int
 ) -> Optional[float]:
-    """Start time of the segment holding ``full_text[offset]``.
+    """Start time of the segment holding ``full_text[offset]``."""
+    segment = segment_for_offset(full_text, segments, offset)
+    return float(segment["start"]) if segment else None
+
+
+def segment_for_offset(
+    full_text: str, segments: Sequence[Segment], offset: int
+) -> Optional[Segment]:
+    """The segment holding ``full_text[offset]``.
 
     Works when ``full_text`` is the segment texts joined in order (whatever
     the separator): each segment is found after the previous one, and the
@@ -495,7 +322,7 @@ def timestamp_for_offset(
     if not full_text or not segments or offset < 0:
         return None
     anchors: List[int] = []
-    starts: List[float] = []
+    found_segments: List[Segment] = []
     cursor = 0
     for seg in segments:
         text = (seg.get("text") or "").strip()
@@ -505,14 +332,12 @@ def timestamp_for_offset(
         if found < 0:
             continue
         anchors.append(found)
-        starts.append(float(seg["start"]))
+        found_segments.append(seg)
         cursor = found + len(text)
     if not anchors:
         return None
-    index = bisect.bisect_right(anchors, offset) - 1
-    if index < 0:
-        index = 0
-    return starts[index]
+    index = max(0, bisect.bisect_right(anchors, offset) - 1)
+    return found_segments[index]
 
 
 async def timestamps_for_passages(
@@ -522,6 +347,17 @@ async def timestamps_for_passages(
 
     Never raises; a source without timing gives all None.
     """
+    return [
+        float(seg["start"]) if seg else None
+        for seg in await segments_for_passages(source_id, passages)
+    ]
+
+
+async def segments_for_passages(
+    source_id: str, passages: List[str]
+) -> List[Optional[Segment]]:
+    """The transcript segment each passage begins in (``{start, end, text,
+    speaker}``), or None. Never raises."""
     try:
         timing = await timing_for_source(source_id)
     except Exception as e:
@@ -530,4 +366,4 @@ async def timestamps_for_passages(
     if not timing:
         return [None] * len(passages)
     segments = timing["segments"]
-    return [locate_passage(segments, passage) for passage in passages]
+    return [locate_segment(segments, passage) for passage in passages]

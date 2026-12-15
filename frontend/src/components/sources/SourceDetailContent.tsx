@@ -680,6 +680,7 @@ function SourceDetailContentInner({
                       <TimestampBadge
                         sourceId={source.id}
                         seconds={citedSecond}
+                        speaker={timing?.speaker}
                         onOpen={(_, seconds) => playerRef.current?.seekTo(seconds)}
                       />
                     </p>

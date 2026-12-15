@@ -18,4 +18,9 @@ describe('TimestampBadge', () => {
     expect(screen.queryByRole('button')).toBeNull()
     expect(screen.getByText('0:05')).toBeInTheDocument()
   })
+
+  it('names the speaker when the transcript has one', () => {
+    render(<TimestampBadge sourceId="source:talk" seconds={754.2} speaker="Speaker 2" />)
+    expect(screen.getByText('12:34 · Speaker 2')).toBeInTheDocument()
+  })
 })

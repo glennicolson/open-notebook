@@ -252,7 +252,7 @@ async def _offsets(passages: List[Dict[str, Any]]) -> None:
 async def _timestamps(passages: List[Dict[str, Any]]) -> None:
     """Timestamps of passages from transcribed audio/video (in place)."""
     try:
-        from open_notebook.chat.media import timestamps_for_passages
+        from open_notebook.chat.media import segments_for_passages
     except Exception:  # pragma: no cover - optional module
         return
     by_source: Dict[str, List[Dict[str, Any]]] = {}
@@ -260,10 +260,11 @@ async def _timestamps(passages: List[Dict[str, Any]]) -> None:
         if passage["ref_id"].startswith("source:"):
             by_source.setdefault(passage["ref_id"], []).append(passage)
     for source_id, items in by_source.items():
-        stamps = await timestamps_for_passages(source_id, [p["content"] for p in items])
-        for passage, stamp in zip(items, stamps):
-            if stamp is not None:
-                passage["timestamp"] = stamp
+        found = await segments_for_passages(source_id, [p["content"] for p in items])
+        for passage, segment in zip(items, found):
+            if segment is not None:
+                passage["timestamp"] = float(segment["start"])
+                passage["speaker"] = segment.get("speaker")
 
 
 PASSAGE_FIELDS = (
@@ -277,6 +278,7 @@ PASSAGE_FIELDS = (
     "start",
     "end",
     "timestamp",
+    "speaker",
     "url",
     "vector_score",
     "text_score",

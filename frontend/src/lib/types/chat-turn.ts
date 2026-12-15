@@ -18,6 +18,8 @@ export interface ChatPassage {
   end?: number | null
   /** Seconds into the recording, for audio/video sources. */
   timestamp?: number | null
+  /** Who was speaking at `timestamp`, when the transcript labels speakers. */
+  speaker?: string | null
   url?: string | null
   vector_score?: number | null
   text_score?: number | null

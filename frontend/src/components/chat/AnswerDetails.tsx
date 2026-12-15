@@ -116,6 +116,7 @@ function PassageRow({
           <TimestampBadge
             sourceId={passage.ref_id}
             seconds={passage.timestamp}
+            speaker={passage.speaker}
             onOpen={() => open()}
           />
         )}

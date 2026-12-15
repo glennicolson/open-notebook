@@ -18,8 +18,8 @@ from loguru import logger
 from pydantic import BaseModel
 
 from open_notebook.chat.media import (
-    locate_passage,
-    timestamp_for_offset,
+    locate_segment,
+    segment_for_offset,
     timing_for_source,
 )
 from open_notebook.config import UPLOADS_FOLDER
@@ -48,6 +48,8 @@ class TimingSegment(BaseModel):
     start: float
     end: float
     text: str
+    # Who spoke, when the speech-to-text provider labels speakers.
+    speaker: Optional[str] = None
 
 
 class SourceTimingResponse(BaseModel):
@@ -56,8 +58,9 @@ class SourceTimingResponse(BaseModel):
     media_url: Optional[str] = None
     segments: List[TimingSegment] = []
     # Second at which the passage ``start``..``end`` begins, when asked for
-    # and found.
+    # and found, and who was speaking then (when known).
     timestamp: Optional[float] = None
+    speaker: Optional[str] = None
 
 
 def _source_key(source_id: str) -> str:
@@ -116,10 +119,12 @@ async def get_source_timing(
         if start is not None:
             text = source.full_text or ""
             stop = end if end is not None and end > start else start + 400
-            timestamp = locate_passage(timing["segments"], text[start:stop])
-            if timestamp is None:
-                timestamp = timestamp_for_offset(text, timing["segments"], start)
-            response.timestamp = timestamp
+            segment = locate_segment(timing["segments"], text[start:stop])
+            if segment is None:
+                segment = segment_for_offset(text, timing["segments"], start)
+            if segment is not None:
+                response.timestamp = float(segment["start"])
+                response.speaker = segment.get("speaker")
         return response
     except HTTPException:
         raise

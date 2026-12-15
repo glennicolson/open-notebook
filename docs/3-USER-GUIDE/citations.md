@@ -44,6 +44,9 @@ When a recording is transcribed, Open Notebook keeps the time of each transcript
 
 - **YouTube videos**: always, from the video's transcript.
 - **Uploaded audio and video files**: when the Speech-to-Text model returns timed segments. OpenAI-style Whisper models do; models that return plain text only (such as `gpt-4o-transcribe`) give no timestamps.
+- **Voice recordings** (**Record**, see [Voice and mobile](voice-and-mobile.md)): from the recording's transcript.
+
+When the transcription names who spoke (providers with speaker labels), the citation shows the speaker next to the time, for example `12:34 · Speaker 2`.
 
 A cited passage from such a source then shows when it was said:
 
@@ -52,7 +55,7 @@ A cited passage from such a source then shows when it was said:
 
 Sources transcribed before this feature have no timestamps; to get them, add the file or video again as a new source.
 
-The timestamps are stored with the source and deleted with it. The player only plays files inside the uploads folder, and only audio and video files.
+The timestamps are stored with the source (its transcript segments) and deleted with it. The player only plays files inside the uploads folder, and only audio and video files.
 
 ---
 

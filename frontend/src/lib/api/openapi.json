@@ -13927,6 +13927,17 @@
             "title": "Source Id",
             "type": "string"
           },
+          "speaker": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Speaker"
+          },
           "timestamp": {
             "anyOf": [
               {
@@ -14918,6 +14929,17 @@
           "end": {
             "title": "End",
             "type": "number"
+          },
+          "speaker": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Speaker"
           },
           "start": {
             "title": "Start",

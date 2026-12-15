@@ -11,6 +11,8 @@ export interface SourceTimingSegment {
   start: number
   end: number
   text: string
+  /** Who spoke, when the speech-to-text provider labels speakers. */
+  speaker?: string | null
 }
 
 export interface SourceTiming {
@@ -20,6 +22,8 @@ export interface SourceTiming {
   segments: SourceTimingSegment[]
   /** Second at which the asked-for passage starts, when found. */
   timestamp: number | null
+  /** Who was speaking then, when known. */
+  speaker?: string | null
 }
 
 export const sourceMediaApi = {

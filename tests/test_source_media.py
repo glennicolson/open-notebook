@@ -1,5 +1,6 @@
-"""Timestamped audio/video citations: timing capture, storage, passage mapping
-and the media endpoint (Range requests, uploads-folder containment)."""
+"""Timestamped audio/video citations: YouTube caption timing, reading
+Source.transcript_segments, passage mapping (with speakers) and the media
+endpoint (Range requests, uploads-folder containment)."""
 
 from pathlib import Path
 from types import SimpleNamespace
@@ -20,21 +21,29 @@ from tests.memdb import memory_database
 # ---------------------------------------------------------------------------
 
 SEGMENTS: list[dict[str, Any]] = [
-    {"start": 0.0, "end": 4.0, "text": "Welcome to the show about lighthouses."},
+    {
+        "start": 0.0,
+        "end": 4.0,
+        "text": "Welcome to the show about lighthouses.",
+        "speaker": "Speaker 1",
+    },
     {
         "start": 4.0,
         "end": 9.5,
         "text": "Today we talk about the keepers of Cape Verity,",
+        "speaker": "Speaker 1",
     },
     {
         "start": 9.5,
         "end": 15.0,
         "text": "who rotated every three months because of the rock.",
+        "speaker": "Speaker 2",
     },
     {
         "start": 15.0,
         "end": 21.0,
         "text": "The lamp burned whale oil until nineteen oh two.",
+        "speaker": None,
     },
 ]
 FULL_TEXT = " ".join(s["text"] for s in SEGMENTS)
@@ -84,74 +93,44 @@ def test_youtube_entries_and_srt_fallback_become_segments():
         {"text": "general kenobi", "start": 1.5, "duration": 2.0},
     ]
     assert media.segments_from_youtube(entries) == [
-        {"start": 0.0, "end": 1.5, "text": "hello there"},
-        {"start": 1.5, "end": 3.5, "text": "general kenobi"},
+        {"start": 0.0, "end": 1.5, "text": "hello there", "speaker": None},
+        {"start": 1.5, "end": 3.5, "text": "general kenobi", "speaker": None},
     ]
     srt = (
         "1\n00:00:01,000 --> 00:00:02,500\nfirst line\n\n"
         "2\n00:01:02,250 --> 00:01:04,000\nsecond\nline two\n"
     )
     assert media.segments_from_youtube(srt) == [
-        {"start": 1.0, "end": 2.5, "text": "first line"},
-        {"start": 62.25, "end": 64.0, "text": "second line two"},
+        {"start": 1.0, "end": 2.5, "text": "first line", "speaker": None},
+        {"start": 62.25, "end": 64.0, "text": "second line two", "speaker": None},
     ]
 
 
-@pytest.mark.asyncio
-async def test_capture_records_stt_responses_and_keeps_text_result():
-    assert media.install_stt_segment_capture()
-    from content_core.processors.media import audio as cc_audio
-
-    response = stt_response(SEGMENTS[:2])
-    model = FakeSttModel({"talk.mp3": response})
-    # Outside a capture block: plain text, nothing recorded anywhere.
-    assert await cc_audio._transcribe_segment("/x/talk.mp3", model) == response.text
-    with media.capture_stt_segments() as calls:
-        text = await cc_audio._transcribe_segment("/x/talk.mp3", model)
-    assert text == response.text
-    assert calls == [("/x/talk.mp3", response)]
-
-
-def test_split_audio_chunks_are_shifted_by_their_offset():
-    first = stt_response([{"start": 0, "end": 10, "text": "one"}])
-    second = stt_response([{"start": 2, "end": 5, "text": "two"}])
-    # Out of order on purpose: chunks finish concurrently.
-    calls = [("/tmp/rec_002.mp3", second), ("/tmp/rec_001.mp3", first)]
-    assert media.segments_from_stt_calls(calls, 900) == [
-        {"start": 0.0, "end": 10.0, "text": "one"},
-        {"start": 902.0, "end": 905.0, "text": "two"},
-    ]
-    # A chunk without segments: no timing rather than a wrong one.
-    gap = [("/tmp/rec_001.mp3", first), ("/tmp/rec_002.mp3", stt_response([]))]
-    assert media.segments_from_stt_calls(gap, 900) == []
-    assert media.segments_from_stt_calls([], 900) == []
-
-
-def test_timing_from_extraction_by_kind():
+def test_youtube_transcript_segments_only_for_youtube():
     youtube = ExtractionOutput(
         content="hi",
         identified_type="youtube",
         metadata={"transcript": [{"text": "hi", "start": 3.0, "duration": 1.0}]},
     )
-    timing = media.timing_from_extraction(
-        youtube, {"url": "https://www.youtube.com/watch?v=abcdefghijk"}, [], 900
-    )
-    assert timing == {
-        "kind": "youtube",
-        "segments": [{"start": 3.0, "end": 4.0, "text": "hi"}],
-        "media_url": "https://www.youtube.com/watch?v=abcdefghijk",
-    }
+    assert media.youtube_transcript_segments(youtube) == [
+        {"start": 3.0, "end": 4.0, "text": "hi", "speaker": None}
+    ]
     video = ExtractionOutput(content="x", identified_type="video/*")
-    calls = [("/tmp/a_audio.mp3", stt_response(SEGMENTS))]
-    video_timing = media.timing_from_extraction(video, {}, calls, 900)
-    assert video_timing is not None and video_timing["kind"] == "video"
-    # Media without segments: empty, which clears stale timing.
-    audio = ExtractionOutput(content="x", identified_type="audio/*")
-    audio_timing = media.timing_from_extraction(audio, {}, [], 900)
-    assert audio_timing is not None and audio_timing["segments"] == []
-    # Not media at all.
-    pdf = ExtractionOutput(content="x", identified_type="application/pdf")
-    assert media.timing_from_extraction(pdf, {}, [], 900) is None
+    assert media.youtube_transcript_segments(video) == []
+
+
+def test_media_kind_from_the_source_asset():
+    url = "https://www.youtube.com/watch?v=abcdefghijk"
+    assert media.media_kind({"url": url}) == ("youtube", url)
+    assert media.media_kind({"url": "https://notyoutube.com.example/v"}) == (
+        "audio",
+        None,
+    )
+    assert media.media_kind({"file_path": "/up/clip.mp4"}) == ("video", None)
+    assert media.media_kind({"file_path": "/up/clip.webm"}) == ("video", None)
+    assert media.media_kind({"file_path": "/up/talk.mp3"}) == ("audio", None)
+    # A voice recording whose file was removed after transcription.
+    assert media.media_kind(None) == ("audio", None)
 
 
 # ---------------------------------------------------------------------------
@@ -190,7 +169,9 @@ async def _run_content_process(state, extract):
 
 
 @pytest.mark.asyncio
-async def test_content_process_attaches_stt_timing(monkeypatch, tmp_path):
+async def test_content_process_keeps_speech_to_text_segments(monkeypatch, tmp_path):
+    """One speech-to-text hook (the sources batch's): its segments reach
+    transcript_segments, with offsets, as the citation code reads them."""
     monkeypatch.setattr(source_graph, "UPLOADS_FOLDER", str(tmp_path))
     from content_core.processors.media import audio as cc_audio
 
@@ -204,9 +185,29 @@ async def test_content_process_attaches_stt_timing(monkeypatch, tmp_path):
     result = await _run_content_process(
         {"file_path": str(tmp_path / "talk.mp3")}, fake_extract
     )
-    timing = result["extraction"].metadata[media.EXTRACTION_TIMING_KEY]
-    assert timing["kind"] == "audio"
-    assert [s["start"] for s in timing["segments"]] == [0.0, 4.0, 9.5, 15.0]
+    segments = result["extraction"].metadata["transcript_segments"]
+    assert [s["start"] for s in segments] == [0.0, 4.0, 9.5, 15.0]
+    assert segments[0]["text"] == SEGMENTS[0]["text"]
+
+
+@pytest.mark.asyncio
+async def test_content_process_keeps_youtube_caption_timing(monkeypatch, tmp_path):
+    monkeypatch.setattr(source_graph, "UPLOADS_FOLDER", str(tmp_path))
+    captions = [{"text": "hello", "start": 2.0, "duration": 1.0}]
+
+    async def fake_extract(**kwargs):
+        return ExtractionOutput(
+            content="hello",
+            identified_type="youtube",
+            metadata={"transcript": captions},
+        )
+
+    result = await _run_content_process(
+        {"url": "https://www.youtube.com/watch?v=abcdefghijk"}, fake_extract
+    )
+    assert result["extraction"].metadata["transcript_segments"] == [
+        {"start": 2.0, "end": 3.0, "text": "hello", "speaker": None}
+    ]
 
 
 @pytest.mark.asyncio
@@ -214,32 +215,18 @@ async def test_content_process_survives_a_timing_failure(monkeypatch, tmp_path):
     monkeypatch.setattr(source_graph, "UPLOADS_FOLDER", str(tmp_path))
 
     async def fake_extract(**kwargs):
-        return ExtractionOutput(content="spoken words", identified_type="audio/*")
+        return ExtractionOutput(content="spoken words", identified_type="youtube")
 
     with patch.object(
-        source_graph, "timing_from_extraction", side_effect=RuntimeError("boom")
+        source_graph,
+        "youtube_transcript_segments",
+        side_effect=RuntimeError("boom"),
     ):
         result = await _run_content_process(
-            {"file_path": str(tmp_path / "talk.mp3")}, fake_extract
+            {"url": "https://www.youtube.com/watch?v=abcdefghijk"}, fake_extract
         )
     assert result["extraction"].content == "spoken words"
-    assert media.EXTRACTION_TIMING_KEY not in result["extraction"].metadata
-
-
-@pytest.mark.asyncio
-async def test_store_extraction_timing_never_raises_and_skips_non_media():
-    with patch.object(media, "repo_query", AsyncMock(side_effect=RuntimeError("db"))):
-        extraction = ExtractionOutput(
-            content="x",
-            metadata={
-                media.EXTRACTION_TIMING_KEY: {"kind": "audio", "segments": SEGMENTS}
-            },
-        )
-        await media.store_extraction_timing("source:a", extraction)  # no raise
-    query = AsyncMock()
-    with patch.object(media, "repo_query", query):
-        await media.store_extraction_timing("source:a", ExtractionOutput(content="x"))
-    query.assert_not_called()
+    assert "transcript_segments" not in (result["extraction"].metadata or {})
 
 
 # ---------------------------------------------------------------------------
@@ -248,31 +235,51 @@ async def test_store_extraction_timing_never_raises_and_skips_non_media():
 
 
 @pytest.mark.asyncio
-async def test_store_and_read_timing_round_trip():
+async def test_timing_reads_the_source_transcript_segments():
     async with memory_database() as db:
-        await db.query("CREATE source:talk SET title = 'Talk', full_text = 'x';")
-        await media.store_timing("source:talk", SEGMENTS, "audio")
-        # Replacing keeps one record per source.
-        await media.store_timing(
-            "talk", SEGMENTS[:2], "youtube", "https://youtu.be/abcdefghijk"
+        await db.query(
+            """
+            CREATE source:talk SET title = 'Talk', full_text = 'x',
+                asset = {file_path: '/uploads/talk.mp3'},
+                transcript_segments = $segments;
+            CREATE source:yt SET title = 'Video', full_text = 'x',
+                asset = {url: 'https://youtu.be/abcdefghijk'},
+                transcript_segments = $first;
+            CREATE source:old SET title = 'Older row', full_text = 'x',
+                transcript_segments = [{start: 1, end: 2, text: 'no speaker'}];
+            CREATE source:plain SET title = 'Plain', full_text = 'x';
+            """,
+            {"segments": SEGMENTS, "first": SEGMENTS[:2]},
         )
         timing = await media.timing_for_source("source:talk")
         assert timing is not None
-        assert timing["kind"] == "youtube"
-        assert timing["media_url"] == "https://youtu.be/abcdefghijk"
-        assert len(timing["segments"]) == 2
-        rows = await db.query("SELECT count() AS n FROM transcript_timing GROUP ALL;")
-        assert rows[0]["n"] == 1
+        assert timing["kind"] == "audio" and timing["media_url"] is None
+        assert timing["segments"] == SEGMENTS
 
-        stamps = await media.timestamps_for_passages(
-            "source:talk", ["the keepers of Cape Verity", "nothing like it"]
+        youtube = await media.timing_for_source("yt")
+        assert youtube is not None
+        assert youtube["kind"] == "youtube"
+        assert youtube["media_url"] == "https://youtu.be/abcdefghijk"
+
+        older = await media.timing_for_source("source:old")
+        assert older is not None and older["segments"][0]["speaker"] is None
+
+        found = await media.segments_for_passages(
+            "source:talk",
+            ["the keepers of Cape Verity", "who rotated every three", "nothing"],
         )
-        assert stamps == [4.0, None]
+        assert [f and (f["start"], f["speaker"]) for f in found] == [
+            (4.0, "Speaker 1"),
+            (9.5, "Speaker 2"),
+            None,
+        ]
+        assert await media.timestamps_for_passages(
+            "source:talk", ["the keepers of Cape Verity"]
+        ) == [4.0]
 
-        # Empty segments clear the record.
-        await media.store_timing("source:talk", [], "audio")
-        assert await media.timing_for_source("source:talk") is None
-        assert await media.timestamps_for_passages("source:talk", ["a"]) == [None]
+        assert await media.timing_for_source("source:plain") is None
+        assert await media.timestamps_for_passages("source:plain", ["a"]) == [None]
+        assert await media.segments_for_passages("source:ghost", ["a"]) == [None]
 
 
 # ---------------------------------------------------------------------------
@@ -329,7 +336,7 @@ async def api(monkeypatch, tmp_path) -> AsyncIterator[tuple[httpx.AsyncClient, P
         await db.query(
             """
             CREATE source:talk SET title = 'Talk', full_text = $text,
-                asset = {file_path: $talk};
+                asset = {file_path: $talk}, transcript_segments = $segments;
             CREATE source:page SET title = 'Page', full_text = 'x',
                 asset = {file_path: $html};
             CREATE source:escape SET title = 'Escape', full_text = 'x',
@@ -340,13 +347,13 @@ async def api(monkeypatch, tmp_path) -> AsyncIterator[tuple[httpx.AsyncClient, P
             """,
             {
                 "text": FULL_TEXT,
+                "segments": SEGMENTS,
                 "talk": str(uploads / "talk.mp3"),
                 "html": str(uploads / "notes.html"),
                 "outside": str(outside),
                 "dotdot": str(uploads / ".." / "outside.mp3"),
             },
         )
-        await media.store_timing("source:talk", SEGMENTS, "audio")
         from api.main import app
 
         transport = httpx.ASGITransport(app=app)
@@ -372,6 +379,8 @@ async def test_timing_endpoint(api):
         "/api/sources/talk/timing", params={"start": start, "end": end}
     )
     assert response.json()["timestamp"] == 9.5
+    assert response.json()["speaker"] == "Speaker 2"
+    assert body["segments"][2]["speaker"] == "Speaker 2"
 
     empty = (await client.get("/api/sources/source:text/timing")).json()
     assert empty["segments"] == [] and empty["kind"] is None
