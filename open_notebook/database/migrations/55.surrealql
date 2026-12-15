@@ -1,16 +1,13 @@
 -- Migration 55: voice recordings and timestamped transcripts (ADR-040)
 --
--- source.transcript_segments: for a source made from a recording, the
--- transcript as a list of {start, end, text, speaker} objects (seconds from
--- the start of the recording; speaker is NONE when the speech-to-text
--- provider does not label speakers). The sources batch uses the same field.
+-- source.transcript_segments is defined once, by migration 50 (FLEXIBLE
+-- option<array<object>> of {start, end, text, speaker}); sources made from a
+-- recording use that field, so this migration neither defines nor removes it.
 --
 -- voice_recording: a recording made in the browser (uploaded in parts while
 -- it runs) or an uploaded recording file, from the first part until it has
 -- become a source (and, for a meeting, a summary note). The audio parts live
 -- on disk under the recordings folder; `parts` lists them in order.
-
-DEFINE FIELD IF NOT EXISTS transcript_segments ON TABLE source FLEXIBLE TYPE option<array<object>>;
 
 DEFINE TABLE IF NOT EXISTS voice_recording SCHEMAFULL;
 DEFINE FIELD IF NOT EXISTS title ON TABLE voice_recording TYPE string;

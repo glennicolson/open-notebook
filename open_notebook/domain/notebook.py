@@ -495,6 +495,16 @@ class Source(ObjectModel):
     # Record id of the user who added the source, when accounts are on.
     created_by: Optional[str] = None
 
+    @field_validator("transcript_segments", mode="before")
+    @classmethod
+    def clean_transcript_segments(cls, value: Any) -> Any:
+        """One shape for every reader: {start, end, text, speaker}."""
+        if value is None:
+            return None
+        from open_notebook.extraction.transcripts import clean_transcript_segments
+
+        return clean_transcript_segments(value) or None
+
     @field_validator("command", mode="before")
     @classmethod
     def parse_command(cls, value):

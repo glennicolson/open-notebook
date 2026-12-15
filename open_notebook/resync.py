@@ -37,6 +37,7 @@ from open_notebook.exceptions import (
     NotFoundError,
     OpenNotebookError,
 )
+from open_notebook.extraction.transcripts import clean_transcript_segments
 from open_notebook.scheduler import store as schedule_store
 from open_notebook.utils.content_hash import content_hash
 from open_notebook.utils.safe_http import safe_get
@@ -194,7 +195,9 @@ async def apply_new_text(
         "last_checked_at": _now(),
         "check_status": "updated",
     }
-    segments = (metadata or {}).get("transcript_segments")
+    segments = clean_transcript_segments(
+        (metadata or {}).get("transcript_segments")
+    )
     if segments:
         values["transcript_segments"] = segments
     await repo_query(

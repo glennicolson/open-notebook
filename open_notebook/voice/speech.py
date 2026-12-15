@@ -13,6 +13,7 @@ from typing import Any, Dict, List, NoReturn, Optional
 from loguru import logger
 
 from open_notebook.ai.models import DefaultModels, Model, model_manager
+from open_notebook.extraction.transcripts import speaker_label
 from open_notebook.exceptions import (
     ConfigurationError,
     InvalidInputError,
@@ -69,21 +70,6 @@ class SpeechAudio:
     content_type: str
 
 
-def _speaker_label(metadata: Optional[Dict[str, Any]]) -> Optional[str]:
-    """Speaker label from a provider's per-segment metadata, if it has one."""
-    if not metadata:
-        return None
-    value = metadata.get("speaker")
-    if value is None:
-        value = metadata.get("speaker_id")
-    if value is None or value == "":
-        return None
-    if isinstance(value, (int, float)) and not isinstance(value, bool):
-        # Deepgram numbers speakers from 0.
-        return f"Speaker {int(value) + 1}"
-    return str(value)
-
-
 def normalise_transcription(
     response: Any, offset: float = 0.0, fallback_duration: Optional[float] = None
 ) -> Transcription:
@@ -103,7 +89,7 @@ def normalise_transcription(
                 start=offset + float(getattr(raw, "start", 0.0) or 0.0),
                 end=offset + float(getattr(raw, "end", 0.0) or 0.0),
                 text=segment_text,
-                speaker=_speaker_label(getattr(raw, "metadata", None)),
+                speaker=speaker_label(getattr(raw, "metadata", None)),
             )
         )
     if not segments and text:

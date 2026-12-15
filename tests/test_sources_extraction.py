@@ -291,14 +291,60 @@ def test_normalize_segments_offsets_split_parts():
     }
     merged = normalize_segments(parts, part_seconds=600)
     assert merged == [
-        {"start": 0.0, "end": 1.5, "text": "hello"},
-        {"start": 601.0, "end": 602.0, "text": "second part"},
+        {"start": 0.0, "end": 1.5, "text": "hello", "speaker": None},
+        {"start": 601.0, "end": 602.0, "text": "second part", "speaker": None},
     ]
 
 
 def test_normalize_segments_single_file():
     merged = normalize_segments({"/tmp/audio.wav": [{"start": "2", "text": "x"}]}, 0)
-    assert merged == [{"start": 2.0, "end": 2.0, "text": "x"}]
+    assert merged == [{"start": 2.0, "end": 2.0, "text": "x", "speaker": None}]
+
+
+def test_normalize_segments_keeps_provider_speaker_labels():
+    merged = normalize_segments(
+        {
+            "/tmp/a.wav": [
+                SimpleNamespace(start=0, end=1, text="hi", metadata={"speaker": 0}),
+                {"start": 1, "end": 2, "text": "yo", "speaker": "Ana"},
+            ]
+        },
+        0,
+    )
+    assert [m["speaker"] for m in merged] == ["Speaker 1", "Ana"]
+
+
+def test_clean_transcript_segments_is_the_one_shape():
+    from open_notebook.extraction.transcripts import clean_transcript_segments
+
+    cleaned = clean_transcript_segments(
+        [
+            {"start": "4", "end": 5, "text": " later ", "speaker": ""},
+            {"start": 1, "text": "first"},
+            {"start": 2, "end": 3, "text": "   "},
+            {"end": 3, "text": "no start"},
+        ]
+    )
+    assert cleaned == [
+        {"start": 1.0, "end": 1.0, "text": "first", "speaker": None},
+        {"start": 4.0, "end": 5.0, "text": "later", "speaker": None},
+    ]
+
+
+def test_source_model_reads_old_and_new_segments_alike():
+    from open_notebook.domain.notebook import Source
+
+    old_row = Source(transcript_segments=[{"start": 0, "end": 1, "text": "a"}])
+    voice_row = Source(
+        transcript_segments=[{"start": 0, "end": 1, "text": "a", "speaker": "S1"}]
+    )
+    assert old_row.transcript_segments == [
+        {"start": 0.0, "end": 1.0, "text": "a", "speaker": None}
+    ]
+    assert voice_row.transcript_segments == [
+        {"start": 0.0, "end": 1.0, "text": "a", "speaker": "S1"}
+    ]
+    assert Source(transcript_segments=None).transcript_segments is None
 
 
 # --- rich paste ------------------------------------------------------------------

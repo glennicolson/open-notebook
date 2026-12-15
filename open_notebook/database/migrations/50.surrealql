@@ -19,6 +19,11 @@
 -- looked like when it was last fetched (content hash, ETag, Last-Modified,
 -- remote version), plus transcript segments with timestamps. notebook gains
 -- the re-sync policy.
+--
+-- source.transcript_segments is the one definition of that field (the voice
+-- batch's recordings use it too): a list of {start, end, text, speaker}
+-- objects, seconds from the start, speaker NONE when unknown. FLEXIBLE so the
+-- objects keep their keys.
 
 DEFINE TABLE IF NOT EXISTS connector SCHEMAFULL;
 DEFINE FIELD IF NOT EXISTS type ON TABLE connector TYPE string ASSERT $value IN ["google_drive", "notion", "github", "gitlab", "confluence", "paperless", "obsidian", "dropbox", "onedrive"];

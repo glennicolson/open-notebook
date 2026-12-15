@@ -1,4 +1,4 @@
--- Migration 55 rollback: drop voice recordings and the transcript field.
+-- Migration 55 rollback: drop voice recordings. source.transcript_segments
+-- belongs to migration 50 and stays.
 -- The audio parts on disk are left for the operator to remove.
 REMOVE TABLE IF EXISTS voice_recording;
-REMOVE FIELD IF EXISTS transcript_segments ON TABLE source;

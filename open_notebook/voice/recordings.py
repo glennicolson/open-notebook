@@ -29,6 +29,7 @@ from open_notebook.ai.models import DefaultModels
 from open_notebook.config import DATA_FOLDER, UPLOADS_FOLDER
 from open_notebook.database.repository import ensure_record_id, repo_query
 from open_notebook.domain.base import ObjectModel
+from open_notebook.extraction.transcripts import clean_transcript_segments
 from open_notebook.domain.content_settings import ContentSettings
 from open_notebook.domain.notebook import Asset, Note, Source
 from open_notebook.exceptions import (
@@ -487,7 +488,7 @@ async def process_recording(recording_id: str) -> VoiceRecording:
                     title=recording.title,
                     topics=[],
                     full_text=text,
-                    transcript_segments=segments,
+                    transcript_segments=clean_transcript_segments(segments),
                 )
                 content_settings: Any = await ContentSettings.get_instance()
                 if content_settings.auto_delete_files != "yes":
