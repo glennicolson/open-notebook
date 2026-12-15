@@ -414,6 +414,12 @@ def patched_loader(monkeypatch):
 
     monkeypatch.setattr(ex, "load_chat_session", load)
     monkeypatch.setattr(ex, "lookup_titles", AsyncMock(return_value=TITLES))
+    # The permission check reads the session's notebook (tested elsewhere).
+    import api.routers.chat_export as router_module
+
+    monkeypatch.setattr(
+        router_module, "require_chat_session", AsyncMock(return_value={})
+    )
 
 
 @pytest.mark.parametrize(

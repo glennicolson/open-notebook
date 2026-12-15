@@ -13,6 +13,7 @@ from api.permissions import (
     NB_EDITOR,
     NB_VIEWER,
     Principal,
+    acting_user_id,
     get_principal,
     require_admin,
     require_artifact_role,
@@ -458,6 +459,7 @@ async def generate_artifact(
         instructions=(body.instructions or "").strip() or None,
         model_id=body.model_id,
         options=options,
+        created_by=acting_user_id(principal),
     )
     return _artifact_response(await _submit(artifact))
 

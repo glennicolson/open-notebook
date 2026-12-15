@@ -14,6 +14,7 @@ from api.permissions import (
     NB_EDITOR,
     NB_VIEWER,
     Principal,
+    acting_user_id,
     caller,
     can_see_chat_session,
     get_principal,
@@ -472,6 +473,7 @@ async def prepare_chat_turn(
         explicit_model=explicit_model,
         history_turns=history // 2,
         library=library,
+        user=acting_user_id(),
     )
 
 

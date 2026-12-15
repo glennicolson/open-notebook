@@ -178,7 +178,9 @@ async def get_run(run_id: str) -> Dict[str, Any]:
 async def list_runs(
     notebook_id: Optional[str], limit: int = 50
 ) -> List[Dict[str, Any]]:
-    fields = "id, title, status, notebook, agent, model_id, created, updated"
+    fields = (
+        "id, title, status, notebook, agent, model_id, created_by, created, updated"
+    )
     if notebook_id:
         return await repo_query(
             f"SELECT {fields} FROM agent_run WHERE notebook = $notebook "

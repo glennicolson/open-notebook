@@ -2,9 +2,10 @@
 
 from typing import Dict, Literal, Optional
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field
 
+from api.permissions import require_admin
 from open_notebook.chat import routing, vision
 from open_notebook.exceptions import InvalidInputError
 
@@ -84,7 +85,11 @@ async def get_chat_routing():
     return _settings_response(await routing.load_routing_settings())
 
 
-@router.put("/chat/routing", response_model=RoutingSettingsResponse)
+@router.put(
+    "/chat/routing",
+    dependencies=[Depends(require_admin)],
+    response_model=RoutingSettingsResponse,
+)
 async def update_chat_routing(body: RoutingSettingsUpdate):
     settings = await routing.load_routing_settings()
     sent = body.model_fields_set
@@ -134,7 +139,11 @@ async def get_vision_overrides():
     return VisionOverridesBody(models=await vision.load_vision_overrides())
 
 
-@router.put("/chat/vision-overrides", response_model=VisionOverridesBody)
+@router.put(
+    "/chat/vision-overrides",
+    dependencies=[Depends(require_admin)],
+    response_model=VisionOverridesBody,
+)
 async def update_vision_overrides(body: VisionOverridesBody):
     """Replace the overrides. A model left out goes back to the name rules."""
     if len(body.models) > MAX_VISION_OVERRIDES:

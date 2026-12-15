@@ -3,16 +3,20 @@
 from datetime import datetime
 from typing import Any, Dict, List, Literal, Optional
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Depends
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
+from api.permissions import acting_user_id, require_admin
 from open_notebook.domain import service_secret
 from open_notebook.exceptions import InvalidInputError
 from open_notebook.integrations import calendar, email, webhooks
 from open_notebook.integrations.settings import IntegrationSettings
 
+# Email, calendar and webhook settings are the instance's: admins only,
+# except turning an event into an .ics file.
 router = APIRouter()
+ADMIN = [Depends(require_admin)]
 
 
 def _iso(value: Any) -> Optional[str]:
@@ -80,12 +84,20 @@ def _clean_host(value: str) -> str:
     return host
 
 
-@router.get("/integrations/settings", response_model=IntegrationSettingsResponse)
+@router.get(
+    "/integrations/settings",
+    dependencies=ADMIN,
+    response_model=IntegrationSettingsResponse,
+)
 async def get_integration_settings():
     return await _settings_response(await IntegrationSettings.get_instance())
 
 
-@router.put("/integrations/settings", response_model=IntegrationSettingsResponse)
+@router.put(
+    "/integrations/settings",
+    dependencies=ADMIN,
+    response_model=IntegrationSettingsResponse,
+)
 async def update_integration_settings(body: IntegrationSettingsUpdate):
     from open_notebook.utils.url_validation import validate_url
 
@@ -133,7 +145,7 @@ class TestEmailRequest(BaseModel):
     to: str = Field(..., max_length=255)
 
 
-@router.post("/integrations/email/test")
+@router.post("/integrations/email/test", dependencies=ADMIN)
 async def send_test_email(body: TestEmailRequest):
     """Send a short test message with the saved SMTP settings."""
     result = await email.send_email(
@@ -224,7 +236,9 @@ def _webhook(row: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
-@router.get("/webhooks/events", response_model=List[WebhookEventInfo])
+@router.get(
+    "/webhooks/events", dependencies=ADMIN, response_model=List[WebhookEventInfo]
+)
 async def list_webhook_events():
     return [
         WebhookEventInfo(name=name, description=text)
@@ -232,40 +246,41 @@ async def list_webhook_events():
     ]
 
 
-@router.get("/webhooks", response_model=List[WebhookResponse])
+@router.get("/webhooks", dependencies=ADMIN, response_model=List[WebhookResponse])
 async def list_webhooks():
     return [WebhookResponse(**_webhook(r)) for r in await webhooks.list_webhooks()]
 
 
-@router.post("/webhooks", response_model=WebhookCreated)
-async def create_webhook(body: WebhookCreate, request: Request):
-    value = getattr(request.state, "user_id", None)
+@router.post("/webhooks", dependencies=ADMIN, response_model=WebhookCreated)
+async def create_webhook(body: WebhookCreate):
     row, secret = await webhooks.create_webhook(
-        body.name, body.url, body.events, created_by=str(value) if value else None
+        body.name, body.url, body.events, created_by=acting_user_id()
     )
     return WebhookCreated(**_webhook(row), secret=secret)
 
 
-@router.put("/webhooks/{webhook_id}", response_model=WebhookResponse)
+@router.put(
+    "/webhooks/{webhook_id}", dependencies=ADMIN, response_model=WebhookResponse
+)
 async def update_webhook(webhook_id: str, body: WebhookUpdate):
     row = await webhooks.update_webhook(webhook_id, body.model_dump(exclude_unset=True))
     return WebhookResponse(**_webhook(row))
 
 
-@router.delete("/webhooks/{webhook_id}")
+@router.delete("/webhooks/{webhook_id}", dependencies=ADMIN)
 async def delete_webhook(webhook_id: str):
     await webhooks.delete_webhook(webhook_id)
     return {"message": "Webhook deleted"}
 
 
-@router.post("/webhooks/{webhook_id}/rotate-secret")
+@router.post("/webhooks/{webhook_id}/rotate-secret", dependencies=ADMIN)
 async def rotate_webhook_secret(webhook_id: str):
     """Issue a new signing secret (shown only now)."""
     await webhooks.get_webhook(webhook_id)
     return {"secret": await webhooks.rotate_secret(webhook_id)}
 
 
-@router.post("/webhooks/{webhook_id}/test")
+@router.post("/webhooks/{webhook_id}/test", dependencies=ADMIN)
 async def test_webhook(webhook_id: str):
     """Send one signed webhook.test event now and report the answer."""
     result = await webhooks.send_test(webhook_id)
@@ -277,7 +292,11 @@ async def test_webhook(webhook_id: str):
     }
 
 
-@router.get("/webhooks/{webhook_id}/deliveries", response_model=List[DeliveryResponse])
+@router.get(
+    "/webhooks/{webhook_id}/deliveries",
+    dependencies=ADMIN,
+    response_model=List[DeliveryResponse],
+)
 async def list_webhook_deliveries(webhook_id: str, limit: int = 50):
     rows = await webhooks.list_deliveries(webhook_id, limit)
     return [

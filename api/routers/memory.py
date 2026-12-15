@@ -2,9 +2,10 @@
 
 from typing import List, Optional
 
-from fastapi import APIRouter, Query, Request
+from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field
 
+from api.permissions import acting_user_id, require_admin
 from open_notebook.chat import memory as memory_service
 from open_notebook.exceptions import InvalidInputError
 
@@ -63,13 +64,10 @@ class MemoryDeleteAllResponse(BaseModel):
     deleted: int
 
 
-def _current_user(request: Request) -> Optional[str]:
-    """The account making the request, once accounts exist; None until then.
-
-    Memories are filtered by ``created_by`` when this is set.
-    """
-    user = getattr(request.state, "user_id", None)
-    return str(user) if user else None
+def _current_user() -> Optional[str]:
+    """The account making the request (None: the configured admin login or no
+    login, which see every memory). Memories are filtered by ``created_by``."""
+    return acting_user_id()
 
 
 def _settings_response(
@@ -87,7 +85,11 @@ async def get_memory_settings():
     return _settings_response(await memory_service.load_settings())
 
 
-@router.put("/memory/settings", response_model=MemorySettingsResponse)
+@router.put(
+    "/memory/settings",
+    response_model=MemorySettingsResponse,
+    dependencies=[Depends(require_admin)],
+)
 async def update_memory_settings(update: MemorySettingsUpdate):
     settings = await memory_service.load_settings()
     if update.enabled is not None:
@@ -102,49 +104,45 @@ async def update_memory_settings(update: MemorySettingsUpdate):
 
 @router.get("/memory", response_model=List[MemoryResponse])
 async def list_memories(
-    request: Request,
     q: Optional[str] = Query(None, max_length=200, description="Text to look for"),
     limit: int = Query(500, ge=1, le=memory_service.MAX_MEMORIES_SCANNED),
 ):
-    rows = await memory_service.list_memories(
-        user=_current_user(request), q=q, limit=limit
-    )
+    rows = await memory_service.list_memories(user=_current_user(), q=q, limit=limit)
     return [MemoryResponse(**row) for row in rows]
 
 
 @router.post("/memory", response_model=MemoryCreateResponse)
-async def create_memory(request: Request, body: MemoryCreate):
+async def create_memory(body: MemoryCreate):
     row = await memory_service.add_memory(
-        body.content, origin="manual", user=_current_user(request)
+        body.content, origin="manual", user=_current_user()
     )
     return MemoryCreateResponse(**row)
 
 
 @router.put("/memory/{memory_id}", response_model=MemoryResponse)
-async def update_memory(request: Request, memory_id: str, body: MemoryUpdate):
+async def update_memory(memory_id: str, body: MemoryUpdate):
     if body.content is None and body.enabled is None:
         raise InvalidInputError("Nothing to change.")
     row = await memory_service.update_memory(
         memory_id,
         content=body.content,
         enabled=body.enabled,
-        user=_current_user(request),
+        user=_current_user(),
     )
     return MemoryResponse(**row)
 
 
 @router.delete("/memory/{memory_id}")
-async def delete_memory(request: Request, memory_id: str):
-    await memory_service.delete_memory(memory_id, user=_current_user(request))
+async def delete_memory(memory_id: str):
+    await memory_service.delete_memory(memory_id, user=_current_user())
     return {"deleted": True}
 
 
 @router.delete("/memory", response_model=MemoryDeleteAllResponse)
 async def delete_all_memories(
-    request: Request,
     confirm: bool = Query(False, description="Must be true to delete every memory"),
 ):
     if not confirm:
         raise InvalidInputError("Add ?confirm=true to delete every memory.")
-    deleted = await memory_service.delete_all_memories(user=_current_user(request))
+    deleted = await memory_service.delete_all_memories(user=_current_user())
     return MemoryDeleteAllResponse(deleted=deleted)

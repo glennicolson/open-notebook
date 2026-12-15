@@ -226,8 +226,10 @@ async def run_flow(
         "attachments": ctx.attachments,
     }
     if save_note and notebook_id and values["last"].strip():
+        from open_notebook.agents.tools import _require_role, _set_owner
         from open_notebook.domain.notebook import Note
 
+        await _require_role("notebook", notebook_id, "editor")
         note = Note(
             title=f"{flow['name']}: {input_text[:80]}",
             content=values["last"],
@@ -235,5 +237,6 @@ async def run_flow(
         )
         await note.save()
         await note.add_to_notebook(notebook_id)
+        await _set_owner(str(note.id))
         result["note_id"] = str(note.id)
     return result

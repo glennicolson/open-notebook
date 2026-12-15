@@ -6,9 +6,20 @@ import os
 import tempfile
 from typing import Any, Dict, List, Literal, Optional
 
-from fastapi import APIRouter, File, UploadFile
+from fastapi import APIRouter, Depends, File, UploadFile
 from pydantic import BaseModel, Field
 
+from api.permissions import (
+    NB_EDITOR,
+    NB_VIEWER,
+    Principal,
+    get_principal,
+    notebook_access,
+    require_admin,
+    require_can_create,
+    require_source_role,
+    set_owner,
+)
 from open_notebook import resync
 from open_notebook.crawler import MAX_DEPTH_LIMIT, MAX_PAGES_LIMIT, CrawlOptions
 from open_notebook.domain.content_settings import ContentSettings
@@ -52,7 +63,11 @@ class CommandResponse(BaseModel):
 
 
 @router.post("/notebooks/{notebook_id}/crawl", response_model=CommandResponse)
-async def crawl_website(notebook_id: str, body: CrawlRequest):
+async def crawl_website(
+    notebook_id: str,
+    body: CrawlRequest,
+    principal: Principal = notebook_access(NB_EDITOR),
+):
     """Crawl a site or section in the background and add what it finds."""
     await Notebook.get(notebook_id)
     options = CrawlOptions(
@@ -98,7 +113,11 @@ class PasteResponse(BaseModel):
 
 
 @router.post("/notebooks/{notebook_id}/paste", response_model=PasteResponse)
-async def paste_rich_content(notebook_id: str, body: PasteRequest):
+async def paste_rich_content(
+    notebook_id: str,
+    body: PasteRequest,
+    principal: Principal = notebook_access(NB_EDITOR),
+):
     """Add pasted HTML or Markdown as a text source, keeping headings and links."""
     await Notebook.get(notebook_id)
     markdown, heading = pasted_content_to_markdown(
@@ -112,6 +131,7 @@ async def paste_rich_content(notebook_id: str, body: PasteRequest):
         origin={"kind": "paste"},
         embed=body.embed,
     )
+    await set_owner(source_id, principal)
     return PasteResponse(source_id=source_id, title=title)
 
 
@@ -133,9 +153,12 @@ class TakeoutResponse(BaseModel):
 @router.post("/import/takeout", response_model=TakeoutResponse)
 async def import_google_takeout(
     file: UploadFile = File(..., description="A Google Takeout zip of NotebookLM"),
+    principal: Principal = Depends(get_principal),
 ):
     """Create notebooks, sources and notes from a NotebookLM / Gemini Notebook
-    Takeout export. Sources are processed in the background as usual."""
+    Takeout export. Sources are processed in the background as usual. The
+    new notebooks belong to the caller."""
+    await require_can_create(principal)
     handle, path = tempfile.mkstemp(suffix=".zip")
     try:
         with os.fdopen(handle, "wb") as out:
@@ -145,6 +168,8 @@ async def import_google_takeout(
                     break
                 out.write(block)
         summary = await import_takeout(path)
+        for notebook in summary.get("notebooks") or []:
+            await set_owner(str(notebook["id"]), principal)
         return TakeoutResponse(**summary)
     finally:
         try:
@@ -183,7 +208,11 @@ async def get_image_settings():
     return await _image_settings()
 
 
-@router.put("/ingestion/image-settings", response_model=ImageSettingsResponse)
+@router.put(
+    "/ingestion/image-settings",
+    response_model=ImageSettingsResponse,
+    dependencies=[Depends(require_admin)],
+)
 async def update_image_settings(body: ImageSettingsUpdate):
     settings: ContentSettings = await ContentSettings.get_instance()  # type: ignore[assignment]
     if body.image_description_model is not None:
@@ -231,8 +260,11 @@ def _iso(value: Any) -> Optional[str]:
 
 
 @router.get("/sources/{source_id}/sync", response_model=SourceSyncResponse)
-async def get_source_sync(source_id: str):
+async def get_source_sync(
+    source_id: str, principal: Principal = Depends(get_principal)
+):
     """Where a source came from and when it was last checked for changes."""
+    await require_source_role(principal, source_id, NB_VIEWER)
     source = await resync._load_source(source_id)
     origin = resync.origin_of(source)
     changes = await resync.list_changes(str(source["id"]), limit=10)
@@ -256,9 +288,12 @@ async def get_source_sync(source_id: str):
 
 
 @router.post("/sources/{source_id}/check-updates", response_model=CommandResponse)
-async def check_source_updates(source_id: str):
+async def check_source_updates(
+    source_id: str, principal: Principal = Depends(get_principal)
+):
     """Re-fetch the source from where it came from; update it in place if it
     changed (same id, notes and citations kept)."""
+    await require_source_role(principal, source_id, NB_EDITOR)
     source = await resync._load_source(source_id)
     if resync.origin_of(source) is None:
         raise InvalidInputError(
@@ -270,7 +305,9 @@ async def check_source_updates(source_id: str):
 
 
 @router.post("/notebooks/{notebook_id}/check-updates", response_model=CommandResponse)
-async def check_notebook_updates(notebook_id: str):
+async def check_notebook_updates(
+    notebook_id: str, principal: Principal = notebook_access(NB_EDITOR)
+):
     await Notebook.get(notebook_id)
     return CommandResponse(
         command_id=await _submit(
@@ -282,7 +319,9 @@ async def check_notebook_updates(notebook_id: str):
 @router.get(
     "/notebooks/{notebook_id}/resync-policy", response_model=ResyncPolicyResponse
 )
-async def get_resync_policy(notebook_id: str):
+async def get_resync_policy(
+    notebook_id: str, principal: Principal = notebook_access(NB_VIEWER)
+):
     policy = await resync.get_policy(notebook_id)
     return ResyncPolicyResponse(
         policy=policy["policy"],
@@ -294,7 +333,11 @@ async def get_resync_policy(notebook_id: str):
 @router.put(
     "/notebooks/{notebook_id}/resync-policy", response_model=ResyncPolicyResponse
 )
-async def set_resync_policy(notebook_id: str, body: ResyncPolicyUpdate):
+async def set_resync_policy(
+    notebook_id: str,
+    body: ResyncPolicyUpdate,
+    principal: Principal = notebook_access(NB_EDITOR),
+):
     await Notebook.get(notebook_id)
     policy = await resync.set_policy(notebook_id, body.policy)
     return ResyncPolicyResponse(

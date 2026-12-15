@@ -4,11 +4,22 @@ import asyncio
 from datetime import datetime
 from typing import Any, Dict, List, Literal, Optional
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Depends
 from fastapi.responses import StreamingResponse
 from loguru import logger
 from pydantic import BaseModel, Field
 
+from api.permissions import (
+    NB_VIEWER,
+    Principal,
+    acting_user_id,
+    caller,
+    can_see_chat_session,
+    get_principal,
+    require_admin,
+    require_notebook_role,
+    require_notebooks_role,
+)
 from api.routers._sse import sse, sse_keepalive, stream_headers
 from open_notebook.agents import flows, store
 from open_notebook.agents.permissions import (
@@ -20,17 +31,73 @@ from open_notebook.agents.permissions import (
 from open_notebook.agents.plugins import load_plugins
 from open_notebook.agents.runner import run_turn
 from open_notebook.agents.tools import all_tools, unavailable_reason
-from open_notebook.exceptions import InvalidInputError, OpenNotebookError
+from open_notebook.exceptions import (
+    InvalidInputError,
+    NotFoundError,
+    OpenNotebookError,
+    PermissionDeniedError,
+)
 
 router = APIRouter()
 
 KEEPALIVE_SECONDS = 15.0
 
 
-def created_by(request: Request) -> Optional[str]:
-    """The signed-in user's record id once accounts exist (else None)."""
-    value = getattr(request.state, "user_id", None)
-    return str(value) if value else None
+# --- who sees what (ADR-029) ----------------------------------------------------
+#
+# Custom agents and flows belong to their author. Those made without an
+# account (the configured admin login, or before accounts) are the
+# instance's and everyone may use them; admins see and change all of them.
+# Other people get a copy of an agent through its exported JSON.
+# Conversations (and their approvals) are personal, like chats.
+
+
+def _author(row: Dict[str, Any]) -> Optional[str]:
+    return str(row["created_by"]) if row.get("created_by") else None
+
+
+def _visible(principal: Principal, row: Dict[str, Any]) -> bool:
+    principal = caller(principal)
+    owner = _author(row)
+    return owner is None or owner == principal.user_id or principal.is_admin
+
+
+def _require_author(principal: Principal, row: Dict[str, Any], what: str) -> None:
+    principal = caller(principal)
+    if not _visible(principal, row):
+        raise NotFoundError(f"{what} not found")
+    if not principal.is_admin and _author(row) != principal.user_id:
+        raise PermissionDeniedError(
+            f"Only the author of this {what.lower()} can change it."
+        )
+
+
+async def _visible_agent(principal: Principal, agent_id: str) -> Dict[str, Any]:
+    agent = await store.get_agent(agent_id)
+    if not _visible(principal, agent):
+        raise NotFoundError("Agent not found")
+    return agent
+
+
+async def _visible_flow(principal: Principal, flow_id: str) -> Dict[str, Any]:
+    flow = await flows.get_flow(flow_id)
+    if not _visible(principal, flow):
+        raise NotFoundError("Flow not found")
+    return flow
+
+
+async def _own_run(principal: Principal, run_id: str) -> Dict[str, Any]:
+    run = await store.get_run(run_id)
+    if not can_see_chat_session(principal, _author(run)):
+        raise NotFoundError("Agent conversation not found")
+    if run.get("notebook"):
+        await require_notebook_role(principal, str(run["notebook"]), NB_VIEWER)
+    return run
+
+
+async def _check_agent_notebooks(principal: Principal, body: "AgentBody") -> None:
+    if body.notebook_ids:
+        await require_notebooks_role(principal, body.notebook_ids, NB_VIEWER)
 
 
 def _iso(value: Any) -> Optional[str]:
@@ -106,7 +173,11 @@ async def get_agent_settings():
     return _settings_response(await load_settings())
 
 
-@router.put("/agents/settings", response_model=AgentSettingsResponse)
+@router.put(
+    "/agents/settings",
+    response_model=AgentSettingsResponse,
+    dependencies=[Depends(require_admin)],
+)
 async def update_agent_settings(body: AgentSettingsUpdate):
     settings = await load_settings()
     if body.permissions is not None:
@@ -133,7 +204,11 @@ class PluginInfo(BaseModel):
     error: Optional[str] = None
 
 
-@router.get("/agents/plugins", response_model=List[PluginInfo])
+@router.get(
+    "/agents/plugins",
+    response_model=List[PluginInfo],
+    dependencies=[Depends(require_admin)],
+)
 async def list_plugins():
     """Plugins the operator listed in OPEN_NOTEBOOK_PLUGINS, and how they loaded."""
     return [
@@ -184,23 +259,28 @@ def _agent_response(row: Dict[str, Any]) -> AgentResponse:
 
 
 @router.get("/agents", response_model=List[AgentResponse])
-async def list_agents():
-    return [_agent_response(r) for r in await store.list_agents()]
+async def list_agents(principal: Principal = Depends(get_principal)):
+    return [
+        _agent_response(r) for r in await store.list_agents() if _visible(principal, r)
+    ]
 
 
 @router.post("/agents", response_model=AgentResponse)
-async def create_agent(body: AgentBody, request: Request):
+async def create_agent(body: AgentBody, principal: Principal = Depends(get_principal)):
+    await _check_agent_notebooks(principal, body)
     row = await store.create_agent(
-        body.model_dump(exclude_none=True), created_by=created_by(request)
+        body.model_dump(exclude_none=True), created_by=acting_user_id(principal)
     )
     return _agent_response(row)
 
 
 @router.post("/agents/import", response_model=AgentResponse)
-async def import_agent(document: Dict[str, Any], request: Request):
+async def import_agent(
+    document: Dict[str, Any], principal: Principal = Depends(get_principal)
+):
     """Import an agent exported as JSON (notebook scope is not carried over)."""
     return _agent_response(
-        await store.import_agent(document, created_by=created_by(request))
+        await store.import_agent(document, created_by=acting_user_id(principal))
     )
 
 
@@ -267,18 +347,27 @@ async def _run_response(row: Dict[str, Any], full: bool) -> RunResponse:
 
 
 @router.get("/agents/runs", response_model=List[RunResponse])
-async def list_runs(notebook_id: Optional[str] = None):
-    return [await _run_response(r, False) for r in await store.list_runs(notebook_id)]
+async def list_runs(
+    notebook_id: Optional[str] = None, principal: Principal = Depends(get_principal)
+):
+    if notebook_id:
+        await require_notebook_role(principal, notebook_id, NB_VIEWER)
+    return [
+        await _run_response(r, False)
+        for r in await store.list_runs(notebook_id)
+        if can_see_chat_session(principal, _author(r))
+    ]
 
 
 @router.post("/agents/runs", response_model=RunResponse)
-async def create_run(body: RunCreate, request: Request):
+async def create_run(body: RunCreate, principal: Principal = Depends(get_principal)):
     if body.notebook_id:
         from open_notebook.domain.notebook import Notebook
 
+        await require_notebook_role(principal, body.notebook_id, NB_VIEWER)
         await Notebook.get(body.notebook_id)
     if body.agent_id:
-        agent = await store.get_agent(body.agent_id)
+        agent = await _visible_agent(principal, body.agent_id)
         scope = [str(n) for n in agent.get("notebook_ids") or []]
         if body.notebook_id and scope and body.notebook_id not in scope:
             raise InvalidInputError("This agent is limited to other notebooks")
@@ -287,18 +376,19 @@ async def create_run(body: RunCreate, request: Request):
         body.agent_id,
         title=body.title,
         model_id=body.model_id,
-        created_by=created_by(request),
+        created_by=acting_user_id(principal),
     )
     return await _run_response(row, True)
 
 
 @router.get("/agents/runs/{run_id}", response_model=RunResponse)
-async def get_run(run_id: str):
-    return await _run_response(await store.get_run(run_id), True)
+async def get_run(run_id: str, principal: Principal = Depends(get_principal)):
+    return await _run_response(await _own_run(principal, run_id), True)
 
 
 @router.delete("/agents/runs/{run_id}")
-async def delete_run(run_id: str):
+async def delete_run(run_id: str, principal: Principal = Depends(get_principal)):
+    await _own_run(principal, run_id)
     await store.delete_run(run_id)
     return {"message": "Conversation deleted"}
 
@@ -327,20 +417,25 @@ def _turn_args(body: TurnRequest) -> Dict[str, Any]:
 
 
 @router.post("/agents/runs/{run_id}/turn", response_model=TurnResponse)
-async def run_agent_turn(run_id: str, body: TurnRequest):
+async def run_agent_turn(
+    run_id: str, body: TurnRequest, principal: Principal = Depends(get_principal)
+):
     """Run one turn and answer when it ends (no streaming)."""
-    await store.get_run(run_id)
+    await _own_run(principal, run_id)
     return TurnResponse(**await run_turn(run_id, **_turn_args(body)))
 
 
 @router.post("/agents/runs/{run_id}/stream")
-async def stream_agent_turn(run_id: str, body: TurnRequest):
+async def stream_agent_turn(
+    run_id: str, body: TurnRequest, principal: Principal = Depends(get_principal)
+):
     """Run one turn and stream its steps as server-sent events.
 
     The turn goes on if the client disconnects: every step is also stored on
-    the conversation, so reopening it shows what happened.
+    the conversation, so reopening it shows what happened. Its tools act as
+    the caller (the task keeps the request's context).
     """
-    await store.get_run(run_id)
+    await _own_run(principal, run_id)
     args = _turn_args(body)
     queue: "asyncio.Queue[Optional[Dict[str, Any]]]" = asyncio.Queue()
 
@@ -422,28 +517,34 @@ def _flow_response(row: Dict[str, Any]) -> FlowResponse:
 
 
 @router.get("/agents/flows", response_model=List[FlowResponse])
-async def list_flows():
-    return [_flow_response(r) for r in await flows.list_flows()]
+async def list_flows(principal: Principal = Depends(get_principal)):
+    return [
+        _flow_response(r) for r in await flows.list_flows() if _visible(principal, r)
+    ]
 
 
 @router.post("/agents/flows", response_model=FlowResponse)
-async def create_flow(body: FlowBody, request: Request):
-    row = await flows.save_flow(body.model_dump(), created_by=created_by(request))
+async def create_flow(body: FlowBody, principal: Principal = Depends(get_principal)):
+    row = await flows.save_flow(body.model_dump(), created_by=acting_user_id(principal))
     return _flow_response(row)
 
 
 @router.get("/agents/flows/{flow_id}", response_model=FlowResponse)
-async def get_flow(flow_id: str):
-    return _flow_response(await flows.get_flow(flow_id))
+async def get_flow(flow_id: str, principal: Principal = Depends(get_principal)):
+    return _flow_response(await _visible_flow(principal, flow_id))
 
 
 @router.put("/agents/flows/{flow_id}", response_model=FlowResponse)
-async def update_flow(flow_id: str, body: FlowBody):
+async def update_flow(
+    flow_id: str, body: FlowBody, principal: Principal = Depends(get_principal)
+):
+    _require_author(principal, await flows.get_flow(flow_id), "Flow")
     return _flow_response(await flows.save_flow(body.model_dump(), flow_id=flow_id))
 
 
 @router.delete("/agents/flows/{flow_id}")
-async def delete_flow(flow_id: str):
+async def delete_flow(flow_id: str, principal: Principal = Depends(get_principal)):
+    _require_author(principal, await flows.get_flow(flow_id), "Flow")
     await flows.delete_flow(flow_id)
     return {"message": "Flow deleted"}
 
@@ -464,12 +565,15 @@ class FlowRunResponse(BaseModel):
 
 
 @router.post("/agents/flows/{flow_id}/run", response_model=FlowRunResponse)
-async def run_flow(flow_id: str, body: FlowRunRequest):
+async def run_flow(
+    flow_id: str, body: FlowRunRequest, principal: Principal = Depends(get_principal)
+):
     """Run a flow. Steps whose tool is set to 'ask' must be in approved_steps."""
-    flow = await flows.get_flow(flow_id)
+    flow = await _visible_flow(principal, flow_id)
     if body.notebook_id:
         from open_notebook.domain.notebook import Notebook
 
+        await require_notebook_role(principal, body.notebook_id, NB_VIEWER)
         await Notebook.get(body.notebook_id)
     result = await flows.run_flow(
         flow,
@@ -485,23 +589,30 @@ async def run_flow(flow_id: str, body: FlowRunRequest):
 
 
 @router.get("/agents/{agent_id}", response_model=AgentResponse)
-async def get_agent(agent_id: str):
-    return _agent_response(await store.get_agent(agent_id))
+async def get_agent(agent_id: str, principal: Principal = Depends(get_principal)):
+    return _agent_response(await _visible_agent(principal, agent_id))
 
 
 @router.put("/agents/{agent_id}", response_model=AgentResponse)
-async def update_agent(agent_id: str, body: AgentBody):
+async def update_agent(
+    agent_id: str, body: AgentBody, principal: Principal = Depends(get_principal)
+):
+    _require_author(principal, await store.get_agent(agent_id), "Agent")
+    await _check_agent_notebooks(principal, body)
     row = await store.update_agent(agent_id, body.model_dump(exclude_unset=True))
     return _agent_response(row)
 
 
 @router.delete("/agents/{agent_id}")
-async def delete_agent(agent_id: str):
+async def delete_agent(agent_id: str, principal: Principal = Depends(get_principal)):
+    _require_author(principal, await store.get_agent(agent_id), "Agent")
     await store.delete_agent(agent_id)
     return {"message": "Agent deleted"}
 
 
 @router.get("/agents/{agent_id}/export")
-async def export_agent(agent_id: str) -> Dict[str, Any]:
+async def export_agent(
+    agent_id: str, principal: Principal = Depends(get_principal)
+) -> Dict[str, Any]:
     """The agent as shareable JSON (without notebook ids)."""
-    return store.export_agent(await store.get_agent(agent_id))
+    return store.export_agent(await _visible_agent(principal, agent_id))

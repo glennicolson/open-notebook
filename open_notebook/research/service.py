@@ -125,7 +125,7 @@ async def get_run(run_id: str) -> Dict[str, Any]:
 async def list_runs(notebook_id: str, limit: int = 30) -> List[Dict[str, Any]]:
     return await repo_query(
         "SELECT id, notebook, question, config, status, plan, error, report_note, "
-        "schedule, created, updated, started_at, finished_at, "
+        "schedule, created_by, created, updated, started_at, finished_at, "
         "array::len(pages) AS page_count, array::len(steps) AS step_count "
         "FROM research_run WHERE notebook = $notebook ORDER BY created DESC "
         "LIMIT $limit",

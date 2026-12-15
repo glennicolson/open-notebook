@@ -52,6 +52,9 @@ from open_notebook.database.repository import ensure_record_id, repo_query
 from open_notebook.exceptions import NotFoundError, PermissionDeniedError
 
 __all__ = [
+    "acting_user_id",
+    "record_id",
+    "notebook_field_of",
     "caller",
     "require_can_create",
     "require_notebook_field_role",
@@ -126,6 +129,12 @@ def caller(principal: Any) -> Principal:
     if isinstance(principal, Principal):
         return principal
     return current_principal() or OPEN_PRINCIPAL
+
+
+def acting_user_id(principal: Any = None) -> Optional[str]:
+    """The user record id to store in ``created_by`` (None: no user account,
+    such as the configured admin login or no login at all)."""
+    return caller(principal).user_id
 
 
 def _link_like(principal: Principal) -> bool:
@@ -501,6 +510,22 @@ async def require_episode_role(
         _check(_cap(principal, NB_OWNER), needed, "Episode")
         return
     _check(await notebook_role(principal, notebook), needed, "Episode")
+
+
+def record_id(value: str, table: str) -> str:
+    """``value`` as ``table:id`` (a bare id gets the table), or 404 for an id
+    of another table."""
+    return _record_id(value, table)
+
+
+async def notebook_field_of(rid: str, what: str = "Item") -> Optional[str]:
+    """The ``notebook`` field of a row (None when it has none); 404 when missing."""
+    rows = await repo_query(
+        "SELECT VALUE notebook FROM $id", {"id": ensure_record_id(rid)}
+    )
+    if not rows:
+        raise NotFoundError(f"{what} not found")
+    return str(rows[0]) if rows[0] else None
 
 
 async def require_notebook_field_role(

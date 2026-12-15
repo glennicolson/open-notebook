@@ -6,6 +6,13 @@ from fastapi import APIRouter, Query
 from pydantic import BaseModel, Field
 
 from api.command_service import CommandService
+from api.permissions import (
+    NB_EDITOR,
+    NB_VIEWER,
+    Principal,
+    acting_user_id,
+    notebook_access,
+)
 from open_notebook.chat import graph_rag
 from open_notebook.exceptions import DatabaseOperationError, OpenNotebookError
 
@@ -73,11 +80,15 @@ class KnowledgeGraphDeleteResponse(BaseModel):
     status_code=202,
 )
 async def build_knowledge_graph(
-    notebook_id: str, body: Optional[KnowledgeGraphBuildRequest] = None
+    notebook_id: str,
+    body: Optional[KnowledgeGraphBuildRequest] = None,
+    principal: Principal = notebook_access(NB_EDITOR),
 ):
     """Queue a build. Passages already read are skipped unless `rebuild`."""
     rebuild = bool(body and body.rebuild)
-    run_id = await graph_rag.prepare_build(notebook_id, rebuild=rebuild)
+    run_id = await graph_rag.prepare_build(
+        notebook_id, rebuild=rebuild, created_by=acting_user_id(principal)
+    )
     try:
         command_id = await CommandService.submit_command_job(
             "open_notebook",
@@ -98,7 +109,9 @@ async def build_knowledge_graph(
     "/notebooks/{notebook_id}/knowledge-graph/status",
     response_model=KnowledgeGraphStatus,
 )
-async def get_knowledge_graph_status(notebook_id: str):
+async def get_knowledge_graph_status(
+    notebook_id: str, principal: Principal = notebook_access(NB_VIEWER)
+):
     return KnowledgeGraphStatus(**await graph_rag.graph_status(notebook_id))
 
 
@@ -108,6 +121,7 @@ async def get_knowledge_graph_status(notebook_id: str):
 async def get_knowledge_graph(
     notebook_id: str,
     limit: int = Query(200, ge=1, le=1000, description="Most-mentioned entities"),
+    principal: Principal = notebook_access(NB_VIEWER),
 ):
     return KnowledgeGraphView(**await graph_rag.graph_view(notebook_id, limit))
 
@@ -116,7 +130,9 @@ async def get_knowledge_graph(
     "/notebooks/{notebook_id}/knowledge-graph",
     response_model=KnowledgeGraphDeleteResponse,
 )
-async def delete_knowledge_graph(notebook_id: str):
+async def delete_knowledge_graph(
+    notebook_id: str, principal: Principal = notebook_access(NB_EDITOR)
+):
     """Remove the graph and its build state; a running build stops."""
     await graph_rag.clear_graph(notebook_id)
     return KnowledgeGraphDeleteResponse(deleted=True)

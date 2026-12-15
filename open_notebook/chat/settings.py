@@ -216,6 +216,7 @@ def _preset_out(row: Dict[str, Any]) -> Dict[str, Any]:
         "instructions": row.get("instructions") or "",
         "created": str(row.get("created") or ""),
         "updated": str(row.get("updated") or ""),
+        "created_by": str(row["created_by"]) if row.get("created_by") else None,
     }
 
 

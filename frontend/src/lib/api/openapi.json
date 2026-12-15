@@ -20567,7 +20567,7 @@
     },
     "/api/agents/runs/{run_id}/stream": {
       "post": {
-        "description": "Run one turn and stream its steps as server-sent events.\n\nThe turn goes on if the client disconnects: every step is also stored on\nthe conversation, so reopening it shows what happened.",
+        "description": "Run one turn and stream its steps as server-sent events.\n\nThe turn goes on if the client disconnects: every step is also stored on\nthe conversation, so reopening it shows what happened. Its tools act as\nthe caller (the task keeps the request's context).",
         "operationId": "stream_agent_turn_api_agents_runs__run_id__stream_post",
         "parameters": [
           {
@@ -26864,7 +26864,7 @@
     },
     "/api/import/takeout": {
       "post": {
-        "description": "Create notebooks, sources and notes from a NotebookLM / Gemini Notebook\nTakeout export. Sources are processed in the background as usual.",
+        "description": "Create notebooks, sources and notes from a NotebookLM / Gemini Notebook\nTakeout export. Sources are processed in the background as usual. The\nnew notebooks belong to the caller.",
         "operationId": "import_google_takeout_api_import_takeout_post",
         "requestBody": {
           "content": {

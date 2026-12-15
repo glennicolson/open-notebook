@@ -228,7 +228,8 @@ export interface paths {
          * @description Run one turn and stream its steps as server-sent events.
          *
          *     The turn goes on if the client disconnects: every step is also stored on
-         *     the conversation, so reopening it shows what happened.
+         *     the conversation, so reopening it shows what happened. Its tools act as
+         *     the caller (the task keeps the request's context).
          */
         post: operations["stream_agent_turn_api_agents_runs__run_id__stream_post"];
         delete?: never;
@@ -2635,7 +2636,8 @@ export interface paths {
         /**
          * Import Google Takeout
          * @description Create notebooks, sources and notes from a NotebookLM / Gemini Notebook
-         *     Takeout export. Sources are processed in the background as usual.
+         *     Takeout export. Sources are processed in the background as usual. The
+         *     new notebooks belong to the caller.
          */
         post: operations["import_google_takeout_api_import_takeout_post"];
         delete?: never;

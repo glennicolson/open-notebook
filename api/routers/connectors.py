@@ -6,15 +6,38 @@ not their values.
 
 from typing import Any, Dict, List, Optional
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field
 
+from api.permissions import (
+    NB_EDITOR,
+    NB_VIEWER,
+    Principal,
+    acting_user_id,
+    get_principal,
+    record_id,
+    require_admin,
+    require_notebook_field_role,
+    require_notebook_role,
+)
 from open_notebook.connectors import service as connectors
 from open_notebook.connectors.oauth import validate_redirect_uri
 from open_notebook.domain.notebook import Notebook
 from open_notebook.scheduler import store as schedule_store
 
 router = APIRouter()
+
+# Connectors hold the instance's accounts and their secrets: creating,
+# changing, testing, browsing and signing them in is for admins. Syncs belong
+# to a notebook: its viewers see them, its editors run and remove them, and
+# choosing what to import from a connector also takes an admin.
+ADMIN = [Depends(require_admin)]
+
+
+async def _sync_role(principal: Principal, sync_id: str, needed: str) -> str:
+    sid = record_id(sync_id, "connector_sync")
+    await require_notebook_field_role(principal, sid, needed, "Sync")
+    return sid
 
 
 class FieldSpecResponse(BaseModel):
@@ -209,10 +232,10 @@ async def list_connectors():
     return [_connector_response(row) for row in await connectors.list_connectors()]
 
 
-@router.post("/connectors", response_model=ConnectorResponse)
+@router.post("/connectors", dependencies=ADMIN, response_model=ConnectorResponse)
 async def create_connector(body: ConnectorCreate):
     row = await connectors.create_connector(
-        body.type, body.name, body.config, body.secrets
+        body.type, body.name, body.config, body.secrets, created_by=acting_user_id()
     )
     return _connector_response(row)
 
@@ -222,7 +245,9 @@ async def get_connector(connector_id: str):
     return _connector_response(await connectors.get_connector(connector_id))
 
 
-@router.put("/connectors/{connector_id}", response_model=ConnectorResponse)
+@router.put(
+    "/connectors/{connector_id}", dependencies=ADMIN, response_model=ConnectorResponse
+)
 async def update_connector(connector_id: str, body: ConnectorUpdate):
     row = await connectors.update_connector(
         connector_id, name=body.name, config=body.config, secrets=body.secrets
@@ -230,20 +255,24 @@ async def update_connector(connector_id: str, body: ConnectorUpdate):
     return _connector_response(row)
 
 
-@router.delete("/connectors/{connector_id}")
+@router.delete("/connectors/{connector_id}", dependencies=ADMIN)
 async def delete_connector(connector_id: str):
     """Delete a connector and its syncs. Sources already added stay."""
     await connectors.delete_connector(connector_id)
     return {"message": "Connector deleted"}
 
 
-@router.post("/connectors/{connector_id}/test", response_model=TestResponse)
+@router.post(
+    "/connectors/{connector_id}/test", dependencies=ADMIN, response_model=TestResponse
+)
 async def test_connector(connector_id: str):
     return await connectors.test_connector(connector_id)
 
 
 @router.get(
-    "/connectors/{connector_id}/browse", response_model=List[RemoteEntryResponse]
+    "/connectors/{connector_id}/browse",
+    dependencies=ADMIN,
+    response_model=List[RemoteEntryResponse],
 )
 async def browse_connector(
     connector_id: str,
@@ -255,7 +284,9 @@ async def browse_connector(
 
 
 @router.post(
-    "/connectors/{connector_id}/oauth/start", response_model=OAuthStartResponse
+    "/connectors/{connector_id}/oauth/start",
+    dependencies=ADMIN,
+    response_model=OAuthStartResponse,
 )
 async def start_oauth(connector_id: str, body: OAuthStartRequest):
     """The provider's sign-in page for this connector's OAuth app."""
@@ -264,7 +295,11 @@ async def start_oauth(connector_id: str, body: OAuthStartRequest):
     return OAuthStartResponse(authorization_url=url)
 
 
-@router.post("/connectors/oauth/complete", response_model=OAuthCompleteResponse)
+@router.post(
+    "/connectors/oauth/complete",
+    dependencies=ADMIN,
+    response_model=OAuthCompleteResponse,
+)
 async def complete_oauth(body: OAuthCompleteRequest):
     """Exchange the code the provider sent back (state checked, single use)."""
     return await connectors.oauth_complete(body.state, body.code)
@@ -273,7 +308,10 @@ async def complete_oauth(body: OAuthCompleteRequest):
 @router.get(
     "/notebooks/{notebook_id}/connector-syncs", response_model=List[SyncResponse]
 )
-async def list_notebook_syncs(notebook_id: str):
+async def list_notebook_syncs(
+    notebook_id: str, principal: Principal = Depends(get_principal)
+):
+    await require_notebook_role(principal, notebook_id, NB_VIEWER)
     await Notebook.get(notebook_id)
     return [
         await _sync_response(row) for row in await connectors.list_syncs(notebook_id)
@@ -281,9 +319,12 @@ async def list_notebook_syncs(notebook_id: str):
 
 
 @router.post("/notebooks/{notebook_id}/connector-syncs", response_model=SyncResponse)
-async def create_notebook_sync(notebook_id: str, body: SyncCreate):
+async def create_notebook_sync(
+    notebook_id: str, body: SyncCreate, principal: Principal = Depends(require_admin)
+):
     """Add from a connector: import the selection now and, if asked, keep it
     in sync."""
+    await require_notebook_role(principal, notebook_id, NB_EDITOR)
     await Notebook.get(notebook_id)
     row = await connectors.create_sync(
         notebook_id,
@@ -293,15 +334,19 @@ async def create_notebook_sync(notebook_id: str, body: SyncCreate):
         auto_sync=body.auto_sync,
         interval_minutes=body.interval_minutes,
         max_items=body.max_items,
+        created_by=acting_user_id(principal),
     )
     command_id = await connectors.submit_sync(str(row["id"])) if body.run_now else None
     return await _sync_response(row, command_id)
 
 
 @router.put("/connector-syncs/{sync_id}", response_model=SyncResponse)
-async def update_notebook_sync(sync_id: str, body: SyncUpdate):
+async def update_notebook_sync(
+    sync_id: str, body: SyncUpdate, principal: Principal = Depends(require_admin)
+):
+    sid = await _sync_role(principal, sync_id, NB_EDITOR)
     row = await connectors.update_sync(
-        sync_id,
+        sid,
         name=body.name,
         selection=body.selection,
         auto_sync=body.auto_sync,
@@ -312,13 +357,17 @@ async def update_notebook_sync(sync_id: str, body: SyncUpdate):
 
 
 @router.post("/connector-syncs/{sync_id}/run", response_model=SyncRunResponse)
-async def run_notebook_sync(sync_id: str):
-    sync = await connectors.get_sync(sync_id)
+async def run_notebook_sync(
+    sync_id: str, principal: Principal = Depends(get_principal)
+):
+    sync = await connectors.get_sync(await _sync_role(principal, sync_id, NB_EDITOR))
     return SyncRunResponse(command_id=await connectors.submit_sync(str(sync["id"])))
 
 
 @router.delete("/connector-syncs/{sync_id}")
-async def delete_notebook_sync(sync_id: str):
+async def delete_notebook_sync(
+    sync_id: str, principal: Principal = Depends(get_principal)
+):
     """Stop syncing. Sources already added stay in the notebook."""
-    await connectors.delete_sync(sync_id)
+    await connectors.delete_sync(await _sync_role(principal, sync_id, NB_EDITOR))
     return {"message": "Sync deleted"}

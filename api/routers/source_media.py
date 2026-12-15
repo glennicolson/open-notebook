@@ -12,11 +12,12 @@ import mimetypes
 import os
 from typing import List, Optional
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import FileResponse
 from loguru import logger
 from pydantic import BaseModel
 
+from api.permissions import NB_VIEWER, Principal, get_principal, require_source_role
 from open_notebook.chat.media import (
     locate_segment,
     segment_for_offset,
@@ -105,9 +106,11 @@ async def get_source_timing(
     source_id: str,
     start: Optional[int] = Query(None, ge=0),
     end: Optional[int] = Query(None, ge=0),
+    principal: Principal = Depends(get_principal),
 ):
     """Timed transcript segments of an audio, video or YouTube source."""
     try:
+        await require_source_role(principal, source_id, NB_VIEWER)
         source = await _get_source(source_id)
         timing = await timing_for_source(str(source.id))
         response = SourceTimingResponse(source_id=str(source.id))
@@ -136,9 +139,12 @@ async def get_source_timing(
 
 
 @router.get("/sources/{source_id}/media")
-async def get_source_media(source_id: str):
+async def get_source_media(
+    source_id: str, principal: Principal = Depends(get_principal)
+):
     """Stream the original uploaded audio/video file (Range requests allowed)."""
     try:
+        await require_source_role(principal, source_id, NB_VIEWER)
         source = await _get_source(source_id)
         resolved = resolve_media_path(source.asset.file_path if source.asset else None)
         media_type = media_type_for(resolved)

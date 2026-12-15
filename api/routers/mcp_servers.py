@@ -3,13 +3,15 @@
 from datetime import datetime
 from typing import Any, Dict, List, Literal, Optional
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 
+from api.permissions import acting_user_id, require_admin
 from open_notebook.mcp_client import client
 from open_notebook.mcp_client import store as mcp_store
 
-router = APIRouter()
+# MCP servers and their tools are the instance's: admins only.
+router = APIRouter(dependencies=[Depends(require_admin)])
 
 
 def _iso(value: Any) -> Optional[str]:
@@ -111,8 +113,7 @@ async def list_mcp_servers():
 
 
 @router.post("/mcp-servers", response_model=McpServerResponse)
-async def create_mcp_server(body: McpServerCreate, request: Request):
-    value = getattr(request.state, "user_id", None)
+async def create_mcp_server(body: McpServerCreate):
     row = await mcp_store.create_server(
         body.name,
         body.transport,
@@ -120,7 +121,7 @@ async def create_mcp_server(body: McpServerCreate, request: Request):
         args=body.args,
         url=body.url,
         secrets=body.secrets,
-        created_by=str(value) if value else None,
+        created_by=acting_user_id(),
     )
     return _response(row)
 

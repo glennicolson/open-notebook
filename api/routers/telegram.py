@@ -2,12 +2,14 @@
 
 from typing import List, Literal, Optional
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 
 from api import telegram_bot
+from api.permissions import require_admin
 
-router = APIRouter()
+# The Telegram bot is the instance's: admins only.
+router = APIRouter(dependencies=[Depends(require_admin)])
 
 
 class TelegramSettingsResponse(BaseModel):

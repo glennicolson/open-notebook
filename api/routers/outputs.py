@@ -8,11 +8,21 @@ the code-run sandbox's status and image build.
 import os
 from typing import Any, Dict, List, Literal, Optional
 
-from fastapi import APIRouter, File, Form, Query, UploadFile
+from fastapi import APIRouter, Depends, File, Form, Query, UploadFile
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
 from api.command_service import CommandService
+from api.permissions import (
+    NB_EDITOR,
+    NB_VIEWER,
+    Principal,
+    acting_user_id,
+    get_principal,
+    require_admin,
+    require_artifact_role,
+    require_notebook_role,
+)
 from api.routers.artifacts import (
     ArtifactFile,
     ArtifactResponse,
@@ -91,9 +101,12 @@ def _version_response(
     response_model=List[ArtifactVersionResponse],
 )
 async def list_artifact_versions(
-    artifact_id: str, include_content: bool = Query(False)
+    artifact_id: str,
+    include_content: bool = Query(False),
+    principal: Principal = Depends(get_principal),
 ):
     """Every completed generation of the artifact, newest first."""
+    await require_artifact_role(principal, artifact_id, NB_VIEWER)
     artifact = await GeneratedArtifact.get(artifact_id)
     return [
         _version_response(v, artifact.version, include_content)
@@ -105,7 +118,10 @@ async def list_artifact_versions(
     "/artifacts/{artifact_id}/versions/{number}",
     response_model=ArtifactVersionResponse,
 )
-async def get_artifact_version(artifact_id: str, number: int):
+async def get_artifact_version(
+    artifact_id: str, number: int, principal: Principal = Depends(get_principal)
+):
+    await require_artifact_role(principal, artifact_id, NB_VIEWER)
     artifact = await GeneratedArtifact.get(artifact_id)
     version = await ArtifactVersion.get_number(str(artifact.id), number)
     if version is None:
@@ -116,8 +132,11 @@ async def get_artifact_version(artifact_id: str, number: int):
 @router.post(
     "/artifacts/{artifact_id}/revise", response_model=ArtifactResponse, status_code=202
 )
-async def revise_artifact(artifact_id: str, body: ReviseRequest):
+async def revise_artifact(
+    artifact_id: str, body: ReviseRequest, principal: Principal = Depends(get_principal)
+):
     """Make a new version from the current one, changed as the instruction says."""
+    await require_artifact_role(principal, artifact_id, NB_EDITOR)
     artifact = await GeneratedArtifact.get(artifact_id)
     if artifact.status in ("queued", "running"):
         raise InvalidInputError("This artifact is already being generated")
@@ -132,8 +151,11 @@ async def revise_artifact(artifact_id: str, body: ReviseRequest):
     "/artifacts/{artifact_id}/versions/{number}/restore",
     response_model=ArtifactResponse,
 )
-async def restore_artifact_version(artifact_id: str, number: int):
+async def restore_artifact_version(
+    artifact_id: str, number: int, principal: Principal = Depends(get_principal)
+):
     """Make an older version current again, as a new version on top."""
+    await require_artifact_role(principal, artifact_id, NB_EDITOR)
     from commands.artifact_commands import next_version_number, prune_old_versions
 
     artifact = await GeneratedArtifact.get(artifact_id)
@@ -156,6 +178,7 @@ async def restore_artifact_version(artifact_id: str, number: int):
         instructions=old.instructions,
         restored_from=old.number,
         model_id=old.model_id,
+        created_by=acting_user_id(principal),
     ).save()
     await prune_old_versions(str(artifact.id))
     artifact.content = old.content
@@ -177,8 +200,10 @@ async def get_artifact_file(
     name: str,
     version: Optional[int] = Query(None, description="Defaults to the current one"),
     download: bool = Query(False),
+    principal: Principal = Depends(get_principal),
 ):
     """A file an output produced (image, page, video, edited document)."""
+    await require_artifact_role(principal, artifact_id, NB_VIEWER)
     artifact = await GeneratedArtifact.get(artifact_id)
     files = artifact.files
     if version is not None and version != artifact.version:
@@ -221,12 +246,14 @@ async def generate_from_upload(
     file: UploadFile = File(...),
     title: Optional[str] = Form(None, max_length=200),
     model_id: Optional[str] = Form(None),
+    principal: Principal = Depends(get_principal),
 ):
     """Data analysis or a file edit on a file the user uploads now.
 
     The upload is kept with the artifact; the edited copy is a new file, and
     the upload itself is never changed.
     """
+    await require_notebook_role(principal, notebook_id, NB_EDITOR)
     notebook = await Notebook.get(notebook_id)
     artifact_type = await _resolve_type(type_id)
     if artifact_type.renderer not in FILE_RENDERERS:
@@ -255,6 +282,7 @@ async def generate_from_upload(
         source_ids=[],
         instructions=instructions.strip(),
         model_id=model_id or None,
+        created_by=acting_user_id(principal),
     )
     await artifact.save()
     record = artifact_files.write_file(
@@ -293,7 +321,11 @@ async def get_output_settings():
     return _settings_response(await load_output_settings())
 
 
-@router.put("/outputs/settings", response_model=OutputSettingsResponse)
+@router.put(
+    "/outputs/settings",
+    response_model=OutputSettingsResponse,
+    dependencies=[Depends(require_admin)],
+)
 async def update_output_settings(body: OutputSettingsUpdate):
     settings = await load_output_settings()
     for key, value in body.model_dump(exclude_unset=True).items():
@@ -364,7 +396,11 @@ async def get_sandbox_status():
     )
 
 
-@router.post("/outputs/sandbox/build", response_model=SandboxStatusResponse)
+@router.post(
+    "/outputs/sandbox/build",
+    response_model=SandboxStatusResponse,
+    dependencies=[Depends(require_admin)],
+)
 async def build_sandbox():
     """Build the sandbox image in the background (python:3.12-slim + pip wheels)."""
     from open_notebook.sandbox import DockerClient

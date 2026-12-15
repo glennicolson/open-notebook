@@ -21,6 +21,7 @@ from open_notebook.exceptions import (
     ConfigurationError,
     InvalidInputError,
     NotFoundError,
+    PermissionDeniedError,
 )
 
 MAX_TOOL_OUTPUT_CHARS = 12_000
@@ -95,6 +96,37 @@ class AgentTool:
             except Exception:
                 pass
         return f"{self.label}: {json.dumps(args, default=str)[:400]}"
+
+
+# --- the caller's permissions (ADR-029) ---------------------------------------------
+#
+# Tools run inside the request that started the turn, so the API's permission
+# helpers check them as that request's caller (api/permissions.caller). Library
+# searches are cut to the caller's notebooks by open_notebook.access.
+
+
+async def _require_role(kind: str, record: str, needed: str) -> None:
+    from api import permissions
+
+    check = {
+        "notebook": permissions.require_notebook_role,
+        "source": permissions.require_source_role,
+    }[kind]
+    await check(None, record, needed)  # type: ignore[arg-type]
+
+
+def _require_admin_caller(what: str) -> None:
+    """The instance's email account and calendar are the admin's to use."""
+    from api.permissions import caller
+
+    if not caller(None).is_admin:
+        raise PermissionDeniedError(f"Only an admin's agent can {what}.")
+
+
+async def _set_owner(record_id: str) -> None:
+    from api.permissions import set_owner
+
+    await set_owner(record_id, None)  # type: ignore[arg-type]
 
 
 def tool_name(*parts: str) -> str:
@@ -181,6 +213,7 @@ async def read_source(ctx: ToolContext, args: Dict[str, Any]) -> str:
         raise InvalidInputError("source_id must look like source:<id>")
     if not await _in_scope(ctx, source_id, "reference"):
         raise NotFoundError("That source is not in this agent's notebooks")
+    await _require_role("source", source_id, "viewer")
     source = await Source.get(source_id)
     text = source.full_text or ""
     start = args["offset"]
@@ -284,9 +317,11 @@ async def create_note(ctx: ToolContext, args: Dict[str, Any]) -> str:
     from open_notebook.domain.notebook import Note
 
     notebook_id = _target_notebook(ctx, args.get("notebook_id"))
+    await _require_role("notebook", notebook_id, "editor")
     note = Note(title=args["title"].strip(), content=args["content"], note_type="ai")
     await note.save()
     await note.add_to_notebook(notebook_id)
+    await _set_owner(str(note.id))
     ctx.attachments.append(
         {
             "kind": "note",
@@ -387,6 +422,7 @@ async def send_email_tool(ctx: ToolContext, args: Dict[str, Any]) -> str:
     from open_notebook.integrations.email import send_email
     from open_notebook.observability.context import usage_scope
 
+    _require_admin_caller("send email")
     with usage_scope(feature="agent", notebook_id=ctx.notebook_id):
         result = await send_email(args["to"], args["subject"], args["body"])
     return f"Sent to {', '.join(result['recipients'])}."
@@ -417,6 +453,7 @@ async def calendar_ics(ctx: ToolContext, args: Dict[str, Any]) -> str:
 async def add_to_calendar(ctx: ToolContext, args: Dict[str, Any]) -> str:
     from open_notebook.integrations.calendar import build_ics, caldav_create_event
 
+    _require_admin_caller("add events to the calendar")
     event = build_ics(
         args["title"],
         args["start"],

@@ -4,21 +4,64 @@ import asyncio
 from datetime import datetime
 from typing import Any, Dict, List, Literal, Optional
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 
+from api.permissions import (
+    NB_EDITOR,
+    NB_VIEWER,
+    Principal,
+    accessible_notebook_ids,
+    acting_user_id,
+    caller,
+    can_see_chat_session,
+    get_principal,
+    notebook_access,
+    require_notebook_role,
+)
 from open_notebook.database.repository import ensure_record_id
 from open_notebook.domain.notebook import Notebook
-from open_notebook.exceptions import InvalidInputError
+from open_notebook.exceptions import (
+    InvalidInputError,
+    NotFoundError,
+    PermissionDeniedError,
+)
 from open_notebook.research import schedules, service
 
 router = APIRouter()
 
 
-def created_by(request: Request) -> Optional[str]:
-    """The signed-in user's record id once accounts exist (else None)."""
-    value = getattr(request.state, "user_id", None)
-    return str(value) if value else None
+def _mine(principal: Principal, row: Dict[str, Any]) -> bool:
+    """Research runs and schedules are personal, like chats: their author's
+    (admins also see those made before accounts)."""
+    owner = row.get("created_by")
+    return can_see_chat_session(principal, str(owner) if owner else None)
+
+
+async def _run_for(principal: Principal, run_id: str, needed: str) -> Dict[str, Any]:
+    run = await service.get_run(run_id)
+    if not _mine(principal, run):
+        raise NotFoundError("Research run not found")
+    await require_notebook_role(principal, str(run["notebook"]), needed)
+    return run
+
+
+async def _schedule_for(
+    principal: Principal, schedule_id: str, needed: str = NB_EDITOR
+) -> Dict[str, Any]:
+    row = await schedules.get_schedule(schedule_id)
+    if not (_mine(principal, row) or caller(principal).is_admin):
+        raise NotFoundError("Schedule not found")
+    await require_notebook_role(principal, str(row["notebook"]), needed)
+    return row
+
+
+def _check_delivery(principal: Principal, body: "ScheduleBody") -> None:
+    """Email leaves the app: only admins may send research results by email."""
+    if body.deliver and body.deliver.email_to and not caller(principal).is_admin:
+        raise PermissionDeniedError(
+            "Only an admin can have research results sent by email."
+        )
 
 
 def _iso(value: Any) -> Optional[str]:
@@ -121,14 +164,18 @@ async def _submit(command_name: str, args: Dict[str, Any]) -> Optional[str]:
 
 
 @router.post("/notebooks/{notebook_id}/research", response_model=ResearchRunResponse)
-async def start_research(notebook_id: str, body: ResearchStart, request: Request):
+async def start_research(
+    notebook_id: str,
+    body: ResearchStart,
+    principal: Principal = notebook_access(NB_EDITOR),
+):
     """Start a deep research run in the background."""
     await Notebook.get(notebook_id)
     run = await service.create_run(
         notebook_id,
         body.question,
         body.config.model_dump(),
-        created_by=created_by(request),
+        created_by=acting_user_id(principal),
     )
     run_id = str(run["id"])
     try:
@@ -146,23 +193,31 @@ async def start_research(notebook_id: str, body: ResearchStart, request: Request
 @router.get(
     "/notebooks/{notebook_id}/research", response_model=List[ResearchRunResponse]
 )
-async def list_research(notebook_id: str):
+async def list_research(
+    notebook_id: str, principal: Principal = notebook_access(NB_VIEWER)
+):
     await Notebook.get(notebook_id)
-    return [_run_response(r, full=False) for r in await service.list_runs(notebook_id)]
+    return [
+        _run_response(r, full=False)
+        for r in await service.list_runs(notebook_id)
+        if _mine(principal, r)
+    ]
 
 
 @router.get("/research/runs/{run_id}", response_model=ResearchRunResponse)
-async def get_research(run_id: str):
-    return _run_response(await service.get_run(run_id), full=True)
+async def get_research(run_id: str, principal: Principal = Depends(get_principal)):
+    return _run_response(await _run_for(principal, run_id, NB_VIEWER), full=True)
 
 
 @router.post("/research/runs/{run_id}/cancel", response_model=ResearchRunResponse)
-async def cancel_research(run_id: str):
+async def cancel_research(run_id: str, principal: Principal = Depends(get_principal)):
+    await _run_for(principal, run_id, NB_VIEWER)
     return _run_response(await service.request_cancel(run_id), full=True)
 
 
 @router.delete("/research/runs/{run_id}")
-async def delete_research(run_id: str):
+async def delete_research(run_id: str, principal: Principal = Depends(get_principal)):
+    await _run_for(principal, run_id, NB_VIEWER)
     await service.delete_run(run_id)
     return {"message": "Research deleted"}
 
@@ -177,8 +232,11 @@ class AddPagesResponse(BaseModel):
 
 
 @router.post("/research/runs/{run_id}/add-sources", response_model=AddPagesResponse)
-async def add_research_pages(run_id: str, body: AddPagesRequest):
+async def add_research_pages(
+    run_id: str, body: AddPagesRequest, principal: Principal = Depends(get_principal)
+):
     """Add chosen pages of a run as sources (public addresses only)."""
+    await _run_for(principal, run_id, NB_EDITOR)
     return AddPagesResponse(**await service.add_pages_as_sources(run_id, body.urls))
 
 
@@ -260,43 +318,72 @@ def _schedule_data(body: ScheduleBody) -> Dict[str, Any]:
 
 
 @router.get("/research/schedules", response_model=List[ScheduleResponse])
-async def list_research_schedules(notebook_id: Optional[str] = None):
+async def list_research_schedules(
+    notebook_id: Optional[str] = None, principal: Principal = Depends(get_principal)
+):
+    if notebook_id:
+        await require_notebook_role(principal, notebook_id, NB_VIEWER)
+    readable = await accessible_notebook_ids(principal)
     return [
-        await _schedule_response(r) for r in await schedules.list_schedules(notebook_id)
+        await _schedule_response(r)
+        for r in await schedules.list_schedules(notebook_id)
+        if (readable is None or str(r["notebook"]) in readable)
+        and (_mine(principal, r) or caller(principal).is_admin)
     ]
 
 
 @router.post("/research/schedules", response_model=ScheduleResponse)
-async def create_research_schedule(body: ScheduleBody, request: Request):
+async def create_research_schedule(
+    body: ScheduleBody, principal: Principal = Depends(get_principal)
+):
     if not body.spec:
         raise InvalidInputError("Choose when the research runs")
+    if not body.notebook_id:
+        raise InvalidInputError("Choose the notebook the research runs in")
+    await require_notebook_role(principal, body.notebook_id, NB_EDITOR)
+    _check_delivery(principal, body)
     row = await schedules.save_schedule(
-        _schedule_data(body), created_by=created_by(request)
+        _schedule_data(body), created_by=acting_user_id(principal)
     )
     return await _schedule_response(row)
 
 
 @router.get("/research/schedules/{schedule_id}", response_model=ScheduleResponse)
-async def get_research_schedule(schedule_id: str):
-    return await _schedule_response(await schedules.get_schedule(schedule_id))
+async def get_research_schedule(
+    schedule_id: str, principal: Principal = Depends(get_principal)
+):
+    return await _schedule_response(
+        await _schedule_for(principal, schedule_id, NB_VIEWER)
+    )
 
 
 @router.put("/research/schedules/{schedule_id}", response_model=ScheduleResponse)
-async def update_research_schedule(schedule_id: str, body: ScheduleBody):
+async def update_research_schedule(
+    schedule_id: str, body: ScheduleBody, principal: Principal = Depends(get_principal)
+):
+    await _schedule_for(principal, schedule_id)
+    if body.notebook_id:
+        await require_notebook_role(principal, body.notebook_id, NB_EDITOR)
+    _check_delivery(principal, body)
     row = await schedules.save_schedule(_schedule_data(body), schedule_id=schedule_id)
     return await _schedule_response(row)
 
 
 @router.delete("/research/schedules/{schedule_id}")
-async def delete_research_schedule(schedule_id: str):
+async def delete_research_schedule(
+    schedule_id: str, principal: Principal = Depends(get_principal)
+):
+    await _schedule_for(principal, schedule_id)
     await schedules.delete_schedule(schedule_id)
     return {"message": "Schedule deleted"}
 
 
 @router.post("/research/schedules/{schedule_id}/run")
-async def run_research_schedule_now(schedule_id: str):
+async def run_research_schedule_now(
+    schedule_id: str, principal: Principal = Depends(get_principal)
+):
     """Run now ("Run now" ignores the enabled switch)."""
-    await schedules.get_schedule(schedule_id)
+    await _schedule_for(principal, schedule_id)
     command_id = await _submit(
         "run_scheduled_research", {"schedule_id": schedule_id, "trigger": "manual"}
     )

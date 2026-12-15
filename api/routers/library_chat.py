@@ -14,6 +14,7 @@ from pydantic import BaseModel, Field
 from api.permissions import (
     Principal,
     accessible_notebook_ids,
+    acting_user_id,
     caller,
     can_see_chat_session,
     get_principal,
@@ -317,6 +318,7 @@ async def execute_library_chat_stream(
         options=request.options,
         explicit_model=model_override,
         library=True,
+        user=acting_user_id(),
     )
     prepared.context = _for_model(context)
     execute = ExecuteChatRequest(
