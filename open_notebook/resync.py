@@ -195,9 +195,7 @@ async def apply_new_text(
         "last_checked_at": _now(),
         "check_status": "updated",
     }
-    segments = clean_transcript_segments(
-        (metadata or {}).get("transcript_segments")
-    )
+    segments = clean_transcript_segments((metadata or {}).get("transcript_segments"))
     if segments:
         values["transcript_segments"] = segments
     await repo_query(
