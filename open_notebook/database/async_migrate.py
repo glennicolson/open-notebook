@@ -160,6 +160,10 @@ class AsyncMigrationManager:
             AsyncMigration.from_file("open_notebook/database/migrations/56.surrealql"),
             # permission sweep: usage events per user
             AsyncMigration.from_file("open_notebook/database/migrations/57.surrealql"),
+            # collab batch: comments and co-editing, gallery and folders, usage
+            AsyncMigration.from_file("open_notebook/database/migrations/58.surrealql"),
+            AsyncMigration.from_file("open_notebook/database/migrations/59.surrealql"),
+            AsyncMigration.from_file("open_notebook/database/migrations/60.surrealql"),
         ]
         self.down_migrations = [
             AsyncMigration.from_file(
@@ -336,6 +340,16 @@ class AsyncMigrationManager:
             ),
             AsyncMigration.from_file(
                 "open_notebook/database/migrations/57_down.surrealql"
+            ),
+            # collab batch: comments and co-editing, gallery and folders, usage
+            AsyncMigration.from_file(
+                "open_notebook/database/migrations/58_down.surrealql"
+            ),
+            AsyncMigration.from_file(
+                "open_notebook/database/migrations/59_down.surrealql"
+            ),
+            AsyncMigration.from_file(
+                "open_notebook/database/migrations/60_down.surrealql"
             ),
         ]
         self.runner = AsyncMigrationRunner(

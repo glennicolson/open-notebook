@@ -1,0 +1,5 @@
+REMOVE EVENT IF EXISTS note_collab_cleanup ON TABLE note;
+REMOVE EVENT IF EXISTS comment_cleanup ON TABLE notebook;
+REMOVE TABLE IF EXISTS note_collab;
+REMOVE TABLE IF EXISTS notification;
+REMOVE TABLE IF EXISTS comment;

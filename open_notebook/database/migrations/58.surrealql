@@ -1,0 +1,60 @@
+-- Migration 58: comments, notifications and collaborative note editing
+--
+-- comment: a comment on a note, a source passage, a Studio artifact or a chat
+-- answer, in one notebook. A root comment opens a thread (parent NONE); a
+-- reply points at its root. `anchor` holds the quoted passage of a source
+-- (quote, prefix, suffix, start, end). `mentions` are user record ids.
+-- created_by is the author's user record id (NONE without accounts).
+-- notification: one row per person to tell (mentioned, or replied to).
+-- note_collab: the merged Yjs document of a note being co-edited (ADR-043),
+-- kept apart from the note so reading a note stays small.
+-- Deleting a notebook deletes its comments and their notifications.
+
+DEFINE TABLE IF NOT EXISTS comment SCHEMAFULL;
+DEFINE FIELD IF NOT EXISTS notebook ON comment TYPE record<notebook>;
+DEFINE FIELD IF NOT EXISTS target_kind ON comment TYPE string ASSERT $value IN ["note", "source", "artifact", "chat_message"];
+DEFINE FIELD IF NOT EXISTS target_id ON comment TYPE string;
+DEFINE FIELD IF NOT EXISTS anchor ON comment FLEXIBLE TYPE option<object>;
+DEFINE FIELD IF NOT EXISTS parent ON comment TYPE option<record<comment>>;
+DEFINE FIELD IF NOT EXISTS body ON comment TYPE string;
+DEFINE FIELD IF NOT EXISTS mentions ON comment TYPE array<string> DEFAULT [];
+DEFINE FIELD IF NOT EXISTS created_by ON comment TYPE option<string>;
+DEFINE FIELD IF NOT EXISTS author_name ON comment TYPE string DEFAULT "";
+DEFINE FIELD IF NOT EXISTS resolved ON comment TYPE bool DEFAULT false;
+DEFINE FIELD IF NOT EXISTS resolved_by ON comment TYPE option<string>;
+DEFINE FIELD IF NOT EXISTS resolved_at ON comment TYPE option<datetime>;
+DEFINE FIELD IF NOT EXISTS edited_at ON comment TYPE option<datetime>;
+DEFINE FIELD IF NOT EXISTS created ON comment TYPE datetime DEFAULT time::now();
+DEFINE FIELD IF NOT EXISTS updated ON comment TYPE datetime DEFAULT time::now();
+DEFINE INDEX IF NOT EXISTS idx_comment_notebook ON comment FIELDS notebook;
+DEFINE INDEX IF NOT EXISTS idx_comment_target ON comment FIELDS target_kind, target_id;
+DEFINE INDEX IF NOT EXISTS idx_comment_parent ON comment FIELDS parent;
+
+DEFINE TABLE IF NOT EXISTS notification SCHEMAFULL;
+DEFINE FIELD IF NOT EXISTS user ON notification TYPE string;
+DEFINE FIELD IF NOT EXISTS kind ON notification TYPE string ASSERT $value IN ["mention", "reply"];
+DEFINE FIELD IF NOT EXISTS comment ON notification TYPE option<record<comment>>;
+DEFINE FIELD IF NOT EXISTS notebook ON notification TYPE option<record<notebook>>;
+DEFINE FIELD IF NOT EXISTS target_kind ON notification TYPE option<string>;
+DEFINE FIELD IF NOT EXISTS target_id ON notification TYPE option<string>;
+DEFINE FIELD IF NOT EXISTS actor ON notification TYPE option<string>;
+DEFINE FIELD IF NOT EXISTS actor_name ON notification TYPE string DEFAULT "";
+DEFINE FIELD IF NOT EXISTS excerpt ON notification TYPE string DEFAULT "";
+DEFINE FIELD IF NOT EXISTS read ON notification TYPE bool DEFAULT false;
+DEFINE FIELD IF NOT EXISTS created ON notification TYPE datetime DEFAULT time::now();
+DEFINE INDEX IF NOT EXISTS idx_notification_user ON notification FIELDS user, read;
+
+DEFINE TABLE IF NOT EXISTS note_collab SCHEMAFULL;
+DEFINE FIELD IF NOT EXISTS note ON note_collab TYPE record<note>;
+DEFINE FIELD IF NOT EXISTS state ON note_collab TYPE string;
+DEFINE FIELD IF NOT EXISTS updated_by ON note_collab TYPE option<string>;
+DEFINE FIELD IF NOT EXISTS updated ON note_collab TYPE datetime DEFAULT time::now();
+DEFINE INDEX IF NOT EXISTS idx_note_collab_note ON note_collab FIELDS note UNIQUE;
+
+DEFINE EVENT IF NOT EXISTS comment_cleanup ON TABLE notebook WHEN $event = "DELETE" THEN {
+    DELETE notification WHERE notebook = $before.id;
+    DELETE comment WHERE notebook = $before.id;
+};
+DEFINE EVENT IF NOT EXISTS note_collab_cleanup ON TABLE note WHEN $event = "DELETE" THEN (
+    DELETE note_collab WHERE note = $before.id
+);

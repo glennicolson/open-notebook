@@ -1,0 +1,45 @@
+-- Migration 60: usage of shared items, and who jobs and the bot act for (ADR-045)
+--
+-- share_view_day: how often a share link, a chat widget or a gallery entry
+-- was opened, counted per day. Nothing about the visitor is stored (no
+-- address, no browser, no cookie): only the count.
+-- notebook_visit: who opened a notebook shared with them, and when (user
+-- record id and name only), for the notebook's owner.
+-- telegram_user_link: which account each allow-listed Telegram user id acts
+-- as. The bot answers nobody it cannot map to an account.
+-- created_by on watchers (feeds), briefings and schedules: scheduled jobs run
+-- as the person who made them. Rows without one run as an admin.
+
+DEFINE TABLE IF NOT EXISTS share_view_day SCHEMAFULL;
+DEFINE FIELD IF NOT EXISTS kind ON share_view_day TYPE string ASSERT $value IN ["share_link", "widget", "gallery"];
+DEFINE FIELD IF NOT EXISTS target ON share_view_day TYPE string;
+DEFINE FIELD IF NOT EXISTS notebook ON share_view_day TYPE option<record<notebook>>;
+DEFINE FIELD IF NOT EXISTS day ON share_view_day TYPE string;
+DEFINE FIELD IF NOT EXISTS views ON share_view_day TYPE int DEFAULT 0;
+DEFINE INDEX IF NOT EXISTS idx_share_view_day_key ON share_view_day FIELDS kind, target, day UNIQUE;
+DEFINE INDEX IF NOT EXISTS idx_share_view_day_notebook ON share_view_day FIELDS notebook;
+
+DEFINE TABLE IF NOT EXISTS notebook_visit SCHEMAFULL;
+DEFINE FIELD IF NOT EXISTS notebook ON notebook_visit TYPE record<notebook>;
+DEFINE FIELD IF NOT EXISTS user ON notebook_visit TYPE string;
+DEFINE FIELD IF NOT EXISTS user_name ON notebook_visit TYPE string DEFAULT "";
+DEFINE FIELD IF NOT EXISTS visits ON notebook_visit TYPE int DEFAULT 0;
+DEFINE FIELD IF NOT EXISTS first_at ON notebook_visit TYPE datetime DEFAULT time::now();
+DEFINE FIELD IF NOT EXISTS last_at ON notebook_visit TYPE datetime DEFAULT time::now();
+DEFINE INDEX IF NOT EXISTS idx_notebook_visit_pair ON notebook_visit FIELDS notebook, user UNIQUE;
+
+DEFINE EVENT IF NOT EXISTS usage_analytics_cleanup ON TABLE notebook WHEN $event = "DELETE" THEN {
+    DELETE share_view_day WHERE notebook = $before.id;
+    DELETE notebook_visit WHERE notebook = $before.id;
+};
+
+DEFINE TABLE IF NOT EXISTS telegram_user_link SCHEMAFULL;
+DEFINE FIELD IF NOT EXISTS telegram_id ON telegram_user_link TYPE int;
+DEFINE FIELD IF NOT EXISTS user ON telegram_user_link TYPE record<user>;
+DEFINE FIELD IF NOT EXISTS created_by ON telegram_user_link TYPE option<string>;
+DEFINE FIELD IF NOT EXISTS created ON telegram_user_link TYPE datetime DEFAULT time::now();
+DEFINE INDEX IF NOT EXISTS idx_telegram_user_link_id ON telegram_user_link FIELDS telegram_id UNIQUE;
+
+DEFINE FIELD IF NOT EXISTS created_by ON watcher TYPE option<string>;
+DEFINE FIELD IF NOT EXISTS created_by ON briefing TYPE option<string>;
+DEFINE FIELD IF NOT EXISTS created_by ON schedule TYPE option<string>;

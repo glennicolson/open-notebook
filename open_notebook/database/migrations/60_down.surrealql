@@ -1,0 +1,7 @@
+REMOVE FIELD IF EXISTS created_by ON schedule;
+REMOVE FIELD IF EXISTS created_by ON briefing;
+REMOVE FIELD IF EXISTS created_by ON watcher;
+REMOVE TABLE IF EXISTS telegram_user_link;
+REMOVE EVENT IF EXISTS usage_analytics_cleanup ON TABLE notebook;
+REMOVE TABLE IF EXISTS notebook_visit;
+REMOVE TABLE IF EXISTS share_view_day;

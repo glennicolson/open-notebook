@@ -1,6 +1,7 @@
 import type { TranslationShape } from '../en-US';
 import { voice } from './voice';
 import { accounts } from './accounts';
+import { collab } from './collab';
 
 export const esES = {
   common: {
@@ -2811,4 +2812,5 @@ export const esES = {
     },
   },
   accounts,
+  collab,
 } satisfies TranslationShape;

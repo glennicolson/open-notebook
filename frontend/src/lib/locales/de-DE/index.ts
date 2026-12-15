@@ -1,6 +1,7 @@
 import type { TranslationShape } from '../en-US';
 import { voice } from './voice';
 import { accounts } from './accounts';
+import { collab } from './collab';
 
 // German locale.
 // Translate values only; do not change keys, placeholders or structure.
@@ -2813,4 +2814,5 @@ export const deDE = {
     },
   },
   accounts,
+  collab,
 } satisfies TranslationShape;

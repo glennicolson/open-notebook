@@ -1,5 +1,6 @@
 import { voice } from './voice';
 import { accounts } from './accounts';
+import { collab } from './collab';
 
 export const enUS = {
   common: {
@@ -2819,6 +2820,7 @@ export const enUS = {
     },
   },
   accounts,
+  collab,
 }
 
 // Compile-time shape of the en-US translations. Every other locale must

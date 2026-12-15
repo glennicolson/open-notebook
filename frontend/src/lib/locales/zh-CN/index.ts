@@ -1,6 +1,7 @@
 import type { TranslationShape } from '../en-US';
 import { voice } from './voice';
 import { accounts } from './accounts';
+import { collab } from './collab';
 
 export const zhCN = {
   common: {
@@ -2810,4 +2811,5 @@ export const zhCN = {
     },
   },
   accounts,
+  collab,
 } satisfies TranslationShape;

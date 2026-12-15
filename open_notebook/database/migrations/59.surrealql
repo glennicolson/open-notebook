@@ -1,0 +1,70 @@
+-- Migration 59: featured notebooks, the gallery, copies, nested folders and
+-- library items published to the instance (ADR-044)
+--
+-- notebook.featured: the owner shows the notebook to everyone on the
+-- instance (read-only to others). copied_from: the notebook a copy was made
+-- from (duplicate, or "copy to my notebooks" from the gallery).
+-- gallery_entry: a notebook published to the public gallery page, opened
+-- through its own share link. Admins pin, hide and order entries.
+-- gallery_settings: the single record (gallery_settings:main); the public
+-- gallery page is off until an admin turns it on.
+-- collection.parent: folders (collections) nest.
+-- visibility on agents, transformations, artifact types and podcast
+-- profiles: "private" (its creator only) or "instance" (everyone may use or
+-- copy it; only its creator, or an admin, edits it). Rows from before this
+-- migration stay "instance", as everyone already used them.
+
+DEFINE FIELD IF NOT EXISTS featured ON notebook TYPE bool DEFAULT false;
+DEFINE FIELD IF NOT EXISTS featured_at ON notebook TYPE option<datetime>;
+DEFINE FIELD IF NOT EXISTS featured_by ON notebook TYPE option<string>;
+DEFINE FIELD IF NOT EXISTS copied_from ON notebook TYPE option<string>;
+DEFINE INDEX IF NOT EXISTS idx_notebook_featured ON notebook FIELDS featured;
+
+DEFINE TABLE IF NOT EXISTS gallery_entry SCHEMAFULL;
+DEFINE FIELD IF NOT EXISTS notebook ON gallery_entry TYPE record<notebook>;
+DEFINE FIELD IF NOT EXISTS share_link ON gallery_entry TYPE option<record<share_link>>;
+DEFINE FIELD IF NOT EXISTS token ON gallery_entry TYPE option<string>;
+DEFINE FIELD IF NOT EXISTS title ON gallery_entry TYPE string DEFAULT "";
+DEFINE FIELD IF NOT EXISTS summary ON gallery_entry TYPE string DEFAULT "";
+DEFINE FIELD IF NOT EXISTS pinned ON gallery_entry TYPE bool DEFAULT false;
+DEFINE FIELD IF NOT EXISTS hidden ON gallery_entry TYPE bool DEFAULT false;
+DEFINE FIELD IF NOT EXISTS position ON gallery_entry TYPE int DEFAULT 0;
+DEFINE FIELD IF NOT EXISTS created_by ON gallery_entry TYPE option<string>;
+DEFINE FIELD IF NOT EXISTS created ON gallery_entry TYPE datetime DEFAULT time::now();
+DEFINE FIELD IF NOT EXISTS updated ON gallery_entry TYPE datetime DEFAULT time::now();
+DEFINE INDEX IF NOT EXISTS idx_gallery_entry_notebook ON gallery_entry FIELDS notebook UNIQUE;
+
+DEFINE TABLE IF NOT EXISTS gallery_settings SCHEMAFULL;
+DEFINE FIELD IF NOT EXISTS public_enabled ON gallery_settings TYPE bool DEFAULT false;
+DEFINE FIELD IF NOT EXISTS title ON gallery_settings TYPE string DEFAULT "";
+DEFINE FIELD IF NOT EXISTS updated ON gallery_settings TYPE datetime DEFAULT time::now();
+
+DEFINE EVENT IF NOT EXISTS gallery_entry_cleanup ON TABLE notebook WHEN $event = "DELETE" THEN (
+    DELETE gallery_entry WHERE notebook = $before.id
+);
+
+DEFINE FIELD IF NOT EXISTS parent ON collection TYPE option<record<collection>>;
+DEFINE FIELD IF NOT EXISTS position ON collection TYPE int DEFAULT 0;
+DEFINE FIELD IF NOT EXISTS created_by ON collection TYPE option<string>;
+DEFINE INDEX IF NOT EXISTS idx_collection_parent ON collection FIELDS parent;
+
+DEFINE FIELD IF NOT EXISTS visibility ON agent TYPE string DEFAULT "instance" ASSERT $value IN ["private", "instance"];
+DEFINE FIELD IF NOT EXISTS copied_from ON agent TYPE option<string>;
+DEFINE FIELD IF NOT EXISTS created_by ON transformation TYPE option<string>;
+DEFINE FIELD IF NOT EXISTS visibility ON transformation TYPE string DEFAULT "instance" ASSERT $value IN ["private", "instance"];
+DEFINE FIELD IF NOT EXISTS copied_from ON transformation TYPE option<string>;
+DEFINE FIELD IF NOT EXISTS created_by ON artifact_type TYPE option<string>;
+DEFINE FIELD IF NOT EXISTS visibility ON artifact_type TYPE string DEFAULT "instance" ASSERT $value IN ["private", "instance"];
+DEFINE FIELD IF NOT EXISTS copied_from ON artifact_type TYPE option<string>;
+DEFINE FIELD IF NOT EXISTS created_by ON episode_profile TYPE option<string>;
+DEFINE FIELD IF NOT EXISTS visibility ON episode_profile TYPE string DEFAULT "instance" ASSERT $value IN ["private", "instance"];
+DEFINE FIELD IF NOT EXISTS copied_from ON episode_profile TYPE option<string>;
+DEFINE FIELD IF NOT EXISTS created_by ON speaker_profile TYPE option<string>;
+DEFINE FIELD IF NOT EXISTS visibility ON speaker_profile TYPE string DEFAULT "instance" ASSERT $value IN ["private", "instance"];
+DEFINE FIELD IF NOT EXISTS copied_from ON speaker_profile TYPE option<string>;
+
+UPDATE agent SET visibility = "instance" WHERE visibility = NONE;
+UPDATE transformation SET visibility = "instance" WHERE visibility = NONE;
+UPDATE artifact_type SET visibility = "instance" WHERE visibility = NONE;
+UPDATE episode_profile SET visibility = "instance" WHERE visibility = NONE;
+UPDATE speaker_profile SET visibility = "instance" WHERE visibility = NONE;
