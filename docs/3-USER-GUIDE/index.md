@@ -31,6 +31,8 @@ What each feature needs:
 | [Adding Sources](adding-sources.md) | The Add Source wizard, file types, processing status, failures |
 | [Discover Sources](discover-sources.md) | Searching the web and academic catalogs for sources, SearXNG setup, research reports |
 | [Feeds and Briefings](feeds-and-briefings.md) | RSS, folder and Zotero feeds that add sources on their own, scheduled briefings |
+| [Connectors](connectors.md) | Google Drive, Notion, GitHub, GitLab, Confluence, Paperless-ngx, Obsidian, Dropbox and OneDrive: setup step by step, syncing |
+| [More Ways to Add Sources](more-ways-to-add-sources.md) | Website crawl, rich paste, folders, images and Kindle books, checking sources for updates, Google Takeout import |
 | [Content Processing Engines](content-processing-engines.md) | How files and URLs are extracted (Docling, Firecrawl, Jina, Crawl4AI, OCR) |
 | [Transformations](transformations.md) | Generating insights from sources, built-in and custom transformations |
 | [Chat Effectively](chat-effectively.md) | Notebook chat, context levels, sessions, model choice, source chat |

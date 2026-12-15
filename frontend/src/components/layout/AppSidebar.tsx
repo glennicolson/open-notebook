@@ -46,6 +46,7 @@ import {
   GraduationCap,
   Shapes,
   MessagesSquare,
+  Plug,
 } from 'lucide-react'
 
 const getNavigation = (t: TFunction) => [
@@ -77,6 +78,7 @@ const getNavigation = (t: TFunction) => [
       { name: t('navigation.transformations'), href: '/transformations', icon: Shuffle, iconClass: undefined },
       { name: t('artifacts.typesNav'), href: '/artifact-types', icon: Shapes, iconClass: undefined },
       { name: t('navigation.settings'), href: '/settings', icon: Settings, iconClass: undefined },
+      { name: t('sourcesBatch.navLabel'), href: '/settings/connectors', icon: Plug, iconClass: undefined },
       { name: t('usage.navLabel'), href: '/usage', icon: Activity, iconClass: undefined },
       { name: t('privacy.navLabel'), href: '/privacy', icon: ShieldCheck, iconClass: undefined },
       { name: t('navigation.advanced'), href: '/advanced', icon: Wrench, iconClass: undefined },

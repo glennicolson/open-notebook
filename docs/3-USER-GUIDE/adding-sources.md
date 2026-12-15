@@ -38,9 +38,10 @@ Click **Done**. You can click **Done** on any step to submit with the current ch
 | Kind | Extensions |
 |------|------------|
 | Documents | PDF, DOC, DOCX, PPT, PPTX, XLS, XLSX, ODT, ODS, ODP, EPUB, TXT, MD, HTML, HTM |
+| Kindle books (DRM-free) | MOBI, AZW, AZW3 |
 | Audio | MP3, WAV, M4A, AAC |
 | Video | MP4, AVI, MOV, WMV |
-| Images | JPG, JPEG, PNG, TIFF (only when Docling is enabled; see [Content Processing Engines](content-processing-engines.md)) |
+| Images | JPG, JPEG, PNG, WebP, HEIC/HEIF, GIF, TIFF, BMP: read by a vision-capable model and/or local OCR, or by Docling when it is the document engine; see [Image sources](more-ways-to-add-sources.md#images-photos-and-scans) |
 
 - **Audio and video are transcribed** with your **Speech-to-Text Model** (set in **Manage → Models → Default Model Assignments**). Without one, they can't be processed. For a local option, see [Local Speech-to-Text](../5-CONFIGURATION/local-stt.md).
 - **Upload size** is limited to 100 MB by default; `OPEN_NOTEBOOK_MAX_UPLOAD_SIZE_MB` changes the API's limit. By default the browser sends uploads straight to the API (port 5055), so that is the only limit in the app. If your setup routes API calls through the frontend's `/api` path instead (for example `API_URL` set to the frontend's own address), the frontend also caps request bodies at 100 MB. A reverse proxy in front may add its own limit.
@@ -54,7 +55,11 @@ Click **Done**. You can click **Done** on any step to submit with the current ch
 
 ### Text
 
-Pasted text is processed like any other source (also in the background). Pasted HTML is converted to Markdown.
+Pasted text is processed like any other source (also in the background). Pasted HTML is converted to Markdown. To keep the headings and links of something you copy from a web page or a document, use **Add Source → Paste rich content**.
+
+### More ways
+
+A whole website or section, a folder with its sub-folders, a Google Takeout export of NotebookLM, and sources from Google Drive, Notion, GitHub and other services: see [More Ways to Add Sources](more-ways-to-add-sources.md) and [Connectors](connectors.md).
 
 ---
 

@@ -10,13 +10,18 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { Plus, FileText, Link2, ChevronDown, Loader2, ListChecks, Search, Rss } from 'lucide-react'
+import { Plus, FileText, Link2, ChevronDown, Loader2, ListChecks, Search, Rss, Plug, Globe, ClipboardPaste, FolderUp, RefreshCw } from 'lucide-react'
 import { LoadingSpinner } from '@/components/common/LoadingSpinner'
 import { EmptyState } from '@/components/common/EmptyState'
 import { AddSourceDialog } from '@/components/sources/AddSourceDialog'
 import { AddExistingSourceDialog } from '@/components/sources/AddExistingSourceDialog'
 import { DiscoverSourcesDialog } from '@/components/sources/DiscoverSourcesDialog'
 import { FeedsBriefingsDialog } from '@/components/notebooks/FeedsBriefingsDialog'
+import { AddFromConnectorDialog } from '@/components/sources/AddFromConnectorDialog'
+import { CrawlWebsiteDialog } from '@/components/sources/CrawlWebsiteDialog'
+import { PasteContentDialog } from '@/components/sources/PasteContentDialog'
+import { FolderDropDialog } from '@/components/sources/FolderDropDialog'
+import { ResyncDialog } from '@/components/sources/ResyncDialog'
 import { SourceCard } from '@/components/sources/SourceCard'
 import { useDeleteSource, useRetrySource, useRemoveSourceFromNotebook } from '@/lib/hooks/use-sources'
 import { ConfirmDialog } from '@/components/common/ConfirmDialog'
@@ -63,6 +68,17 @@ export function SourcesColumn({
   const [addExistingDialogOpen, setAddExistingDialogOpen] = useState(false)
   const [discoverDialogOpen, setDiscoverDialogOpen] = useState(false)
   const [feedsDialogOpen, setFeedsDialogOpen] = useState(false)
+  // Sources batch: connectors, crawl, paste, folder drop, re-sync.
+  const [extraDialog, setExtraDialog] = useState<'connector' | 'crawl' | 'paste' | 'folder' | 'resync' | null>(null)
+  const openExtra = (dialog: 'connector' | 'crawl' | 'paste' | 'folder' | 'resync') => {
+    setDropdownOpen(false)
+    setExtraDialog(dialog)
+  }
+  const extraProps = (dialog: 'connector' | 'crawl' | 'paste' | 'folder' | 'resync') => ({
+    open: extraDialog === dialog,
+    onOpenChange: (open: boolean) => setExtraDialog(open ? dialog : null),
+    notebookId,
+  })
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
   const [sourceToDelete, setSourceToDelete] = useState<string | null>(null)
   const [removeDialogOpen, setRemoveDialogOpen] = useState(false)
@@ -218,6 +234,26 @@ export function SourcesColumn({
                       <Rss className="h-4 w-4 mr-2" />
                       {t('livingNotebook.open')}
                     </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => openExtra('connector')}>
+                      <Plug className="h-4 w-4 mr-2" />
+                      {t('sourcesBatch.menuConnector')}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => openExtra('crawl')}>
+                      <Globe className="h-4 w-4 mr-2" />
+                      {t('sourcesBatch.menuCrawl')}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => openExtra('paste')}>
+                      <ClipboardPaste className="h-4 w-4 mr-2" />
+                      {t('sourcesBatch.menuPaste')}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => openExtra('folder')}>
+                      <FolderUp className="h-4 w-4 mr-2" />
+                      {t('sourcesBatch.menuFolder')}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => openExtra('resync')}>
+                      <RefreshCw className="h-4 w-4 mr-2" />
+                      {t('sourcesBatch.menuResync')}
+                    </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
                 {collapseButton}
@@ -292,6 +328,12 @@ export function SourcesColumn({
         onOpenChange={setFeedsDialogOpen}
         notebookId={notebookId}
       />
+
+      <AddFromConnectorDialog {...extraProps('connector')} />
+      <CrawlWebsiteDialog {...extraProps('crawl')} />
+      <PasteContentDialog {...extraProps('paste')} />
+      <FolderDropDialog {...extraProps('folder')} />
+      <ResyncDialog {...extraProps('resync')} />
 
       <ConfirmDialog
         open={deleteDialogOpen}

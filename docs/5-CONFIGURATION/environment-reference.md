@@ -163,7 +163,7 @@ NO_PROXY=localhost,127.0.0.1,host.docker.internal,surrealdb,.local
 | `TTS_BATCH_SIZE` | `5` | Worker | Text-to-speech requests sent in parallel per podcast. Lower it (for example `1` or `2`) for rate-limited or single-threaded TTS servers |
 | `OPEN_NOTEBOOK_SCHEDULER` | `worker` | Worker, API | Where the scheduler for [feeds and briefings](../3-USER-GUIDE/feeds-and-briefings.md) runs: `worker`, `api` or `off` |
 | `OPEN_NOTEBOOK_SCHEDULER_INTERVAL` | `30` | Worker, API | Seconds between checks for due feeds and briefings (minimum 5) |
-| `OPEN_NOTEBOOK_WATCH_DIRS` | none | API, Worker | Comma-separated folders that folder feeds may read. Unset turns folder feeds off |
+| `OPEN_NOTEBOOK_WATCH_DIRS` | none | API, Worker | Comma-separated folders that folder feeds and the [Obsidian connector](../3-USER-GUIDE/connectors.md#obsidian-vault) may read. Unset turns both off |
 | `OPEN_NOTEBOOK_USER_AGENT` | `OpenNotebook/<version> (+project URL)` | API, Worker | The `User-Agent` sent when a web page is fetched directly from this machine (URL engine `simple`, local-only mode, private addresses). See [Privacy](privacy.md#addresses-on-your-own-network-are-never-sent-to-a-hosted-reader) |
 | `SURREAL_COMMANDS_RETRY_ENABLED` | `false` | Worker | Turns on the job queue's global retry policy. See the note below |
 | `SURREAL_COMMANDS_RETRY_MAX_ATTEMPTS` | `3` | Worker | Global policy: attempts, including the first |
