@@ -11,7 +11,7 @@ import type {
 } from '@/lib/types/gallery'
 import { GalleryView } from './GalleryView'
 import { DuplicateNotebookDialog } from './DuplicateNotebookDialog'
-import { NotebookGalleryDialog } from './NotebookGalleryButton'
+import { NotebookGalleryDialog } from './NotebookGalleryDialog'
 import { PublicGalleryPage } from './PublicGalleryPage'
 import { AdminGalleryPanel } from './AdminGalleryPanel'
 

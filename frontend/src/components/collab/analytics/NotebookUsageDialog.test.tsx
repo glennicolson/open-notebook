@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, render, renderHook, screen } from '@testing-library/react'
 
-import { NotebookUsageButton, NotebookUsageDialog } from './NotebookUsageDialog'
+import { NotebookUsageDialog, useCanSeeNotebookUsage } from './NotebookUsageDialog'
 import type { NotebookUsage } from '@/lib/types/shared-library'
 
 const { usage, role, shares } = vi.hoisted(() => ({
@@ -70,15 +70,13 @@ describe('NotebookUsageDialog', () => {
   })
 })
 
-describe('NotebookUsageButton', () => {
-  it('is for the owner only', () => {
-    usage.current = { data, isLoading: false, error: null }
+describe('useCanSeeNotebookUsage', () => {
+  it('is for the owner only, or for everyone without accounts', () => {
+    const canSee = () => renderHook(() => useCanSeeNotebookUsage('notebook:n')).result.current
+    expect(canSee()).toBe(true)
     shares.your_role = 'viewer'
-    const { container } = render(<NotebookUsageButton notebookId="notebook:n" />)
-    expect(container.innerHTML).toBe('')
-    cleanup()
-    shares.your_role = 'owner'
-    render(<NotebookUsageButton notebookId="notebook:n" />)
-    expect(screen.getByRole('button', { name: /collab.analytics.usageButton/ })).toBeTruthy()
+    expect(canSee()).toBe(false)
+    role.multiUser = false
+    expect(canSee()).toBe(true)
   })
 })

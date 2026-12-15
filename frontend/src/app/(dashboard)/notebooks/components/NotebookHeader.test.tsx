@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { NotebookResponse } from '@/lib/types/api'
 import { NotebookHeader } from './NotebookHeader'
@@ -15,18 +15,26 @@ vi.mock('./NotebookDeleteDialog', () => ({
 
 // Tags, export and merge have their own tests and need a QueryClient.
 vi.mock('@/components/notebooks/NotebookExtraActions', () => ({
-  NotebookExtraActionsMenu: () => null,
+  useNotebookExtraActions: () => ({ menuItems: null, dialogs: null }),
 }))
 
 vi.mock('@/components/comments/CommentsButton', () => ({
   NotebookCommentsButton: () => null,
 }))
-vi.mock('@/components/gallery/NotebookGalleryButton', () => ({ NotebookGalleryButton: () => null }))
+vi.mock('@/components/knowledge-graph/KnowledgeGraphDialog', () => ({ KnowledgeGraphButton: () => null }))
+vi.mock('@/components/coediting/NotebookPresence', () => ({ NotebookPresence: () => null }))
+vi.mock('@/components/gallery/NotebookGalleryDialog', () => ({
+  NotebookGalleryDialog: ({ open }: { open: boolean }) => (open ? <p>gallery dialog</p> : null),
+}))
+vi.mock('@/components/gallery/DuplicateNotebookDialog', () => ({ DuplicateNotebookDialog: () => null }))
+const role = vi.hoisted(() => ({ canWrite: true }))
+vi.mock('@/lib/hooks/use-accounts', () => ({ useAccountRole: () => role }))
 vi.mock('@/components/accounts/ShareDialog', () => ({
   ShareButton: () => null,
 }))
 vi.mock('@/components/collab/analytics/NotebookUsageDialog', () => ({
-  NotebookUsageButton: () => null,
+  NotebookUsageDialog: () => null,
+  useCanSeeNotebookUsage: () => true,
 }))
 
 vi.mock('@/components/tags/TagChips', () => ({
@@ -66,5 +74,22 @@ describe('NotebookHeader', () => {
         data: { description: '' },
       })
     )
+  })
+
+  // Every action used to be a button in the row, which covered the title.
+  it('keeps the title readable and the less used actions in a menu', async () => {
+    render(<NotebookHeader notebook={notebook} />)
+
+    const heading = screen.getByRole('heading', { level: 1, name: 'My notebook' })
+    expect(heading.querySelector('button')?.title).toBe('My notebook')
+    expect(screen.queryByText('common.delete')).toBeNull()
+
+    fireEvent.keyDown(screen.getByRole('button', { name: 'common.actions' }), { key: 'Enter' })
+    const menu = await screen.findByRole('menu')
+    for (const name of ['collab.gallery.duplicate', 'collab.analytics.usageButton', 'notebooks.archive', 'common.delete']) {
+      expect(within(menu).getByRole('menuitem', { name })).toBeTruthy()
+    }
+    fireEvent.click(within(menu).getByRole('menuitem', { name: 'collab.gallery.navLabel' }))
+    expect(await screen.findByText('gallery dialog')).toBeTruthy()
   })
 })

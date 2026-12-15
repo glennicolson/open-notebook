@@ -20,7 +20,8 @@ test('duplicate a notebook and file it in a folder', async ({ page, api }) => {
 
   await test.step('duplicate from the notebook header', async () => {
     await page.goto(`/notebooks/${encodeURIComponent(notebook.id)}`)
-    await page.getByRole('button', { name: 'Duplicate', exact: true }).click()
+    await page.getByRole('main').getByRole('button', { name: 'Actions' }).first().click()
+    await page.getByRole('menuitem', { name: 'Duplicate', exact: true }).click()
     const dialog = page.getByRole('dialog', { name: 'Make a copy' })
     await expect(dialog.getByLabel('Include chats')).toBeChecked()
     await dialog.getByLabel('Name of the copy').fill(`${name} copy`)

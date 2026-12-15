@@ -4,10 +4,18 @@ import { useState } from 'react'
 import { NotebookResponse } from '@/lib/types/api'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
-import { Archive, ArchiveRestore, Trash2 } from 'lucide-react'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import { Archive, ArchiveRestore, BarChart3, Copy, LayoutGrid, MoreHorizontal, Trash2 } from 'lucide-react'
+import { useAccountRole } from '@/lib/hooks/use-accounts'
 import { useUpdateNotebook } from '@/lib/hooks/use-notebooks'
 import { NotebookDeleteDialog } from './NotebookDeleteDialog'
-import { NotebookExtraActionsMenu } from '@/components/notebooks/NotebookExtraActions'
+import { useNotebookExtraActions } from '@/components/notebooks/NotebookExtraActions'
 import { KnowledgeGraphButton } from '@/components/knowledge-graph/KnowledgeGraphDialog'
 import { ItemTagChips } from '@/components/tags/TagChips'
 import { formatDistanceToNow } from 'date-fns'
@@ -17,18 +25,34 @@ import { useTranslation } from '@/lib/hooks/use-translation'
 import { ShareButton } from '@/components/accounts/ShareDialog'
 import { NotebookCommentsButton } from '@/components/comments/CommentsButton'
 import { NotebookPresence } from '@/components/coediting/NotebookPresence'
-import { NotebookGalleryButton } from '@/components/gallery/NotebookGalleryButton'
-import { NotebookUsageButton } from '@/components/collab/analytics/NotebookUsageDialog'
+import { NotebookGalleryDialog } from '@/components/gallery/NotebookGalleryDialog'
+import { DuplicateNotebookDialog } from '@/components/gallery/DuplicateNotebookDialog'
+import { NotebookUsageDialog, useCanSeeNotebookUsage } from '@/components/collab/analytics/NotebookUsageDialog'
 
 interface NotebookHeaderProps {
   notebook: NotebookResponse
 }
 
+type HeaderDialog = 'duplicate' | 'gallery' | 'usage' | 'delete'
+
+/**
+ * The notebook's title and actions. Only the actions used most are buttons;
+ * the rest are in the menu, so that the title always has room. Add a new
+ * action to the menu, not to the row.
+ */
 export function NotebookHeader({ notebook }: NotebookHeaderProps) {
   const { t, language } = useTranslation()
   const dfLocale = getDateLocale(language)
-  const [showDeleteDialog, setShowDeleteDialog] = useState(false)
-  
+  const { canWrite } = useAccountRole()
+  const canSeeUsage = useCanSeeNotebookUsage(notebook.id)
+  const extraActions = useNotebookExtraActions(notebook)
+  // Outside the menu: its content unmounts when it closes.
+  const [openDialog, setOpenDialog] = useState<HeaderDialog | null>(null)
+  const dialogProps = (name: HeaderDialog) => ({
+    open: openDialog === name,
+    onOpenChange: (open: boolean) => setOpenDialog(open ? name : null),
+  })
+
   const updateNotebook = useUpdateNotebook()
 
   const handleUpdateName = async (name: string) => {
@@ -60,8 +84,8 @@ export function NotebookHeader({ notebook }: NotebookHeaderProps) {
     <>
       <div className="border-b pb-6">
         <div className="space-y-2">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3 flex-1 min-w-0">
+          <div className="flex flex-col gap-3 xl:flex-row xl:items-start xl:justify-between">
+            <h1 className="flex items-center gap-3 flex-1 min-w-0">
               <InlineEdit
                 id="notebook-name"
                 name="notebook-name"
@@ -70,45 +94,62 @@ export function NotebookHeader({ notebook }: NotebookHeaderProps) {
                 className="font-display text-2xl font-bold tracking-tight line-clamp-2 break-words text-left"
                 inputClassName="font-display text-2xl font-bold tracking-tight"
                 placeholder={t('notebooks.namePlaceholder')}
+                title={notebook.name}
               />
               {notebook.archived && (
                 <Badge variant="secondary">{t('notebooks.archived')}</Badge>
               )}
-            </div>
-            <div className="flex items-center gap-2">
+            </h1>
+            <div className="flex shrink-0 flex-wrap items-center gap-2">
               <NotebookPresence notebookId={notebook.id} />
               <KnowledgeGraphButton notebookId={notebook.id} />
               <NotebookCommentsButton notebookId={notebook.id} />
               <ShareButton notebookId={notebook.id} />
-              <NotebookGalleryButton notebook={notebook} />
-              <NotebookUsageButton notebookId={notebook.id} />
-              <NotebookExtraActionsMenu notebook={notebook} />
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={handleArchiveToggle}
-              >
-                {notebook.archived ? (
-                  <>
-                    <ArchiveRestore className="h-4 w-4 mr-2" />
-                    {t('notebooks.unarchive')}
-                  </>
-                ) : (
-                  <>
-                    <Archive className="h-4 w-4 mr-2" />
-                    {t('notebooks.archive')}
-                  </>
-                )}
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setShowDeleteDialog(true)}
-                className="text-destructive hover:text-destructive"
-              >
-                <Trash2 className="h-4 w-4 mr-2" />
-                {t('common.delete')}
-              </Button>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="outline" size="sm" aria-label={t('common.actions')} title={t('common.actions')}>
+                    <MoreHorizontal className="h-4 w-4" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  {canWrite && (
+                    <DropdownMenuItem onClick={() => setOpenDialog('duplicate')}>
+                      <Copy className="h-4 w-4 mr-2" />
+                      {t('collab.gallery.duplicate')}
+                    </DropdownMenuItem>
+                  )}
+                  {canWrite && (
+                    <DropdownMenuItem onClick={() => setOpenDialog('gallery')}>
+                      <LayoutGrid className="h-4 w-4 mr-2" />
+                      {t('collab.gallery.navLabel')}
+                    </DropdownMenuItem>
+                  )}
+                  {canSeeUsage && (
+                    <DropdownMenuItem onClick={() => setOpenDialog('usage')}>
+                      <BarChart3 className="h-4 w-4 mr-2" />
+                      {t('collab.analytics.usageButton')}
+                    </DropdownMenuItem>
+                  )}
+                  {(canWrite || canSeeUsage) && <DropdownMenuSeparator />}
+                  {extraActions.menuItems}
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onClick={handleArchiveToggle}>
+                    {notebook.archived ? (
+                      <ArchiveRestore className="h-4 w-4 mr-2" />
+                    ) : (
+                      <Archive className="h-4 w-4 mr-2" />
+                    )}
+                    {notebook.archived ? t('notebooks.unarchive') : t('notebooks.archive')}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onClick={() => setOpenDialog('delete')}
+                    className="text-destructive focus:text-destructive"
+                  >
+                    <Trash2 className="h-4 w-4 mr-2" />
+                    {t('common.delete')}
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
             </div>
           </div>
 
@@ -137,12 +178,19 @@ export function NotebookHeader({ notebook }: NotebookHeaderProps) {
       </div>
 
       <NotebookDeleteDialog
-        open={showDeleteDialog}
-        onOpenChange={setShowDeleteDialog}
+        {...dialogProps('delete')}
         notebookId={notebook.id}
         notebookName={notebook.name}
         redirectAfterDelete
       />
+      <NotebookGalleryDialog notebook={notebook} {...dialogProps('gallery')} />
+      <DuplicateNotebookDialog
+        notebookId={notebook.id}
+        notebookName={notebook.name}
+        {...dialogProps('duplicate')}
+      />
+      <NotebookUsageDialog notebookId={notebook.id} {...dialogProps('usage')} />
+      {extraActions.dialogs}
     </>
   )
 }

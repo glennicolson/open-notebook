@@ -88,8 +88,8 @@ test.describe('gallery', () => {
 
     await test.step('the owner features the notebook', async () => {
       await ownerPage.goto(`/notebooks/${encodeURIComponent(notebook.id)}`)
-      // In the notebook itself: the sidebar has a link to the Gallery page too.
-      await ownerPage.getByRole('main').getByRole('button', { name: 'Gallery', exact: true }).click()
+      await ownerPage.getByRole('main').getByRole('button', { name: 'Actions' }).first().click()
+      await ownerPage.getByRole('menuitem', { name: 'Gallery', exact: true }).click()
       const dialog = ownerPage.getByRole('dialog', { name: 'Gallery' })
       await dialog.getByRole('checkbox', { name: 'Feature for everyone signed in' }).click()
       await expect(dialog.getByRole('checkbox', { name: 'Feature for everyone signed in' })).toBeChecked()

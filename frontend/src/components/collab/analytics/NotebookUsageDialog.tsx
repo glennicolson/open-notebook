@@ -1,11 +1,9 @@
 'use client'
 
 import { useState } from 'react'
-import { BarChart3 } from 'lucide-react'
 
 import { DAY_CHOICES, DayBars, StatTile } from '@/components/collab/analytics/DayBars'
 import { LoadingSpinner } from '@/components/common/LoadingSpinner'
-import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { useAccountRole } from '@/lib/hooks/use-accounts'
@@ -128,20 +126,9 @@ export function NotebookUsageDialog({
   )
 }
 
-/** The notebook header's Usage button, shown to the notebook's owner. */
-export function NotebookUsageButton({ notebookId }: { notebookId: string }) {
-  const { t } = useTranslation()
+/** Who may see a notebook's usage: its owner, or anyone without accounts. */
+export function useCanSeeNotebookUsage(notebookId: string): boolean {
   const { multiUser } = useAccountRole()
   const { data: shares } = useNotebookShares(notebookId, multiUser)
-  const [open, setOpen] = useState(false)
-  if (multiUser && shares?.your_role !== 'owner') return null
-  return (
-    <>
-      <Button variant="outline" size="sm" onClick={() => setOpen(true)}>
-        <BarChart3 className="mr-1 h-4 w-4" />
-        {t('collab.analytics.usageButton')}
-      </Button>
-      <NotebookUsageDialog notebookId={notebookId} open={open} onOpenChange={setOpen} />
-    </>
-  )
+  return !multiUser || shares?.your_role === 'owner'
 }

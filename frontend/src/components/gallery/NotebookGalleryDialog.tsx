@@ -1,7 +1,6 @@
 'use client'
 
 import { useState } from 'react'
-import { Copy, LayoutGrid } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -23,7 +22,6 @@ import {
   useUnpublishFromGallery,
 } from '@/lib/hooks/use-gallery'
 import { useTranslation } from '@/lib/hooks/use-translation'
-import { DuplicateNotebookDialog } from './DuplicateNotebookDialog'
 
 interface NotebookRef {
   id: string
@@ -179,37 +177,5 @@ export function NotebookGalleryDialog({
         ) : null}
       </DialogContent>
     </Dialog>
-  )
-}
-
-/** The header buttons: "Duplicate" for anyone who may create, "Gallery" for owners. */
-export function NotebookGalleryButton({ notebook }: { notebook: NotebookRef }) {
-  const { t } = useTranslation()
-  const { canWrite } = useAccountRole()
-  const [galleryOpen, setGalleryOpen] = useState(false)
-  const [copyOpen, setCopyOpen] = useState(false)
-
-  return (
-    <>
-      {canWrite && (
-        <Button variant="outline" size="sm" onClick={() => setCopyOpen(true)}>
-          <Copy className="mr-1 h-4 w-4" />
-          {t('collab.gallery.duplicate')}
-        </Button>
-      )}
-      {canWrite && (
-        <Button variant="outline" size="sm" onClick={() => setGalleryOpen(true)}>
-          <LayoutGrid className="mr-1 h-4 w-4" />
-          {t('collab.gallery.navLabel')}
-        </Button>
-      )}
-      <NotebookGalleryDialog notebook={notebook} open={galleryOpen} onOpenChange={setGalleryOpen} />
-      <DuplicateNotebookDialog
-        open={copyOpen}
-        onOpenChange={setCopyOpen}
-        notebookId={notebook.id}
-        notebookName={notebook.name}
-      />
-    </>
   )
 }

@@ -15,6 +15,8 @@ interface InlineEditProps {
   id?: string
   name?: string
   autocomplete?: string
+  /** Tooltip with the full text, for a value that may be cut off. */
+  title?: string
 }
 
 export function InlineEdit({
@@ -27,7 +29,8 @@ export function InlineEdit({
   emptyText,
   id: providedId,
   name,
-  autocomplete = 'off'
+  autocomplete = 'off',
+  title
 }: InlineEditProps) {
   const generatedId = useId()
   const id = providedId || generatedId
@@ -86,6 +89,7 @@ export function InlineEdit({
     return (
       <button
         type="button"
+        title={title}
         className={cn(
           "cursor-pointer hover:bg-muted/50 rounded px-2 py-1 -mx-2 -my-1 transition-colors text-left w-full break-all",
           className

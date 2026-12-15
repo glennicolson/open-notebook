@@ -146,6 +146,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A stalled download no longer freezes the worker on a new installation.** The first token count fetches an encoding file from the internet, and that fetch had no time limit: on a connection that stalled, every job (sources, embeddings, podcasts) stopped until the worker was restarted. The file is now fetched in the background, with a time limit, when the API or the worker starts; until it is there, token counts are estimates. The Docker images already contain the file.
 - **A question sent while a chat is still loading continues that chat.** Sending right after opening a notebook or the Library Chat started a new conversation, and the earlier one seemed to have disappeared.
 - The titles of the sign-in, second-step, single sign-on and account setup pages are headings for screen readers.
+- **The notebook's title is readable again next to its actions.** The header had grown to ten buttons, which covered the title. *Knowledge graph*, *Comments* and *Share* stay visible; duplicate, gallery, usage, tags, export, merge, archive and delete are in the **Actions** menu.
 - **The email and calendar logins in Settings have their own labels** ("Email username", "Calendar password", ...), so they can no longer be mistaken for the app's own login, by screen readers included.
 
 ### Security

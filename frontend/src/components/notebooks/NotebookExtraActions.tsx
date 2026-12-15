@@ -1,14 +1,8 @@
 'use client'
 
 import { useState } from 'react'
-import { Download, Merge, MoreHorizontal, Tags } from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
+import { Download, Merge, Tags } from 'lucide-react'
+import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
 import { TagEditorDialog } from '@/components/tags/TagEditor'
 import { MergeNotebookDialog } from '@/components/notebooks/MergeNotebookDialog'
 import { useExportNotebook } from '@/lib/hooks/use-portability'
@@ -82,24 +76,4 @@ export function useNotebookExtraActions(notebook: NotebookRef) {
   )
 
   return { menuItems, dialogs }
-}
-
-/** The same actions behind their own "more" button, for places without a menu. */
-export function NotebookExtraActionsMenu({ notebook }: { notebook: NotebookRef }) {
-  const { t } = useTranslation()
-  const { menuItems, dialogs } = useNotebookExtraActions(notebook)
-
-  return (
-    <>
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button variant="outline" size="sm" aria-label={t('common.actions')}>
-            <MoreHorizontal className="h-4 w-4" />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">{menuItems}</DropdownMenuContent>
-      </DropdownMenu>
-      {dialogs}
-    </>
-  )
 }
