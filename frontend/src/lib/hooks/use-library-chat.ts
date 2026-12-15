@@ -214,7 +214,7 @@ export function useLibraryChat() {
 
     const replacing = Boolean(extras?.replaceLastTurn && currentSessionId)
     const lastHumanIndex = messages.map(m => m.type).lastIndexOf('human')
-    const baseline = replacing && lastHumanIndex >= 0 ? lastHumanIndex : messages.length
+    let baseline = replacing && lastHumanIndex >= 0 ? lastHumanIndex : messages.length
     let sessionId = currentSessionId
     let answer = ''
     let aiId = ''
@@ -256,6 +256,31 @@ export function useLibraryChat() {
     }
 
     try {
+      // The question can be sent before the session list, or the session
+      // itself, has loaded. Wait for them: otherwise it opens a second
+      // conversation beside the one already there, without its earlier turns.
+      let session = currentSession
+      if (!sessionId && autoSelectRef.current) {
+        const recent = await queryClient
+          .ensureQueryData({ queryKey: LIBRARY_CHAT_KEYS.sessions, queryFn: () => libraryChatApi.listSessions() })
+          .then(list => list[0], () => undefined)
+        if (recent) {
+          sessionId = recent.id
+          setCurrentSessionId(recent.id)
+        }
+      }
+      if (sessionId && !session) {
+        const id = sessionId
+        session = await queryClient
+          .ensureQueryData({ queryKey: LIBRARY_CHAT_KEYS.session(id), queryFn: () => libraryChatApi.getSession(id) })
+          .catch(() => undefined)
+        if (session?.messages) {
+          const history = session.messages
+          baseline = history.length
+          setMessages(history)
+        }
+      }
+
       // With no session yet, the first question opens one over the whole library.
       if (!sessionId) {
         try {
@@ -292,7 +317,7 @@ export function useLibraryChat() {
       const body = await libraryChatApi.sendMessageStream({
         session_id: sessionId,
         message,
-        model_override: modelOverride ?? (currentSession?.model_override ?? undefined),
+        model_override: modelOverride ?? (session?.model_override ?? undefined),
         options: extras?.options,
         replace_last_turn: replacing || undefined
       }, controller.signal)

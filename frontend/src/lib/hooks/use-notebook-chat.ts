@@ -274,7 +274,7 @@ export function useNotebookChat({ notebookId, sources, notes, contextSelections 
 
     const replacing = Boolean(extras?.replaceLastTurn && currentSessionId)
     const lastHumanIndex = messages.map(m => m.type).lastIndexOf('human')
-    const baseline = replacing && lastHumanIndex >= 0 ? lastHumanIndex : messages.length
+    let baseline = replacing && lastHumanIndex >= 0 ? lastHumanIndex : messages.length
     let sessionId = currentSessionId
     let answer = ''
     let aiId = ''
@@ -317,6 +317,31 @@ export function useNotebookChat({ notebookId, sources, notes, contextSelections 
     }
 
     try {
+      // The question can be sent before the session list, or the session
+      // itself, has loaded. Wait for them: otherwise it opens a second
+      // conversation beside the one already there, without its earlier turns.
+      let session = currentSession
+      if (!sessionId) {
+        const recent = await queryClient
+          .ensureQueryData({ queryKey: QUERY_KEYS.notebookChatSessions(notebookId), queryFn: () => chatApi.listSessions(notebookId) })
+          .then(list => list[0], () => undefined)
+        if (recent) {
+          sessionId = recent.id
+          setCurrentSessionId(recent.id)
+        }
+      }
+      if (sessionId && !session) {
+        const id = sessionId
+        session = await queryClient
+          .ensureQueryData({ queryKey: QUERY_KEYS.notebookChatSession(id), queryFn: () => chatApi.getSession(id) })
+          .catch(() => undefined)
+        if (session?.messages) {
+          const history = session.messages
+          baseline = history.length
+          setMessages(history)
+        }
+      }
+
       // Auto-create session if none exists
       if (!sessionId) {
         try {
@@ -361,7 +386,7 @@ export function useNotebookChat({ notebookId, sources, notes, contextSelections 
         session_id: sessionId,
         message,
         context,
-        model_override: modelOverride ?? (currentSession?.model_override ?? undefined),
+        model_override: modelOverride ?? (session?.model_override ?? undefined),
         options: extras?.options,
         replace_last_turn: replacing || undefined
       }, controller.signal)

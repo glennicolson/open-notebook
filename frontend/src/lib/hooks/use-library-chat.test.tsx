@@ -84,6 +84,37 @@ describe('useLibraryChat', () => {
     expect(result.current.currentSession?.scope.tag).toBe('physics')
   })
 
+  it('continues the latest session when sending before the list has loaded', async () => {
+    const history = [{ id: 'm1', type: 'human' as const, content: 'first question' }]
+    let listResolve!: (value: Awaited<ReturnType<typeof libraryChatApi.listSessions>>) => void
+    vi.mocked(libraryChatApi.listSessions).mockReturnValue(new Promise(resolve => { listResolve = resolve }))
+    vi.mocked(libraryChatApi.getSession).mockResolvedValue({ ...loaded, messages: history })
+    const stream = openStream()
+    vi.mocked(libraryChatApi.sendMessageStream).mockResolvedValue(stream.stream)
+
+    const { result } = renderHook(() => useLibraryChat(), { wrapper })
+
+    let sending!: Promise<boolean>
+    act(() => {
+      sending = result.current.sendMessage('second question')
+    })
+    await act(async () => {
+      listResolve([session])
+    })
+    await waitFor(() => expect(libraryChatApi.sendMessageStream).toHaveBeenCalled())
+
+    expect(libraryChatApi.createSession).not.toHaveBeenCalled()
+    expect(result.current.currentSessionId).toBe(session.id)
+    expect(result.current.messages.map(message => message.content)).toEqual([
+      'first question', 'second question',
+    ])
+
+    await act(async () => {
+      stream.close()
+      await sending
+    })
+  })
+
   // The server builds the context from the session's scope, so the request
   // carries the question and nothing else.
   it('streams the answer and sends no context', async () => {

@@ -146,6 +146,43 @@ describe('useNotebookChat', () => {
     expect(result.current.isSending).toBe(false)
   })
 
+  // Sending before the session list has loaded opened a second conversation
+  // beside the one the notebook already had, and the earlier turns vanished.
+  it('continues the latest session when sending before the list has loaded', async () => {
+    const history = [
+      { id: 'm1', type: 'human' as const, content: 'first question' },
+      { id: 'm2', type: 'ai' as const, content: 'first answer' },
+    ]
+    let listResolve!: (value: Awaited<ReturnType<typeof chatApi.listSessions>>) => void
+    vi.mocked(chatApi.listSessions).mockReturnValue(new Promise(resolve => { listResolve = resolve }))
+    vi.mocked(chatApi.getSession).mockResolvedValue({ ...session, messages: history })
+    const body = openStream()
+    vi.mocked(chatApi.sendMessageStream).mockResolvedValue(body.stream)
+
+    const { result } = renderHook(() => useNotebookChat(params), { wrapper })
+
+    let sending!: Promise<boolean>
+    act(() => {
+      sending = result.current.sendMessage('second question')
+    })
+    await act(async () => {
+      listResolve([session])
+    })
+    await waitFor(() => expect(chatApi.sendMessageStream).toHaveBeenCalled())
+
+    expect(chatApi.createSession).not.toHaveBeenCalled()
+    expect(vi.mocked(chatApi.sendMessageStream).mock.calls[0][0].session_id).toBe(session.id)
+    expect(result.current.currentSessionId).toBe(session.id)
+    expect(result.current.messages.map(message => message.content)).toEqual([
+      'first question', 'first answer', 'second question',
+    ])
+
+    await act(async () => {
+      body.close()
+      await sending
+    })
+  })
+
   it('shows loaded session history after a send fails', async () => {
     vi.mocked(chatApi.listSessions).mockResolvedValue([])
     let createResolve!: (value: Awaited<ReturnType<typeof chatApi.createSession>>) => void
