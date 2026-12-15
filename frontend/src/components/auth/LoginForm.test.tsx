@@ -82,10 +82,10 @@ describe('LoginForm', () => {
     })
     expect(screen.getByRole('button', { name: 'auth.signIn' })).toBeDisabled()
 
-    fireEvent.change(username, { target: { value: '  glen ' } })
+    fireEvent.change(username, { target: { value: '  robin ' } })
     fireEvent.click(screen.getByRole('button', { name: 'auth.signIn' }))
 
-    await waitFor(() => expect(login).toHaveBeenCalledWith('secret', 'glen'))
+    await waitFor(() => expect(login).toHaveBeenCalledWith('secret', 'robin'))
   })
 
   it('shows the error from the store', () => {

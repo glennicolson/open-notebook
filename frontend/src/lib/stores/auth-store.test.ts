@@ -95,20 +95,20 @@ describe('auth store: login', () => {
       jsonResponse(200, { token: SESSION_TOKEN, token_type: 'bearer', expires_in: 604800 })
     )
 
-    await expect(useAuthStore.getState().login(PASSWORD, 'glen')).resolves.toBe(true)
+    await expect(useAuthStore.getState().login(PASSWORD, 'robin')).resolves.toBe(true)
 
     const [, init] = fetchMock.mock.calls[0]
-    expect(JSON.parse(init.body)).toEqual({ username: 'glen', password: PASSWORD })
+    expect(JSON.parse(init.body)).toEqual({ username: 'robin', password: PASSWORD })
     // Neither is kept in the browser: only the session token.
     expect(storedAuth()).not.toContain(PASSWORD)
-    expect(storedAuth()).not.toContain('glen')
+    expect(storedAuth()).not.toContain('robin')
   })
 
   it('does not say which of the two was wrong', async () => {
     useAuthStore.setState({ usernameRequired: true })
     fetchMock.mockResolvedValue(jsonResponse(401, { detail: 'Invalid username or password' }))
 
-    await expect(useAuthStore.getState().login('nope', 'glen')).resolves.toBe(false)
+    await expect(useAuthStore.getState().login('nope', 'robin')).resolves.toBe(false)
 
     expect(useAuthStore.getState().error).toBe('Invalid username or password. Please try again.')
   })
