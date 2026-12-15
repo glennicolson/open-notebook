@@ -22,6 +22,7 @@ Both need a **Chat Model**. Searching the web needs a [web search provider](web-
 | Pages read at most | 12 | Across all rounds |
 | Pages per search | 2 | How many new results of each search are read |
 | Use the web / Use this notebook | both on | Where to search |
+| Web search services | none ticked | Which of the services set up in **Settings → Web search** this run uses. With none ticked, all of them are used, in the order set there |
 | Add most-cited pages as sources | 0 | After the report, add the N web pages it cites most as sources |
 
 4. Click **Start**. The run continues in the background (the worker must be running); the page shows each step as it happens: the planned searches, each search, each page read, the review and the report.

@@ -173,6 +173,49 @@ async def test_store_lists_tools_and_agents_see_only_enabled_ones(in_memory, sec
 
 
 @pytest.mark.asyncio
+async def test_saved_headers_are_removed_one_at_a_time(in_memory, secrets):
+    async with memory_database():
+        row = await mcp_store.create_server(
+            "Headers",
+            "http",
+            url="https://mcp.example.com/mcp",
+            secrets={"Authorization": "Bearer test-token", "X-Team": "test-team"},
+        )
+        server_id = str(row["id"])
+        scope = client.secret_scope(server_id)
+
+        row = await mcp_store.update_server(server_id, {"secrets": {"X-Team": ""}})
+        assert row["header_names"] == ["Authorization"]
+        assert set(secrets) == {(scope, "Authorization")}
+
+        # Removing one header while the address changes must not let the
+        # other saved header follow the new address.
+        await mcp_store.update_server(server_id, {"secrets": {"X-Team": "test-team"}})
+        row = await mcp_store.update_server(
+            server_id,
+            {"url": "https://other.example.com/mcp", "secrets": {"X-Team": ""}},
+        )
+        assert row["header_names"] == []
+        assert secrets == {}
+
+        # Re-entered values survive an address change; the others do not.
+        await mcp_store.update_server(
+            server_id,
+            {"secrets": {"Authorization": "Bearer test-token", "X-Team": "t"}},
+        )
+        row = await mcp_store.update_server(
+            server_id,
+            {
+                "url": "https://third.example.com/mcp",
+                "secrets": {"Authorization": "Bearer test-token-2"},
+            },
+        )
+        assert row["header_names"] == ["Authorization"]
+        assert set(secrets) == {(scope, "Authorization")}
+        await mcp_store.delete_server(server_id)
+
+
+@pytest.mark.asyncio
 async def test_refresh_failure_is_recorded(monkeypatch, secrets):
     def failing(row):
         raise ExternalServiceError("connection refused")

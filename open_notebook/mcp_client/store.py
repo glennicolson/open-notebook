@@ -93,10 +93,17 @@ async def update_server(server_id: str, changes: Dict[str, Any]) -> Dict[str, An
         or fields["url"] != row.get("url")
         or fields["command"] != row.get("command")
     )
-    if address_changed and not changes.get("secrets"):
-        # Stored tokens must not follow a new address (ADR-027).
-        await service_secret.delete_scope(scope)
-        names = []
+    if address_changed:
+        # Stored tokens must not follow a new address (ADR-027): only the
+        # values typed again in this request survive the change.
+        typed = {k for k, v in (changes.get("secrets") or {}).items() if v}
+        if not typed:
+            await service_secret.delete_scope(scope)
+            names = []
+        else:
+            for name in [n for n in names if n not in typed]:
+                await service_secret.set_secret(scope, name, None)
+                names.remove(name)
     for key, value in (changes.get("secrets") or {}).items():
         key = client.check_secret_name(key, transport)
         await service_secret.set_secret(scope, key, value or None)

@@ -5,6 +5,7 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import type { ResearchConfig } from '@/lib/api/agents'
+import { useWebSearchProviders } from '@/lib/hooks/use-agents'
 import { useTranslation } from '@/lib/hooks/use-translation'
 
 export const DEFAULT_RESEARCH_CONFIG: Required<
@@ -24,6 +25,7 @@ export const DEFAULT_RESEARCH_CONFIG: Required<
   auto_add_sources: 0,
   model_id: null,
   language: null,
+  providers: null,
 }
 
 export type ResearchConfigDraft = typeof DEFAULT_RESEARCH_CONFIG
@@ -45,7 +47,12 @@ export function configFromStored(stored: Record<string, unknown> | undefined): R
 
 /** Clamp numbers into the ranges the server accepts. */
 export function cleanConfig(config: ResearchConfigDraft): ResearchConfig {
-  const result: ResearchConfigDraft = { ...config, language: config.language?.trim() || null }
+  const result: ResearchConfigDraft = {
+    ...config,
+    language: config.language?.trim() || null,
+    // No choice means every set-up web search service, in the Settings order.
+    providers: config.providers?.length ? config.providers : null,
+  }
   for (const [field, [min, max]] of Object.entries(LIMITS) as [NumberField, [number, number]][]) {
     const value = Math.round(Number(config[field]))
     result[field] = Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : DEFAULT_RESEARCH_CONFIG[field]
@@ -63,6 +70,13 @@ export function ResearchConfigFields({
   idPrefix: string
 }) {
   const { t } = useTranslation()
+  const { data: providers } = useWebSearchProviders()
+  const webProviders = (providers ?? []).filter((provider) => provider.kind === 'web' && provider.configured)
+  const chosen = value.providers ?? []
+  const toggleProvider = (name: string, checked: boolean) => {
+    const next = checked ? [...chosen.filter((item) => item !== name), name] : chosen.filter((item) => item !== name)
+    onChange({ ...value, providers: next.length ? next : null })
+  }
   const number = (field: NumberField, label: string) => (
     <div className="space-y-1">
       <Label htmlFor={`${idPrefix}-${field}`}>{label}</Label>
@@ -96,6 +110,27 @@ export function ResearchConfigFields({
           {t('agents.useLibrary')}
         </label>
       </div>
+      {value.use_web ? (
+        <fieldset className="space-y-2">
+          <legend className="text-sm font-medium">{t('agents.searchServices')}</legend>
+          {webProviders.length ? (
+            <div className="flex flex-wrap gap-4">
+              {webProviders.map((provider) => (
+                <label key={provider.name} className="flex items-center gap-2 text-sm">
+                  <Checkbox
+                    checked={chosen.includes(provider.name)}
+                    onCheckedChange={(checked) => toggleProvider(provider.name, checked === true)}
+                  />
+                  {provider.label}
+                </label>
+              ))}
+            </div>
+          ) : null}
+          <p className="text-xs text-muted-foreground">
+            {webProviders.length ? t('agents.searchServicesHint') : t('agents.searchServicesNone')}
+          </p>
+        </fieldset>
+      ) : null}
       <div className="grid gap-3 sm:grid-cols-2">
         <OptionalModelSelect
           label={t('agents.model')}

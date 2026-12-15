@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react'
+import { Pencil, Plus, RefreshCw, Trash2, Undo2 } from 'lucide-react'
 
 import { formatWhen } from '@/components/agents/shared'
 import { ConfirmDialog } from '@/components/common/ConfirmDialog'
@@ -33,7 +33,7 @@ interface ServerDraft {
   command: string
   argsText: string
   url: string
-  secrets: { key: string; value: string }[]
+  secrets: { key: string; value: string; remove?: boolean }[]
 }
 
 function ServerDialog({ server, onClose }: { server: McpServer | null; onClose: () => void }) {
@@ -56,11 +56,12 @@ function ServerDialog({ server, onClose }: { server: McpServer | null; onClose: 
 
   const submit = () => {
     const args = draft.argsText.split('\n').map((item) => item.trim()).filter(Boolean)
-    // Saved secrets left blank are kept; typed values replace them.
+    // Saved secrets left blank are kept; typed values replace them; saved
+    // ones marked for removal are sent empty, which deletes them.
     const secrets = Object.fromEntries(
       draft.secrets
-        .filter((item) => item.key.trim() && item.value)
-        .map((item) => [item.key.trim(), item.value])
+        .filter((item) => item.key.trim() && (item.value || item.remove))
+        .map((item) => [item.key.trim(), item.remove ? '' : item.value])
     )
     const common = {
       name: draft.name.trim(),
@@ -143,8 +144,12 @@ function ServerDialog({ server, onClose }: { server: McpServer | null; onClose: 
             <p className="text-xs text-muted-foreground">{t('agents.secretsHint')}</p>
             {draft.secrets.map((item, index) => {
               const saved = !!server?.secret_names.includes(item.key)
+              const setRemove = (remove: boolean) =>
+                set({
+                  secrets: draft.secrets.map((row, i) => (i === index ? { ...row, value: '', remove } : row)),
+                })
               return (
-                <div key={index} className="flex gap-2">
+                <div key={index} className={`flex gap-2 ${item.remove ? 'opacity-60' : ''}`}>
                   <Input
                     className="w-2/5 font-mono text-xs"
                     aria-label={t('agents.secretName')}
@@ -159,7 +164,8 @@ function ServerDialog({ server, onClose }: { server: McpServer | null; onClose: 
                     type="password"
                     autoComplete="off"
                     aria-label={t('agents.secretValue')}
-                    placeholder={saved ? t('agents.keySaved') : ''}
+                    placeholder={item.remove ? t('agents.secretWillBeRemoved') : saved ? t('agents.keySaved') : ''}
+                    disabled={item.remove}
                     value={item.value}
                     onChange={(event) =>
                       set({ secrets: draft.secrets.map((row, i) => (i === index ? { ...row, value: event.target.value } : row)) })
@@ -170,7 +176,17 @@ function ServerDialog({ server, onClose }: { server: McpServer | null; onClose: 
                       onClick={() => set({ secrets: draft.secrets.filter((_, i) => i !== index) })}>
                       <Trash2 className="h-4 w-4" />
                     </Button>
-                  ) : null}
+                  ) : item.remove ? (
+                    <Button variant="ghost" size="icon" aria-label={t('agents.keepSecret', { name: item.key })}
+                      onClick={() => setRemove(false)}>
+                      <Undo2 className="h-4 w-4" />
+                    </Button>
+                  ) : (
+                    <Button variant="ghost" size="icon" aria-label={t('agents.removeSecret', { name: item.key })}
+                      onClick={() => setRemove(true)}>
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  )}
                 </div>
               )
             })}
