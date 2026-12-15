@@ -419,16 +419,14 @@ async def content_process(state: SourceState) -> dict:
     # YouTube captions carry timing too: kept as transcript_segments, the
     # same shape speech-to-text segments use (citation timestamps). Optional:
     # never fails extraction.
-    if not (processed.metadata or {}).get("transcript_segments"):
-        try:
+    try:
+        metadata = getattr(processed, "metadata", None) or {}
+        if not metadata.get("transcript_segments"):
             captions = youtube_transcript_segments(processed)
             if captions:
-                processed.metadata = {
-                    **(processed.metadata or {}),
-                    "transcript_segments": captions,
-                }
-        except Exception as e:
-            logger.warning(f"Could not read YouTube caption timing: {e}")
+                processed.metadata = {**metadata, "transcript_segments": captions}
+    except Exception as e:
+        logger.warning(f"Could not read YouTube caption timing: {e}")
 
     # content-core 2.x no longer deletes the uploaded source file after
     # extraction (the delete_source flag it used to honor is gone). Preserve the
