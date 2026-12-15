@@ -180,6 +180,8 @@ class DefaultModels(RecordModel):
     # default_vision_model: Optional[str]
     default_embedding_model: Optional[str] = None
     default_tools_model: Optional[str] = None
+    #: image_generation model for Studio outputs (ADR-033); optional.
+    default_image_model: Optional[str] = None
 
     @classmethod
     async def get_instance(cls, force_reload: bool = False) -> "DefaultModels":

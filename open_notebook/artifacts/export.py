@@ -1,4 +1,6 @@
-"""Export a generated artifact: Markdown, self-contained HTML, CSV, JSON, PPTX."""
+"""Export a generated artifact: Markdown, Word, PDF, self-contained HTML, CSV,
+JSON, PPTX, and the files an output produced (SVG, PNG, MP4, Excalidraw,
+an edited document)."""
 
 from __future__ import annotations
 
@@ -9,6 +11,7 @@ import json
 import re
 from typing import Any, Dict, List, Tuple
 
+from open_notebook.artifacts import files as artifact_files
 from open_notebook.domain.artifact import GeneratedArtifact
 from open_notebook.exceptions import InvalidInputError
 
@@ -22,18 +25,52 @@ MEDIA_TYPES: Dict[str, Tuple[str, str]] = {
         "application/vnd.openxmlformats-officedocument.presentationml.presentation",
         "pptx",
     ),
+    "docx": (
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        "docx",
+    ),
+    "pdf": ("application/pdf", "pdf"),
+    "svg": ("image/svg+xml", "svg"),
+    "png": ("image/png", "png"),
+    "mp4": ("video/mp4", "mp4"),
+    "excalidraw": ("application/json", "excalidraw"),
 }
+#: Export formats served from a file the output produced: format -> role.
+FILE_EXPORTS: Dict[str, Dict[str, str]] = {
+    "infographic": {"svg": "svg"},
+    "comic": {"png": "page", "pdf": "pdf"},
+    "video": {"mp4": "video"},
+    "diagram": {"excalidraw": "scene", "svg": "svg"},
+    "analysis": {"png": "chart"},
+    "file_edit": {"original": "output"},
+}
+ALL_EXPORT_FORMATS = (
+    "markdown", "html", "csv", "json", "pptx", "docx", "pdf", "svg", "png", "mp4",
+    "excalidraw", "original",
+)  # fmt: skip
 _FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
 
 
 def export_formats(artifact: GeneratedArtifact) -> List[str]:
     formats = ["markdown"]
+    if artifact.renderer != "file_edit":
+        # Every output reads as a document: briefings, guides, reports, but
+        # also a comic's script or a video's narration.
+        formats += ["docx", "pdf"]
     if artifact.output_format == "json":
         formats.append("json")
+    if artifact.renderer in ("slides", "site"):
+        formats.append("html")
     if artifact.renderer == "slides":
-        formats += ["html", "pptx"]
-    if artifact.renderer in ("table", "flashcards", "timeline"):
+        formats.append("pptx")
+    if artifact.renderer in ("table", "flashcards", "timeline") or (
+        artifact.renderer == "analysis" and (artifact.data() or {}).get("table")
+    ):
         formats.append("csv")
+    for export_format, role in FILE_EXPORTS.get(artifact.renderer, {}).items():
+        if artifact_files.file_by_role(artifact.files, role):
+            if export_format not in formats:
+                formats.append(export_format)
     return formats
 
 
@@ -55,6 +92,10 @@ def to_markdown(artifact: GeneratedArtifact) -> str:
     content = artifact.content or ""
     if artifact.output_format == "markdown":
         return content
+    if artifact.output_format == "html":
+        text = re.sub(r"<(script|style)\b.*?</\1>", " ", content, flags=re.S | re.I)
+        text = html.unescape(re.sub(r"<[^>]+>", " ", text))
+        return f"# {artifact.title}\n\n" + re.sub(r"[ \t]+", " ", text).strip() + "\n"
     if artifact.output_format == "mermaid":
         return f"# {artifact.title}\n\n```mermaid\n{content}\n```\n"
     data = artifact.data() or {}
@@ -101,9 +142,109 @@ def to_markdown(artifact: GeneratedArtifact) -> str:
                 f" ({question['explanation']})" if question.get("explanation") else ""
             )
             lines.append(f"{number}. {question.get('answer', '')}{explanation}")
+    elif artifact.renderer in _EXTRA_MARKDOWN:
+        lines += _EXTRA_MARKDOWN[artifact.renderer](data)
     else:
         lines += ["```json", json.dumps(data, indent=2, ensure_ascii=False), "```"]
     return "\n".join(lines).rstrip() + "\n"
+
+
+def _infographic_md(data: Dict[str, Any]) -> List[str]:
+    lines = [str(data["subtitle"]), ""] if data.get("subtitle") else []
+    for number in data.get("key_numbers") or []:
+        lines.append(f"- **{number.get('value', '')}** {number.get('label', '')}")
+    for section in data.get("sections") or []:
+        lines += [
+            "",
+            f"## {section.get('heading', '')}",
+            "",
+            str(section.get("text", "")),
+        ]
+    if data.get("takeaway"):
+        lines += ["", f"> {data['takeaway']}"]
+    return lines
+
+
+def _comic_md(data: Dict[str, Any]) -> List[str]:
+    lines = [f"*{data.get('style', '')}*", ""]
+    for index, panel in enumerate(data.get("panels") or [], 1):
+        lines += [f"## Panel {index}", "", str(panel.get("scene", ""))]
+        if panel.get("caption"):
+            lines += ["", f"> {panel['caption']}"]
+        for line in panel.get("dialogue") or []:
+            lines += ["", f"**{line.get('speaker', '')}:** {line.get('text', '')}"]
+        lines.append("")
+    return lines
+
+
+def _video_md(data: Dict[str, Any]) -> List[str]:
+    lines: List[str] = []
+    for slide in _slides(data):
+        lines += ["---", "", f"## {slide.get('title', '')}", ""]
+        lines += [f"- {bullet}" for bullet in slide.get("bullets") or []]
+        if slide.get("narration"):
+            lines += ["", str(slide["narration"])]
+        lines.append("")
+    return lines
+
+
+def _diagram_md(data: Dict[str, Any]) -> List[str]:
+    labels = {str(n.get("id")): n.get("label", "") for n in data.get("nodes") or []}
+    lines = [f"- {label}" for label in labels.values()]
+    lines.append("")
+    for edge in data.get("edges") or []:
+        label = f" ({edge['label']})" if edge.get("label") else ""
+        lines.append(
+            f"- {labels.get(str(edge.get('from')), edge.get('from'))} → "
+            f"{labels.get(str(edge.get('to')), edge.get('to'))}{label}"
+        )
+    return lines
+
+
+def _analysis_md(data: Dict[str, Any]) -> List[str]:
+    lines = [f"**Question:** {data.get('question', '')}", ""]
+    lines += [str(data.get("explanation") or ""), ""]
+    table = data.get("table") or {}
+    columns = table.get("columns") or []
+    if columns:
+        lines.append("| " + " | ".join(_md_cell(c) for c in columns) + " |")
+        lines.append("|" + " --- |" * len(columns))
+        lines += [
+            "| " + " | ".join(_md_cell(c) for c in row) + " |"
+            for row in (table.get("rows") or [])[:200]
+        ]
+        lines.append("")
+    lines += ["## Code", "", "```python", str(data.get("code") or ""), "```"]
+    return lines
+
+
+def _file_edit_md(data: Dict[str, Any]) -> List[str]:
+    lines = [
+        f"**File:** {data.get('input_name', '')}",
+        "",
+        str(data.get("summary") or ""),
+    ]
+    lines += ["", "| Where | Before | After | Status |", "| --- | --- | --- | --- |"]
+    for change in data.get("changes") or []:
+        lines.append(
+            "| "
+            + " | ".join(
+                _md_cell(change.get(key))
+                for key in ("where", "before", "after", "status")
+            )
+            + " |"
+        )
+    return lines
+
+
+_EXTRA_MARKDOWN = {
+    "infographic": _infographic_md,
+    "comic": _comic_md,
+    "video": _video_md,
+    "diagram": _diagram_md,
+    "analysis": _analysis_md,
+    "file_edit": _file_edit_md,
+}
 
 
 def to_csv(artifact: GeneratedArtifact) -> str:
@@ -125,6 +266,11 @@ def to_csv(artifact: GeneratedArtifact) -> str:
                     csv_cell(card.get("source_id")),
                 ]
             )
+    elif artifact.renderer == "analysis":
+        table = data.get("table") or {}
+        writer.writerow([csv_cell(c) for c in table.get("columns") or []])
+        for row in table.get("rows") or []:
+            writer.writerow([csv_cell(c) for c in row])
     elif artifact.renderer == "timeline":
         writer.writerow(["date", "title", "description", "source"])
         for event in data.get("events") or []:
@@ -224,6 +370,20 @@ def export_artifact(
             f"This artifact exports as: {', '.join(export_formats(artifact))}"
         )
     body: bytes
+    stem = (
+        re.sub(r"[^\w-]+", "-", artifact.title, flags=re.ASCII).strip("-")[:60]
+        or "artifact"
+    )
+    role = FILE_EXPORTS.get(artifact.renderer, {}).get(export_format)
+    if role:
+        record = artifact_files.file_by_role(artifact.files, role)
+        if record is None:
+            raise InvalidInputError("This artifact has no such file")
+        body = artifact_files.read_file(record)
+        if export_format == "original":
+            return body, str(record.get("media_type")), str(record.get("name"))
+        media_type, extension = MEDIA_TYPES[export_format]
+        return body, media_type, f"{stem}.{extension}"
     if export_format == "markdown":
         body = to_markdown(artifact).encode("utf-8")
     elif export_format == "json":
@@ -234,12 +394,20 @@ def export_artifact(
         # A BOM makes Excel read the file as UTF-8.
         body = ("\ufeff" + to_csv(artifact)).encode("utf-8")
     elif export_format == "html":
-        body = to_slides_html(artifact).encode("utf-8")
+        body = (
+            (artifact.content or "").encode("utf-8")
+            if artifact.renderer == "site"
+            else to_slides_html(artifact).encode("utf-8")
+        )
+    elif export_format == "docx":
+        from open_notebook.artifacts.documents import markdown_to_docx
+
+        body = markdown_to_docx(to_markdown(artifact), artifact.title)
+    elif export_format == "pdf":
+        from open_notebook.artifacts.documents import markdown_to_pdf
+
+        body = markdown_to_pdf(to_markdown(artifact), artifact.title)
     else:
         body = to_pptx(artifact)
     media_type, extension = MEDIA_TYPES[export_format]
-    stem = (
-        re.sub(r"[^\w-]+", "-", artifact.title, flags=re.ASCII).strip("-")[:60]
-        or "artifact"
-    )
     return body, media_type, f"{stem}.{extension}"

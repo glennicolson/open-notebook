@@ -60,6 +60,7 @@ OPENAI_MODEL_TYPES = {
     "embedding": ["text-embedding", "embedding"],
     "speech_to_text": ["whisper"],
     "text_to_speech": ["tts"],
+    "image_generation": ["dall-e", "gpt-image", "chatgpt-image"],
 }
 
 # Fallback list used only when Anthropic's model listing API
@@ -82,6 +83,8 @@ GOOGLE_MODEL_TYPES = {
     # Google STT reuses plain Gemini names and can't be told apart by name, so it
     # has no pattern here — users assign the speech_to_text type manually.
     "text_to_speech": ["tts"],
+    # Gemini image models ("gemini-2.5-flash-image") and Imagen.
+    "image_generation": ["imagen", "-image"],
 }
 
 OLLAMA_MODEL_TYPES = {
@@ -236,7 +239,13 @@ def classify_model_type(model_name: str, provider: str) -> str:
     mapping = type_mappings.get(provider, {})
 
     # Check each type in order of specificity
-    for model_type in ["speech_to_text", "text_to_speech", "embedding", "language"]:
+    for model_type in [
+        "image_generation",
+        "speech_to_text",
+        "text_to_speech",
+        "embedding",
+        "language",
+    ]:
         patterns = mapping.get(model_type, [])
         for pattern in patterns:
             if pattern in name_lower:
@@ -1107,6 +1116,7 @@ async def get_provider_model_count(provider: str) -> Dict[str, int]:
         "embedding": 0,
         "speech_to_text": 0,
         "text_to_speech": 0,
+        "image_generation": 0,
     }
 
     for row in result:

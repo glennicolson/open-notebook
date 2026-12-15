@@ -21,6 +21,7 @@ const FALLBACK_RENDERERS: Record<ArtifactOutputFormat, string[]> = {
   markdown: ['markdown'],
   mermaid: ['mermaid'],
   json: ['json'],
+  html: ['site'],
 }
 
 interface ArtifactTypeEditorDialogProps {

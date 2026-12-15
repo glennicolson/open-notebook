@@ -1,0 +1,5 @@
+-- Rollback of migration 48
+
+REMOVE EVENT IF EXISTS artifact_version_cleanup ON TABLE generated_artifact;
+
+REMOVE TABLE IF EXISTS artifact_version;

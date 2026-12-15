@@ -20,7 +20,10 @@ const artifact = (overrides: Partial<Artifact>): Artifact => ({
 describe('artifact renderer registry', () => {
   it('has a renderer for every id the API offers', () => {
     expect(Object.keys(ARTIFACT_RENDERERS).sort()).toEqual(
-      ['flashcards', 'json', 'markdown', 'mermaid', 'quiz', 'slides', 'table', 'timeline']
+      [
+        'analysis', 'comic', 'diagram', 'file_edit', 'flashcards', 'infographic', 'json', 'markdown', 'mermaid',
+        'quiz', 'site', 'slides', 'table', 'timeline', 'video',
+      ]
     )
   })
 

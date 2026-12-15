@@ -41,6 +41,7 @@ from .living_commands import (
     run_briefing_command,
     run_watcher_command,
 )
+from .output_commands import build_sandbox_image_command
 from .podcast_commands import generate_podcast_command
 from .source_commands import process_source_command
 
@@ -68,6 +69,8 @@ __all__ = [
     "run_connector_sync_command",
     "resync_source_command",
     "resync_notebook_command",
+    # Studio outputs (ADR-033)
+    "build_sandbox_image_command",
 ]
 
 # Recurring jobs (watchers, briefings): the scheduler loop lives in the worker

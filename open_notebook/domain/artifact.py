@@ -10,7 +10,7 @@ from typing import Any, ClassVar, Dict, List, Literal, Optional
 from open_notebook.database.repository import ensure_record_id, repo_query
 from open_notebook.domain.base import ObjectModel
 
-OutputFormat = Literal["markdown", "mermaid", "json"]
+OutputFormat = Literal["markdown", "mermaid", "json", "html"]
 ArtifactStatus = Literal["queued", "running", "completed", "failed"]
 
 _SEED_RECORD = "open_notebook:artifact_seed"
@@ -51,6 +51,9 @@ class GeneratedArtifact(ObjectModel):
         "command",
         "model_id",
         "instructions",
+        "progress",
+        "revision_instruction",
+        "created_by",
     }
     notebook: str
     type_id: Optional[str] = None
@@ -67,6 +70,20 @@ class GeneratedArtifact(ObjectModel):
     model_id: Optional[str] = None
     error_message: Optional[str] = None
     command: Optional[str] = None
+    #: Per-generation choices (image size, video format, input file, ...).
+    options: Dict[str, Any] = {}
+    #: Files this version produced: ``{name, media_type, size, path, role}``
+    #: with ``path`` relative to ARTIFACTS_FOLDER (open_notebook/artifacts/files.py).
+    files: List[Dict[str, Any]] = []
+    #: Extra results that are not part of the model's document (site passages).
+    meta: Dict[str, Any] = {}
+    #: ``{step, done, total}`` while a long output (video, comic) is produced.
+    progress: Optional[Dict[str, Any]] = None
+    #: Number of the current version; 0 until the first generation completes.
+    version: int = 0
+    #: The instruction of a pending "Revise"; cleared when the run ends.
+    revision_instruction: Optional[str] = None
+    created_by: Optional[str] = None
 
     def _prepare_save_data(self) -> Dict[str, Any]:
         data = super()._prepare_save_data()
@@ -89,6 +106,55 @@ class GeneratedArtifact(ObjectModel):
             {"notebook": ensure_record_id(notebook_id)},
         )
         return [cls(**row) for row in rows]
+
+
+class ArtifactVersion(ObjectModel):
+    """One completed generation of an artifact (ADR-034)."""
+
+    table_name: ClassVar[str] = "artifact_version"
+    nullable_fields: ClassVar[set[str]] = {
+        "content",
+        "instructions",
+        "revision_instruction",
+        "restored_from",
+        "created_by",
+        "model_id",
+    }
+    artifact: str
+    number: int
+    title: str
+    content: Optional[str] = None
+    files: List[Dict[str, Any]] = []
+    meta: Dict[str, Any] = {}
+    options: Dict[str, Any] = {}
+    instructions: Optional[str] = None
+    revision_instruction: Optional[str] = None
+    restored_from: Optional[int] = None
+    model_id: Optional[str] = None
+    created_by: Optional[str] = None
+
+    def _prepare_save_data(self) -> Dict[str, Any]:
+        data = super()._prepare_save_data()
+        data["artifact"] = ensure_record_id(data["artifact"])
+        return data
+
+    @classmethod
+    async def for_artifact(cls, artifact_id: str) -> List["ArtifactVersion"]:
+        rows = await repo_query(
+            "SELECT * FROM artifact_version WHERE artifact = $artifact ORDER BY number DESC",
+            {"artifact": ensure_record_id(artifact_id)},
+        )
+        return [cls(**row) for row in rows]
+
+    @classmethod
+    async def get_number(
+        cls, artifact_id: str, number: int
+    ) -> Optional["ArtifactVersion"]:
+        rows = await repo_query(
+            "SELECT * FROM artifact_version WHERE artifact = $artifact AND number = $number LIMIT 1",
+            {"artifact": ensure_record_id(artifact_id), "number": number},
+        )
+        return cls(**rows[0]) if rows else None
 
 
 async def ensure_builtin_types(force: bool = False) -> int:

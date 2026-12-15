@@ -85,7 +85,9 @@ class TestDefinitions:
         names = [d["name"] for d in BUILTIN_TYPES]
         assert names == [
             "mind_map", "timeline", "slide_deck", "briefing", "study_guide", "faq",
-            "comparison_table", "flashcards", "quiz",
+            "comparison_table", "flashcards", "quiz", "report", "infographic",
+            "comic", "video_overview", "interactive_site", "diagram",
+            "data_analysis", "file_edit",
         ]  # fmt: skip
         for definition in BUILTIN_TYPES:
             check_type_definition(
@@ -565,6 +567,8 @@ async def test_generate_runs_in_the_background_and_can_be_regenerated(
     done = (await client.get(f"/api/artifacts/{artifact['id']}")).json()
     assert done["status"] == "completed" and done["export_formats"] == [
         "markdown",
+        "docx",
+        "pdf",
         "json",
         "csv",
     ]

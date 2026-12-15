@@ -24,6 +24,7 @@ describe('model type presentation helpers', () => {
 
   it('falls back to the raw modality name as label', () => {
     expect(getTypeLabel('language')).toBe('Language')
+    expect(getTypeLabel('image_generation')).toBe('Image')
     expect(getTypeLabel('holograms')).toBe('holograms')
   })
 

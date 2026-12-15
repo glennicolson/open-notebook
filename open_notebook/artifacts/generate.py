@@ -22,7 +22,11 @@ from open_notebook.utils.error_classifier import classify_error
 from open_notebook.utils.text_utils import extract_text_content
 
 from .errors import ArtifactValidationError
-from .validation import validate_json_output, validate_mermaid_output
+from .validation import (
+    validate_html_output,
+    validate_json_output,
+    validate_mermaid_output,
+)
 
 #: Characters of source text handed to the model. Above ~105k tokens the
 #: provisioning layer switches to the large-context model on its own.
@@ -30,8 +34,11 @@ MAX_SOURCE_CHARS = 240_000
 MIN_SOURCE_CHARS = 2_000
 ARTIFACT_MAX_TOKENS = 8192
 _TRUNCATED = "\n[…source truncated to fit…]"
-#: Lists whose items may carry `source_id` / `quote`, by top-level key.
+#: Lists whose items may carry `source_id` / `quote`, by top-level key, when
+#: the type's schema does not say (see passage_keys).
 _PASSAGE_LISTS = ("cards", "questions", "events")
+#: Characters of a previous version handed back to the model by "Revise".
+MAX_PREVIOUS_CHARS = 60_000
 
 
 @dataclass
@@ -60,13 +67,32 @@ def build_sources_block(
     return "\n\n".join(parts)
 
 
+def passage_keys(json_schema: Optional[Dict[str, Any]]) -> Tuple[str, ...]:
+    """Top-level lists whose items carry a `quote`, read from the schema, so a
+    new type (infographic sections, comic panels) gets passage links too."""
+    properties = (json_schema or {}).get("properties") or {}
+    keys = [
+        key
+        for key, spec in properties.items()
+        if isinstance(spec, dict)
+        and spec.get("type") == "array"
+        and isinstance(spec.get("items"), dict)
+        and "quote" in (spec["items"].get("properties") or {})
+    ]
+    return tuple(dict.fromkeys([*_PASSAGE_LISTS, *keys]))
+
+
 def attach_passages(
-    data: Dict[str, Any], sources: Sequence[SourceText]
+    data: Dict[str, Any],
+    sources: Sequence[SourceText],
+    keys: Sequence[str] = _PASSAGE_LISTS,
 ) -> Dict[str, Any]:
     """Tie items to where they came from: keep only real source ids and add
     the character offsets of each quote in its source's text."""
     by_id = {source.id: source for source in sources}
-    for key in _PASSAGE_LISTS:
+    if not sources:
+        return data
+    for key in keys:
         for item in data.get(key) or []:
             if not isinstance(item, dict):
                 continue
@@ -129,6 +155,8 @@ def _validate(artifact_type: ArtifactType, raw: str) -> Tuple[Optional[Any], Lis
         )
     if artifact_type.output_format == "mermaid":
         return validate_mermaid_output(raw)
+    if artifact_type.output_format == "html":
+        return validate_html_output(raw)
     return raw.strip(), []
 
 
@@ -138,15 +166,24 @@ async def generate_content(
     *,
     instructions: Optional[str] = None,
     model_id: Optional[str] = None,
+    previous: Optional[str] = None,
+    revision: Optional[str] = None,
+    context: Optional[str] = None,
+    require_sources: bool = True,
 ) -> str:
-    """Return the artifact's content: Markdown, Mermaid source or JSON text.
+    """Return the artifact's content: Markdown, Mermaid, HTML or JSON text.
+
+    ``previous`` and ``revision`` make this a revision: the model gets its
+    earlier output and the user's change request and returns the whole new
+    output. ``context`` is extra material for the type (the description of
+    a data file or a document to edit).
 
     JSON and Mermaid output is validated; on failure the model gets one chance
     to repair it with the validation problems in hand, and a second failure
     raises :class:`ArtifactValidationError`.
     """
     usable = [source for source in sources if source.text and source.text.strip()]
-    if not usable:
+    if not usable and require_sources:
         raise InvalidInputError("None of the selected sources has text to work from")
     try:
         # The type's prompt and the user's request are user-controlled text:
@@ -158,11 +195,18 @@ async def generate_content(
                 "extra_instructions": (instructions or "").strip(),
                 "output_format": artifact_type.output_format,
                 "json_schema": json.dumps(artifact_type.schema_dict() or {}, indent=2),
+                "context": (context or "").strip(),
+                "previous_output": (previous or "")[:MAX_PREVIOUS_CHARS],
+                "revision_instruction": (revision or "").strip(),
             }
         )
         messages: List[BaseMessage] = [
             SystemMessage(content=system_prompt),
-            HumanMessage(content=build_sources_block(usable)),
+            HumanMessage(
+                content=build_sources_block(usable)
+                if usable
+                else "(No sources: work from the material in the instructions.)"
+            ),
         ]
         as_json = artifact_type.output_format == "json"
         effective_model = model_id or artifact_type.model_id
@@ -187,5 +231,6 @@ async def generate_content(
 
     if as_json:
         assert isinstance(result, dict)
-        return json.dumps(attach_passages(result, usable), ensure_ascii=False)
+        keys = passage_keys(artifact_type.schema_dict())
+        return json.dumps(attach_passages(result, usable, keys), ensure_ascii=False)
     return str(result)

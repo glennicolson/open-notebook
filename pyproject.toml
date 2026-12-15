@@ -61,6 +61,15 @@ dependencies = [
     "pillow-heif>=1.0",
     "markdownify>=1.1",
     "readability-lxml>=0.8.1",
+    # Studio outputs (ADR-033): PDF forms and PDF export, images and comic
+    # pages, Word tracked changes, Excel edits, and MP4 video (ffmpeg ships
+    # inside the imageio-ffmpeg wheel, so no system ffmpeg is needed).
+    "pypdf>=5.1,<7",
+    "fpdf2>=2.8,<3",
+    # (pillow is declared above by the sources batch)
+    "python-docx>=1.1,<2",
+    "openpyxl>=3.1,<4",
+    "imageio-ffmpeg>=0.6,<1",
 ]
 
 [project.optional-dependencies]

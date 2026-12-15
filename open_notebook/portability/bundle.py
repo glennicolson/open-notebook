@@ -12,6 +12,7 @@ can open (for example as an Obsidian vault):
     notes/*.md           one page per note; citations become wiki links
     chats/*.md           chat transcripts
     studio/*.md          Studio artifacts written as text (guides, mind maps)
+    studio-files/...     files Studio outputs produced (images, video, pages)
 
 Embeddings are not exported: they depend on the embedding model of the
 installation. Import re-queues every source, note and insight for embedding.
@@ -328,6 +329,11 @@ async def _collect(notebook_id: str) -> Dict[str, Any]:
             "source_ids": [str(s) for s in row.get("source_ids") or []],
             "instructions": row.get("instructions"),
             "created": _iso(row.get("created")),
+            "meta": row.get("meta") or {},
+            # Paths stay on this server; the bundle carries the bytes.
+            "local_files": [
+                f for f in row.get("files") or [] if f.get("role") != "input"
+            ],
         }
         for row in artifact_rows
     ]
@@ -454,6 +460,8 @@ async def export_notebook(notebook_id: str, target_path: str) -> Dict[str, Any]:
             source["file"] = f"files/{name}"
             bundle.write(path, source["file"])
 
+        _bundle_artifact_files(bundle, data.get("artifacts") or [])
+
         notebook = data["notebook"]
         readme = front_matter(
             {
@@ -528,6 +536,31 @@ async def export_notebook(notebook_id: str, target_path: str) -> Dict[str, Any]:
 
         bundle.writestr(MANIFEST, json.dumps(data, indent=2, ensure_ascii=False))
     return data
+
+
+def _bundle_artifact_files(
+    bundle: zipfile.ZipFile, artifacts: List[Dict[str, Any]]
+) -> None:
+    """Studio output files go under studio-files/<n>/, listed on the artifact."""
+    from open_notebook.artifacts import files as artifact_files
+
+    for index, artifact in enumerate(artifacts, 1):
+        listed = []
+        for record in artifact.pop("local_files", None) or []:
+            path = artifact_files.resolve_file(record)
+            if path is None:
+                continue
+            entry = f"studio-files/{index}/{artifact_files.safe_name(str(record.get('name')))}"
+            bundle.write(path, entry)
+            listed.append(
+                {
+                    "name": record.get("name"),
+                    "role": record.get("role"),
+                    "media_type": record.get("media_type"),
+                    "file": entry,
+                }
+            )
+        artifact["files"] = listed
 
 
 # --- reading an untrusted zip -------------------------------------------------
@@ -838,7 +871,7 @@ async def _import_bundle(
             )
         result.chat_sessions += 1
 
-    await _import_studio(data, notebook_id, mapping, result)
+    await _import_studio(data, notebook_id, mapping, result, archive, by_name)
 
     if notebook.get("tags"):
         await organization.set_tags(notebook_id, list(notebook["tags"]))
@@ -853,11 +886,56 @@ def _parse_time(value: Any) -> Optional[datetime]:
     return parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
 
 
+def _restore_artifact_files(
+    artifact_id: str,
+    artifact: Dict[str, Any],
+    archive: Optional[zipfile.ZipFile],
+    by_name: Dict[str, zipfile.ZipInfo],
+) -> List[Dict[str, Any]]:
+    """Copy an artifact's files out of the bundle into its own folder."""
+    from open_notebook.artifacts import files as artifact_files
+
+    if archive is None:
+        return []
+    restored = []
+    for record in (artifact.get("files") or [])[:100]:
+        if not isinstance(record, dict):
+            continue
+        try:
+            entry = check_member_name(str(record.get("file") or ""))
+        except InvalidInputError:
+            continue
+        info = by_name.get(entry)
+        if info is None or not entry.startswith("studio-files/"):
+            continue
+        with archive.open(info) as handle:
+            data = handle.read(MAX_ENTRY_BYTES + 1)
+        if len(data) > MAX_ENTRY_BYTES:
+            continue
+        role = str(record.get("role") or "file")[:40]
+        written = artifact_files.write_file(
+            artifact_id,
+            1,
+            artifact_files.safe_name(str(record.get("name") or "file")),
+            data,
+            role,
+        )
+        journal = _JOURNAL.get()
+        if journal is not None:
+            path = artifact_files.resolve_file(written)
+            if path is not None:
+                journal.files.append(str(path))
+        restored.append(written)
+    return restored
+
+
 async def _import_studio(
     data: Dict[str, Any],
     notebook_id: str,
     mapping: Dict[str, str],
     result: ImportResult,
+    archive: Optional[zipfile.ZipFile] = None,
+    by_name: Optional[Dict[str, zipfile.ZipInfo]] = None,
 ) -> None:
     """Recreate Studio artifacts and flashcards, pointing at the new sources."""
     notebook = ensure_record_id(notebook_id)
@@ -880,9 +958,12 @@ async def _import_studio(
         output_format = artifact.get("output_format")
         if not isinstance(content, str) or not content.strip():
             continue
-        if output_format not in ("markdown", "mermaid", "json") or not artifact.get(
-            "renderer"
-        ):
+        if output_format not in (
+            "markdown",
+            "mermaid",
+            "json",
+            "html",
+        ) or not artifact.get("renderer"):
             result.skipped.append(
                 f"artifact of unknown kind: {artifact.get('title')!r}"
             )
@@ -910,9 +991,18 @@ async def _import_studio(
                     if str(old) in mapping
                 ],
                 "instructions": artifact.get("instructions"),
+                "meta": artifact.get("meta")
+                if isinstance(artifact.get("meta"), dict)
+                else {},
                 **stamps(),
             },
         )
+        files = _restore_artifact_files(new_id, artifact, archive, by_name or {})
+        if files:
+            await repo_query(
+                "UPDATE $id SET files = $files, version = 1",
+                {"id": ensure_record_id(new_id), "files": files},
+            )
         mapping[str(artifact.get("id"))] = new_id
         result.artifacts += 1
 

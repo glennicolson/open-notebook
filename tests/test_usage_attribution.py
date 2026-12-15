@@ -25,6 +25,15 @@ async def test_artifact_generation_runs_in_an_artifact_scope():
         return "# Briefing"
 
     artifact = SimpleNamespace(
+        id="generated_artifact:a1",
+        version=0,
+        options={},
+        files=[],
+        meta={},
+        title="Briefing",
+        revision_instruction=None,
+        created_by=None,
+        progress=None,
         notebook="notebook:n1",
         type_id="artifact_type:t1",
         type_name="briefing",
@@ -49,7 +58,11 @@ async def test_artifact_generation_runs_in_an_artifact_scope():
         patch.object(
             artifact_commands, "load_source_texts", AsyncMock(return_value=[])
         ),
-        patch.object(artifact_commands, "generate_content", generate),
+        patch("open_notebook.artifacts.producers.generate_content", generate),
+        patch.object(
+            artifact_commands, "next_version_number", AsyncMock(return_value=1)
+        ),
+        patch.object(artifact_commands.ArtifactVersion, "save", AsyncMock()),
     ):
         result = await artifact_commands.run_artifact_generation(
             "generated_artifact:a1"

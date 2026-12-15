@@ -12,6 +12,7 @@ One `.tar.gz` file, written to `data/backups/` (in Docker: `./notebook_data/back
 | `database/export.surql` | SurrealDB's own export of the namespace and database: notebooks, sources, notes, insights, embeddings, chat sessions and chat history, models, credentials, podcast profiles and episodes |
 | `files/uploads/` | Uploaded source files |
 | `files/podcasts/` | Generated podcast audio |
+| `files/artifacts/` | Files Studio outputs produced: images, comic pages, videos, edited documents, and their earlier versions |
 | `files/sqlite-db/` | A chat history file from a older version, if one is still on disk |
 
 Not included: caches (`data/tiktoken-cache`), other backups, and your `.env` / `docker-compose.yml`.

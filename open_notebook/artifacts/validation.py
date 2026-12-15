@@ -11,12 +11,18 @@ from jsonschema.exceptions import SchemaError
 
 from open_notebook.exceptions import InvalidInputError
 
-OUTPUT_FORMATS = ("markdown", "mermaid", "json")
+OUTPUT_FORMATS = ("markdown", "mermaid", "json", "html")
 RENDERERS_BY_FORMAT: Dict[str, Tuple[str, ...]] = {
     "markdown": ("markdown",),
     "mermaid": ("mermaid",),
-    "json": ("timeline", "slides", "table", "flashcards", "quiz", "json"),
-}
+    "json": (
+        "timeline", "slides", "table", "flashcards", "quiz", "json",
+        # Produced on the server after validation (producers.py, ADR-033).
+        "infographic", "comic", "video", "diagram", "analysis", "file_edit",
+    ),
+    "html": ("site",),
+}  # fmt: skip
+MAX_SITE_CHARS = 400_000
 MAX_SCHEMA_CHARS = 20_000
 
 _FENCE_RE = re.compile(r"```[a-zA-Z0-9_-]*\s*\n(.*?)\n?```", re.S)
@@ -229,3 +235,27 @@ def validate_mermaid_output(raw: str) -> Tuple[Optional[str], List[str]]:
         if len(source.splitlines()) < 3:
             return None, ["The mind map needs a root and at least one branch"]
     return source, []
+
+
+_HTML_START_RE = re.compile(r"<(?:!doctype|html|head|body|main|div|section)\b", re.I)
+_META_REFRESH_RE = re.compile(r"<meta[^>]*http-equiv\s*=\s*[\"']?refresh[^>]*>", re.I)
+_BASE_RE = re.compile(r"<base\b[^>]*>", re.I)
+
+
+def validate_html_output(raw: str) -> Tuple[Optional[str], List[str]]:
+    """A single-file page: the security policy is added later (site.py)."""
+    text = strip_fences(raw)
+    start = _HTML_START_RE.search(text)
+    if not start:
+        return None, [
+            "The reply must be an HTML document starting with <!DOCTYPE html>"
+        ]
+    text = text[start.start() :]
+    end = text.lower().rfind("</html>")
+    if end >= 0:
+        text = text[: end + len("</html>")]
+    if len(text) > MAX_SITE_CHARS:
+        return None, [f"The page is longer than {MAX_SITE_CHARS} characters"]
+    # A refresh or <base> could point the sandboxed frame at another site.
+    text = _BASE_RE.sub("", _META_REFRESH_RE.sub("", text))
+    return text, []

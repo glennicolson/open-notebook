@@ -24,6 +24,8 @@ export function kindLabel(kind: string, t: TFunction): string {
       return t('usage.kindFetch')
     case 'extraction':
       return t('usage.kindExtraction')
+    case 'image':
+      return t('outputs.models.image')
     default:
       return kind
   }

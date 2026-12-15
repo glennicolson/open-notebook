@@ -138,6 +138,12 @@ class AsyncMigrationManager:
             AsyncMigration.from_file("open_notebook/database/migrations/40.surrealql"),
             AsyncMigration.from_file("open_notebook/database/migrations/41.surrealql"),
             AsyncMigration.from_file("open_notebook/database/migrations/42.surrealql"),
+            # Migrations 43-45 (accounts) and 46-47 (chat) are inserted here
+            # when those branches merge. The version is a count of applied
+            # migrations, so the list must stay in numeric order before any
+            # database runs the later ones. 49 is unused.
+            # outputs batch: Studio output versions
+            AsyncMigration.from_file("open_notebook/database/migrations/48.surrealql"),
             # sources batch: connectors, re-sync, chunk types
             AsyncMigration.from_file("open_notebook/database/migrations/50.surrealql"),
             AsyncMigration.from_file("open_notebook/database/migrations/51.surrealql"),
@@ -268,6 +274,14 @@ class AsyncMigrationManager:
             ),
             AsyncMigration.from_file(
                 "open_notebook/database/migrations/42_down.surrealql"
+            ),
+            # Migrations 43-45 (accounts) and 46-47 (chat) are inserted here
+            # when those branches merge. The version is a count of applied
+            # migrations, so the list must stay in numeric order before any
+            # database runs the later ones. 49 is unused.
+            # outputs batch: Studio output versions
+            AsyncMigration.from_file(
+                "open_notebook/database/migrations/48_down.surrealql"
             ),
             # sources batch: connectors, re-sync, chunk types
             AsyncMigration.from_file(

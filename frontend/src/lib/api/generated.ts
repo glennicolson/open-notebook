@@ -125,6 +125,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/artifacts/upload": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Generate From Upload
+         * @description Data analysis or a file edit on a file the user uploads now.
+         *
+         *     The upload is kept with the artifact; the edited copy is a new file, and
+         *     the upload itself is never changed.
+         */
+        post: operations["generate_from_upload_api_artifacts_upload_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/artifacts/{artifact_id}": {
         parameters: {
             query?: never;
@@ -160,6 +183,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/artifacts/{artifact_id}/files/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Artifact File
+         * @description A file an output produced (image, page, video, edited document).
+         */
+        get: operations["get_artifact_file_api_artifacts__artifact_id__files__name__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/artifacts/{artifact_id}/regenerate": {
         parameters: {
             query?: never;
@@ -174,6 +217,83 @@ export interface paths {
          * @description Generate the artifact again from the same sources and request.
          */
         post: operations["regenerate_artifact_api_artifacts__artifact_id__regenerate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/artifacts/{artifact_id}/revise": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Revise Artifact
+         * @description Make a new version from the current one, changed as the instruction says.
+         */
+        post: operations["revise_artifact_api_artifacts__artifact_id__revise_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/artifacts/{artifact_id}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Artifact Versions
+         * @description Every completed generation of the artifact, newest first.
+         */
+        get: operations["list_artifact_versions_api_artifacts__artifact_id__versions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/artifacts/{artifact_id}/versions/{number}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Artifact Version */
+        get: operations["get_artifact_version_api_artifacts__artifact_id__versions__number__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/artifacts/{artifact_id}/versions/{number}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restore Artifact Version
+         * @description Make an older version current again, as a new version on top.
+         */
+        post: operations["restore_artifact_version_api_artifacts__artifact_id__versions__number__restore_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2394,6 +2514,81 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/outputs/capabilities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Output Capabilities
+         * @description What the optional outputs need, so the UI can say so before generating.
+         */
+        get: operations["get_output_capabilities_api_outputs_capabilities_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/outputs/sandbox": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Sandbox Status */
+        get: operations["get_sandbox_status_api_outputs_sandbox_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/outputs/sandbox/build": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Build Sandbox
+         * @description Build the sandbox image in the background (python:3.12-slim + pip wheels).
+         */
+        post: operations["build_sandbox_api_outputs_sandbox_build_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/outputs/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Output Settings */
+        get: operations["get_output_settings_api_outputs_settings_get"];
+        /** Update Output Settings */
+        put: operations["update_output_settings_api_outputs_settings_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/podcasts/episodes": {
         parameters: {
             query?: never;
@@ -3742,6 +3937,17 @@ export interface components {
             /** Total New */
             total_new: number;
         };
+        /** ArtifactFile */
+        ArtifactFile: {
+            /** Media Type */
+            media_type: string;
+            /** Name */
+            name: string;
+            /** Role */
+            role: string;
+            /** Size */
+            size: number;
+        };
         /** ArtifactFormatsResponse */
         ArtifactFormatsResponse: {
             /** Output Formats */
@@ -3759,6 +3965,7 @@ export interface components {
             model_id?: string | null;
             /** Notebook Id */
             notebook_id: string;
+            options?: components["schemas"]["ArtifactOptions"] | null;
             /**
              * Source Ids
              * @description Sources to work from; all of the notebook's sources when omitted
@@ -3771,6 +3978,37 @@ export interface components {
              * @description Artifact type id or name
              */
             type_id: string;
+        };
+        /**
+         * ArtifactOptions
+         * @description Choices for the outputs that produce files (ADR-033).
+         */
+        ArtifactOptions: {
+            /**
+             * Format
+             * @description Video overviews: explainer (3-6 min) or short (vertical)
+             */
+            format?: ("explainer" | "short") | null;
+            /**
+             * Illustrate
+             * @description Infographics: add a generated illustration
+             */
+            illustrate?: boolean | null;
+            /** Image Model Id */
+            image_model_id?: string | null;
+            /** Image Quality */
+            image_quality?: ("auto" | "low" | "medium" | "high") | null;
+            /** Image Size */
+            image_size?: ("1024x1024" | "1536x1024" | "1024x1536") | null;
+            /**
+             * Input Source Id
+             * @description Data analysis and file edits: the source whose file to use
+             */
+            input_source_id?: string | null;
+            /** Tts Model Id */
+            tts_model_id?: string | null;
+            /** Voice */
+            voice?: string | null;
         };
         /** ArtifactResponse */
         ArtifactResponse: {
@@ -3791,16 +4029,39 @@ export interface components {
              * @default []
              */
             export_formats?: string[];
+            /**
+             * Files
+             * @default []
+             */
+            files?: components["schemas"]["ArtifactFile"][];
             /** Id */
             id: string;
             /** Instructions */
             instructions?: string | null;
+            /**
+             * Meta
+             * @default {}
+             */
+            meta?: {
+                [key: string]: unknown;
+            };
             /** Model Id */
             model_id?: string | null;
             /** Notebook Id */
             notebook_id: string;
+            /**
+             * Options
+             * @default {}
+             */
+            options?: {
+                [key: string]: unknown;
+            };
             /** Output Format */
             output_format: string;
+            /** Progress */
+            progress?: {
+                [key: string]: unknown;
+            } | null;
             /** Renderer */
             renderer: string;
             /**
@@ -3820,6 +4081,11 @@ export interface components {
             type_title: string;
             /** Updated */
             updated: string;
+            /**
+             * Version
+             * @default 0
+             */
+            version?: number;
         };
         /** ArtifactTypeBody */
         ArtifactTypeBody: {
@@ -3843,7 +4109,7 @@ export interface components {
              * Output Format
              * @enum {string}
              */
-            output_format: "markdown" | "mermaid" | "json";
+            output_format: "markdown" | "mermaid" | "json" | "html";
             /** Prompt */
             prompt: string;
             /** Renderer */
@@ -3891,13 +4157,46 @@ export interface components {
             /** Model Id */
             model_id?: string | null;
             /** Output Format */
-            output_format?: ("markdown" | "mermaid" | "json") | null;
+            output_format?: ("markdown" | "mermaid" | "json" | "html") | null;
             /** Prompt */
             prompt?: string | null;
             /** Renderer */
             renderer?: string | null;
             /** Title */
             title?: string | null;
+        };
+        /** ArtifactVersionResponse */
+        ArtifactVersionResponse: {
+            /** Content */
+            content?: string | null;
+            /** Created */
+            created: string;
+            /** Current */
+            current: boolean;
+            /**
+             * Files
+             * @default []
+             */
+            files?: components["schemas"]["ArtifactFile"][];
+            /** Instructions */
+            instructions?: string | null;
+            /**
+             * Meta
+             * @default {}
+             */
+            meta?: {
+                [key: string]: unknown;
+            };
+            /** Model Id */
+            model_id?: string | null;
+            /** Number */
+            number: number;
+            /** Restored From */
+            restored_from?: number | null;
+            /** Revision Instruction */
+            revision_instruction?: string | null;
+            /** Title */
+            title: string;
         };
         /** AskRequest */
         AskRequest: {
@@ -4043,6 +4342,21 @@ export interface components {
             type: string;
             /** Url */
             url?: string | null;
+        };
+        /** Body_generate_from_upload_api_artifacts_upload_post */
+        Body_generate_from_upload_api_artifacts_upload_post: {
+            /** File */
+            file: string;
+            /** Instructions */
+            instructions: string;
+            /** Model Id */
+            model_id?: string | null;
+            /** Notebook Id */
+            notebook_id: string;
+            /** Title */
+            title?: string | null;
+            /** Type Id */
+            type_id: string;
         };
         /** Body_import_google_takeout_api_import_takeout_post */
         Body_import_google_takeout_api_import_takeout_post: {
@@ -5011,6 +5325,8 @@ export interface components {
             default_chat_model?: string | null;
             /** Default Embedding Model */
             default_embedding_model?: string | null;
+            /** Default Image Model */
+            default_image_model?: string | null;
             /** Default Speech To Text Model */
             default_speech_to_text_model?: string | null;
             /** Default Text To Speech Model */
@@ -5756,7 +6072,7 @@ export interface components {
             provider: string;
             /**
              * Type
-             * @description Model type (language, embedding, text_to_speech, speech_to_text)
+             * @description Model type (language, embedding, text_to_speech, speech_to_text, image_generation)
              */
             type: string;
         };
@@ -6057,6 +6373,35 @@ export interface components {
         OAuthStartResponse: {
             /** Authorization Url */
             authorization_url: string;
+        };
+        /** OutputCapabilities */
+        OutputCapabilities: {
+            /** Image Model */
+            image_model: boolean;
+            /** Sandbox Enabled */
+            sandbox_enabled: boolean;
+            /** Tts Model */
+            tts_model: boolean;
+            /** Video Renderer */
+            video_renderer: boolean;
+        };
+        /** OutputSettingsResponse */
+        OutputSettingsResponse: {
+            /** Image Quality */
+            image_quality: string;
+            /** Image Size */
+            image_size: string;
+            /** Sandbox Enabled */
+            sandbox_enabled: boolean;
+        };
+        /** OutputSettingsUpdate */
+        OutputSettingsUpdate: {
+            /** Image Quality */
+            image_quality?: ("auto" | "low" | "medium" | "high") | null;
+            /** Image Size */
+            image_size?: ("1024x1024" | "1536x1024" | "1024x1536") | null;
+            /** Sandbox Enabled */
+            sandbox_enabled?: boolean | null;
         };
         /**
          * Passage
@@ -6827,6 +7172,11 @@ export interface components {
              */
             tz_offset?: number;
         };
+        /** ReviseRequest */
+        ReviseRequest: {
+            /** Instruction */
+            instruction: string;
+        };
         /** RevokeAllSessionsResponse */
         RevokeAllSessionsResponse: {
             /**
@@ -6839,6 +7189,21 @@ export interface components {
         RunResponse: {
             /** Command Id */
             command_id?: string | null;
+        };
+        /** SandboxStatusResponse */
+        SandboxStatusResponse: {
+            /** Build Message */
+            build_message?: string | null;
+            /** Build Status */
+            build_status?: string | null;
+            /** Docker Available */
+            docker_available: boolean;
+            /** Enabled */
+            enabled: boolean;
+            /** Image */
+            image: string;
+            /** Image Ready */
+            image_ready: boolean;
         };
         /** SaveAsNoteRequest */
         SaveAsNoteRequest: {
@@ -8580,6 +8945,39 @@ export interface operations {
             };
         };
     };
+    generate_from_upload_api_artifacts_upload_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_generate_from_upload_api_artifacts_upload_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArtifactResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_artifact_api_artifacts__artifact_id__get: {
         parameters: {
             query?: never;
@@ -8645,11 +9043,48 @@ export interface operations {
     export_artifact_file_api_artifacts__artifact_id__export_get: {
         parameters: {
             query?: {
-                format?: "markdown" | "html" | "csv" | "json" | "pptx";
+                /** @description markdown, html, csv, json, pptx, docx, pdf, svg, png, mp4, excalidraw, original */
+                format?: string;
             };
             header?: never;
             path: {
                 artifact_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_artifact_file_api_artifacts__artifact_id__files__name__get: {
+        parameters: {
+            query?: {
+                /** @description Defaults to the current one */
+                version?: number | null;
+                download?: boolean;
+            };
+            header?: never;
+            path: {
+                artifact_id: string;
+                name: string;
             };
             cookie?: never;
         };
@@ -8688,6 +9123,138 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArtifactResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    revise_artifact_api_artifacts__artifact_id__revise_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                artifact_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviseRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArtifactResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_artifact_versions_api_artifacts__artifact_id__versions_get: {
+        parameters: {
+            query?: {
+                include_content?: boolean;
+            };
+            header?: never;
+            path: {
+                artifact_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArtifactVersionResponse"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_artifact_version_api_artifacts__artifact_id__versions__number__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                artifact_id: string;
+                number: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArtifactVersionResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    restore_artifact_version_api_artifacts__artifact_id__versions__number__restore_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                artifact_id: string;
+                number: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -12959,6 +13526,119 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_output_capabilities_api_outputs_capabilities_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutputCapabilities"];
+                };
+            };
+        };
+    };
+    get_sandbox_status_api_outputs_sandbox_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SandboxStatusResponse"];
+                };
+            };
+        };
+    };
+    build_sandbox_api_outputs_sandbox_build_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SandboxStatusResponse"];
+                };
+            };
+        };
+    };
+    get_output_settings_api_outputs_settings_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutputSettingsResponse"];
+                };
+            };
+        };
+    };
+    update_output_settings_api_outputs_settings_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OutputSettingsUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutputSettingsResponse"];
                 };
             };
             /** @description Validation Error */

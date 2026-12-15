@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button'
 import { RefreshCw } from 'lucide-react'
 import { useTranslation } from '@/lib/hooks/use-translation'
 import { CitationSettingsCard } from '@/components/citations/CitationSettingsCard'
+import { OutputSettingsCard } from '@/components/settings/OutputSettingsCard'
 
 export default function SettingsPage() {
   const { t } = useTranslation()
@@ -33,6 +34,7 @@ export default function SettingsPage() {
             <SettingsForm />
             <DiscoverySettingsCard />
             <CitationSettingsCard />
+            <OutputSettingsCard />
             <div className="mt-6"><BackupRestoreCard /></div>
           </div>
         </div>

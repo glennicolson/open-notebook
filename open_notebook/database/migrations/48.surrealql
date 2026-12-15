@@ -1,0 +1,15 @@
+-- Migration 48: Studio output versions (ADR-034)
+--
+-- Every completed generation of a Studio artifact is kept as a version: its
+-- content, the files it produced (images, video, edited documents, stored
+-- under data/artifacts/) and the instruction that produced it. "Revise"
+-- creates the next version from the previous one; "Restore" makes an older
+-- version current again as a new version, so history is never rewritten.
+
+DEFINE TABLE IF NOT EXISTS artifact_version SCHEMALESS;
+
+DEFINE INDEX IF NOT EXISTS idx_artifact_version_artifact ON TABLE artifact_version FIELDS artifact, number UNIQUE;
+
+DEFINE EVENT IF NOT EXISTS artifact_version_cleanup ON TABLE generated_artifact WHEN $event = "DELETE" THEN (
+    DELETE artifact_version WHERE artifact = $before.id
+);
