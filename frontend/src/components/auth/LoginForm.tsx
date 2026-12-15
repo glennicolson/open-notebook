@@ -89,7 +89,7 @@ export function LoginForm() {
       <div className="min-h-screen flex items-center justify-center bg-background p-4">
         <Card className="w-full max-w-md">
           <CardHeader className="text-center">
-            <CardTitle>{t('common.connectionError')}</CardTitle>
+            <CardTitle role="heading" aria-level={1}>{t('common.connectionError')}</CardTitle>
             <CardDescription>
               {t('common.unableToConnect')}
             </CardDescription>
@@ -152,7 +152,7 @@ export function LoginForm() {
     <div className="min-h-screen flex items-center justify-center bg-background p-4">
       <Card className="w-full max-w-md">
         <CardHeader className="text-center">
-          <CardTitle>{t('auth.loginTitle')}</CardTitle>
+          <CardTitle role="heading" aria-level={1}>{t('auth.loginTitle')}</CardTitle>
           <CardDescription>
             {usernameRequired ? t('authSession.loginDescWithUsername') : t('auth.loginDesc')}
           </CardDescription>

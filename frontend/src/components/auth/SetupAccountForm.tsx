@@ -64,7 +64,7 @@ export function SetupAccountForm() {
     <div className="min-h-screen flex items-center justify-center bg-background p-4">
       <Card className="w-full max-w-md">
         <CardHeader className="text-center">
-          <CardTitle>{t('accounts.setupTitle')}</CardTitle>
+          <CardTitle role="heading" aria-level={1}>{t('accounts.setupTitle')}</CardTitle>
           <CardDescription>{t('accounts.setupDesc')}</CardDescription>
         </CardHeader>
         <CardContent>

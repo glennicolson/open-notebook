@@ -46,7 +46,7 @@ test('create the login in Settings, then change its password', async ({ page, re
   })
 
   await test.step('a short password is refused before anything is sent', async () => {
-    await page.getByLabel('Username').fill(USERNAME)
+    await page.getByLabel('Username', { exact: true }).fill(USERNAME)
     await page.getByLabel('Password', { exact: true }).fill('short')
     await page.getByLabel('Repeat password').fill('short')
     await page.getByLabel('Setup code').fill(setupCode)
@@ -98,7 +98,7 @@ test('create the login in Settings, then change its password', async ({ page, re
 
   await test.step('changing the password needs the current one', async () => {
     await page.goto('/settings')
-    await expect(page.getByLabel('Username')).toHaveValue(USERNAME)
+    await expect(page.getByLabel('Username', { exact: true })).toHaveValue(USERNAME)
     await page.locator('input[name="current-password"]').fill('not the password')
     await page.getByLabel('New password').fill(SECOND_PASSWORD)
     await page.getByLabel('Repeat password').fill(SECOND_PASSWORD)

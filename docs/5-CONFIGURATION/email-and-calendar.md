@@ -11,7 +11,7 @@ Open Notebook can send email (agents' **Send email** tool, scheduled research de
 | SMTP server | `smtp.example.com` (host name only) |
 | Port | `587` with STARTTLS, `465` with SSL |
 | Security | **STARTTLS** (default), **SSL**, or **None** (only for a server on your own network) |
-| User name, password | The account's login. Leave the user name empty for a server that needs no login |
+| Email username, Email password | The account's login. Leave the username empty for a server that needs no login |
 | Sender address, sender name | What recipients see in **From** |
 
 Click **Send test email** to check the settings.
@@ -40,6 +40,6 @@ To create events directly, fill in **CalDAV**:
 | Field | Example |
 |-------|---------|
 | Calendar address | The calendar *collection* URL, e.g. `https://cloud.example.com/remote.php/dav/calendars/alice/personal/` (Nextcloud) |
-| User name, password | The CalDAV login; use an app password where the service offers one (iCloud, Fastmail, Nextcloud) |
+| Calendar username, Calendar password | The CalDAV login; use an app password where the service offers one (iCloud, Fastmail, Nextcloud) |
 
 Events are created with an HTTP `PUT` of one `.ics` file into that collection, never overwriting an existing one. The calendar address may be on your own network. Changing it removes the saved password unless you enter it again.

@@ -54,7 +54,7 @@ export function OidcCallback() {
     <div className="min-h-screen flex items-center justify-center bg-background p-4">
       <Card className="w-full max-w-md">
         <CardHeader className="text-center">
-          <CardTitle>{t('accounts.ssoTitle')}</CardTitle>
+          <CardTitle role="heading" aria-level={1}>{t('accounts.ssoTitle')}</CardTitle>
           {!error && <CardDescription>{t('accounts.ssoFinishing')}</CardDescription>}
         </CardHeader>
         <CardContent className="space-y-4">

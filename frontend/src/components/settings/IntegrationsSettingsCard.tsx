@@ -41,9 +41,9 @@ export function IntegrationsSettingsCard() {
     </div>
   )
 
-  const password = (name: 'smtp_password' | 'caldav_password', isSet: boolean | undefined) => (
+  const password = (name: 'smtp_password' | 'caldav_password', label: string, isSet: boolean | undefined) => (
     <div className="space-y-1">
-      <Label htmlFor={`integration-${name}`}>{t('agents.password')}</Label>
+      <Label htmlFor={`integration-${name}`}>{label}</Label>
       <Input
         id={`integration-${name}`}
         type="password"
@@ -101,8 +101,8 @@ export function IntegrationsSettingsCard() {
                 </Select>
               </div>
             </div>
-            {field('smtp_username', t('agents.username'))}
-            {password('smtp_password', settings?.smtp_password_set)}
+            {field('smtp_username', t('agents.smtpUsername'))}
+            {password('smtp_password', t('agents.smtpPassword'), settings?.smtp_password_set)}
             {field('smtp_from', t('agents.smtpFrom'), 'email', 'notebook@example.com')}
             {field('smtp_sender_name', t('agents.smtpSenderName'))}
           </div>
@@ -134,8 +134,8 @@ export function IntegrationsSettingsCard() {
           <p className="text-xs text-muted-foreground">{t('agents.calendarHint')}</p>
           <div className="grid gap-3 sm:grid-cols-2">
             {field('caldav_url', t('agents.caldavUrl'), 'url', 'https://calendar.example.com/dav/')}
-            {field('caldav_username', t('agents.username'))}
-            {password('caldav_password', settings?.caldav_password_set)}
+            {field('caldav_username', t('agents.caldavUsername'))}
+            {password('caldav_password', t('agents.caldavPassword'), settings?.caldav_password_set)}
           </div>
         </section>
 
