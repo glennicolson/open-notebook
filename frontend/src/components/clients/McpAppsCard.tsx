@@ -9,7 +9,9 @@ import { useTranslation } from '@/lib/hooks/use-translation'
 
 import { CopyField } from './CopyField'
 
-const REPO_URL = 'https://github.com/lfnovo/open-notebook'
+// This fork's branch: the clients/ folders do not exist upstream.
+const REPO_URL = 'https://github.com/glennicolson/open-notebook'
+const REPO_BRANCH = 'feat/twenty-recommendations'
 /** Stands in for the user's key in the snippets; language-neutral on purpose. */
 export const ACCESS_KEY_PLACEHOLDER = 'YOUR_ACCESS_KEY'
 
@@ -137,7 +139,7 @@ export function McpAppsCard() {
                   <p className="text-sm text-muted-foreground">{t(app.descKey)}</p>
                 </div>
                 <a
-                  href={`${REPO_URL}/tree/main/clients/${app.folder}`}
+                  href={`${REPO_URL}/tree/${REPO_BRANCH}/clients/${app.folder}`}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-1 text-sm text-primary hover:underline shrink-0"
