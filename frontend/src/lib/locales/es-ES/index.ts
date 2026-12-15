@@ -1,4 +1,5 @@
 import type { TranslationShape } from '../en-US';
+import { accounts } from './accounts';
 
 export const esES = {
   common: {
@@ -1701,4 +1702,5 @@ export const esES = {
     noPasswordDescription: "Cualquier persona que pueda acceder a los puertos 8502 o 5055 puede usar esta instancia sin iniciar sesión. Define OPEN_NOTEBOOK_PASSWORD o limita los puertos publicados a 127.0.0.1.",
     securityGuide: "Leer la guía de seguridad",
   },
+  accounts,
 } satisfies TranslationShape;

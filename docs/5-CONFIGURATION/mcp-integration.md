@@ -34,7 +34,7 @@ The [Model Context Protocol](https://modelcontextprotocol.io) is an open standar
          "args": ["open-notebook-mcp"],
          "env": {
            "OPEN_NOTEBOOK_URL": "http://localhost:5055",
-           "OPEN_NOTEBOOK_PASSWORD": "your_password_here"
+           "OPEN_NOTEBOOK_PASSWORD": "onk_your_access_key_here"
          }
        }
      }
@@ -51,7 +51,7 @@ The [Model Context Protocol](https://modelcontextprotocol.io) is an open standar
          "args": ["open-notebook-mcp"],
          "env": {
            "OPEN_NOTEBOOK_URL": "http://localhost:5055",
-           "OPEN_NOTEBOOK_PASSWORD": "your_password_here"
+           "OPEN_NOTEBOOK_PASSWORD": "onk_your_access_key_here"
          }
        }
      }
@@ -72,7 +72,7 @@ Add to your VS Code settings or `.vscode/mcp.json`:
       "args": ["open-notebook-mcp"],
       "env": {
         "OPEN_NOTEBOOK_URL": "http://localhost:5055",
-        "OPEN_NOTEBOOK_PASSWORD": "your_password_here"
+        "OPEN_NOTEBOOK_PASSWORD": "onk_your_access_key_here"
       }
     }
   }
@@ -82,7 +82,9 @@ Add to your VS Code settings or `.vscode/mcp.json`:
 ## Configuration
 
 - **OPEN_NOTEBOOK_URL**: URL to your Open Notebook API (default: `http://localhost:5055`)
-- **OPEN_NOTEBOOK_PASSWORD**: Optional - only needed if you've enabled password protection. The MCP server sends it as the bearer token on each request, which the API accepts while `OPEN_NOTEBOOK_ALLOW_PASSWORD_BEARER` is `true` (the default; see [Security](security.md#how-the-api-checks-it)). Keep that setting on while you use the MCP server, and leave `OPEN_NOTEBOOK_USERNAME` unset: with a [username](security.md#adding-a-username) the bare password is refused, so the MCP server cannot connect. The same goes for a [stored login](security.md#the-stored-login): the MCP server needs a password configured with `OPEN_NOTEBOOK_PASSWORD`.
+- **OPEN_NOTEBOOK_PASSWORD**: an [access key](security.md#access-keys), when the instance has a login. Make one on the Account page under *Access keys* (give it `write` if the agent should add sources and notes, and limit it to notebooks if you like). The MCP server sends this value as the bearer token on every request, and the API accepts the key whatever kind of login is set: stored, with a username, with passkeys, or single sign-on. The key acts as you, never with more than your role, and cannot reach accounts, credentials or backups. Revoke it on the same page to cut the agent off.
+
+  Before access keys, this variable held the instance password, which only worked with a password in the configuration and no username. That still works while `OPEN_NOTEBOOK_ALLOW_PASSWORD_BEARER` is `true`, but a key is the way to go.
 
 ### For Remote Servers
 
@@ -180,7 +182,7 @@ The Open Notebook MCP server is published to the official MCP Registry:
 ### Connection Errors
 
 1. Verify the `OPEN_NOTEBOOK_URL` is correct and accessible
-2. If using password protection, ensure `OPEN_NOTEBOOK_PASSWORD` is set correctly
+2. If the instance has a login, ensure `OPEN_NOTEBOOK_PASSWORD` holds an access key that is not revoked or expired (`401`), and that the key's scopes allow the action (`403`)
 3. For remote servers, make sure port 5055 is accessible from your machine
 4. Check firewall settings if connecting to a remote server
 

@@ -13,6 +13,7 @@ from fastapi.responses import JSONResponse
 
 from api.api_rate_limit import share_link_rate_limiter
 from api.login_rate_limit import client_key
+from api.models_accounts import SharedView
 from api.share_links import build_view, resolve_token
 from open_notebook.exceptions import NotFoundError
 
@@ -29,7 +30,7 @@ PRIVATE_HEADERS = {
 NOT_FOUND = "This link does not exist, was revoked or has expired."
 
 
-@router.get("/shared/{token}")
+@router.get("/shared/{token}", response_model=SharedView)
 async def get_shared(token: str, request: Request, response: Response):
     """What the link shares, read only. Never credentials or other notebooks."""
     retry_after = share_link_rate_limiter.take(f"shared:{client_key(request)}")
@@ -52,4 +53,4 @@ async def get_shared(token: str, request: Request, response: Response):
         )
     for name, value in PRIVATE_HEADERS.items():
         response.headers[name] = value
-    return view.model_dump(mode="json")
+    return view

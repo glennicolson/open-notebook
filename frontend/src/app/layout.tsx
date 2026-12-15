@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import {
   Bricolage_Grotesque,
   Instrument_Sans,
@@ -13,6 +14,7 @@ import { ErrorBoundary } from "@/components/common/ErrorBoundary";
 import { ConnectionGuard } from "@/components/common/ConnectionGuard";
 import { themeScript } from "@/lib/theme-script";
 import { I18nProvider } from "@/components/providers/I18nProvider";
+import { nonceFromPolicy } from "@/lib/security-headers";
 
 const instrumentSans = Instrument_Sans({
   subsets: ["latin"],
@@ -35,15 +37,19 @@ export const metadata: Metadata = {
   description: "Privacy-focused research and knowledge management",
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  // The proxy gives every page a script nonce (src/proxy.ts); the inline
+  // theme script needs it to run. Reading the request makes every page
+  // render per request, which the nonce requires anyway.
+  const nonce = nonceFromPolicy((await headers()).get("content-security-policy"));
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+        <script nonce={nonce} dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
       <body
         className={`${instrumentSans.variable} ${bricolageGrotesque.variable} ${splineSansMono.variable} font-sans`}

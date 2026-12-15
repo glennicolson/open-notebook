@@ -1,4 +1,5 @@
 import type { TranslationShape } from '../en-US';
+import { accounts } from './accounts';
 
 export const frFR = {
   common: {
@@ -1700,4 +1701,5 @@ export const frFR = {
     noPasswordDescription: "Toute personne pouvant accéder aux ports 8502 ou 5055 peut utiliser cette instance sans se connecter. Définissez OPEN_NOTEBOOK_PASSWORD ou liez les ports publiés à 127.0.0.1.",
     securityGuide: "Lire le guide de sécurité",
   },
+  accounts,
 } satisfies TranslationShape;

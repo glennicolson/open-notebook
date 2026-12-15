@@ -32,9 +32,15 @@ const stored: LoginAccount = {
   setup_available: false,
   setup_code_path: null,
   password_min_length: 10,
+  user_id: null,
+  display_name: null,
+  email: null,
+  role: null,
+  has_password: true,
+  totp_enabled: false,
 }
 
-const none: PasskeyList = { available: true, passkeys: [], recovery_codes_left: 0, max_passkeys: 20 }
+const none: PasskeyList = { available: true, passkeys: [], recovery_codes_left: 0, max_passkeys: 20, totp_enabled: false }
 const two: PasskeyList = {
   available: true,
   passkeys: [
@@ -43,6 +49,7 @@ const two: PasskeyList = {
   ],
   recovery_codes_left: 9,
   max_passkeys: 20,
+  totp_enabled: false,
 }
 
 const addPasskey = vi.fn()

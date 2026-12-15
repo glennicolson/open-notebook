@@ -43,6 +43,7 @@ What each feature needs:
 | [Creating Podcasts](creating-podcasts.md) | Generating episodes, episode and speaker profiles |
 | [Subscribe in a Podcast App](podcast-feed.md) | The private podcast feed, replacing and turning off its link |
 | [Working Across Notebooks](working-across-notebooks.md) | Tags, collections, Library chat over several notebooks, merging notebooks |
+| [Accounts, Sharing and Access Keys](accounts-and-sharing.md) | Your account, people and roles, sharing notebooks, read-only links, access keys for agents |
 | [Moving Notebooks In and Out](portable-notebooks.md) | Exporting a notebook as a zip, importing bundles and files from other tools |
 
 ---

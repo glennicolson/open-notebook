@@ -39,7 +39,7 @@ export default defineConfig({
     {
       // Everything that runs without a password.
       name: 'main',
-      testIgnore: /auth(-username|-stored|-passkey)?\.spec\.ts/,
+      testIgnore: /auth(-username|-stored|-passkey|-accounts)?\.spec\.ts/,
       use: { ...devices['Desktop Chrome'] },
     },
     {
@@ -58,6 +58,13 @@ export default defineConfig({
       // The login kept in the database: no password in the API's configuration.
       name: 'auth-stored',
       testMatch: /auth-stored\.spec\.ts/,
+      use: { ...devices['Desktop Chrome'] },
+    },
+    {
+      // User accounts, sharing and access keys: the database login of
+      // auth-stored is the first admin, so this runs right after it.
+      name: 'auth-accounts',
+      testMatch: /auth-accounts\.spec\.ts/,
       use: { ...devices['Desktop Chrome'] },
     },
     {

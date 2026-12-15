@@ -1,3 +1,5 @@
+import { accounts } from './accounts';
+
 export const enUS = {
   common: {
     search: "Search...",
@@ -1700,6 +1702,7 @@ export const enUS = {
     noPasswordDescription: "Anyone who can reach ports 8502 or 5055 can use this instance without signing in. Set OPEN_NOTEBOOK_PASSWORD or bind the published ports to 127.0.0.1.",
     securityGuide: "Read the security guide",
   },
+  accounts,
 }
 
 // Compile-time shape of the en-US translations. Every other locale must

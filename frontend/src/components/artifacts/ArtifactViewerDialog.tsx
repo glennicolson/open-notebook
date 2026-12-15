@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { AlertCircle, Download, RefreshCw, Trash2 } from 'lucide-react'
+import { AlertCircle, Download, Link2, RefreshCw, Trash2 } from 'lucide-react'
 
 import { ARTIFACT_EXPORT_KEYS, ARTIFACT_STATUS_KEYS } from '@/components/artifacts/artifact-labels'
 import { ArtifactView } from '@/components/artifacts/renderers/registry'
@@ -19,6 +19,8 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { useArtifact, useDeleteArtifact, useExportArtifact, useRegenerateArtifact } from '@/lib/hooks/use-artifacts'
 import { useTranslation } from '@/lib/hooks/use-translation'
+import { useAccountRole } from '@/lib/hooks/use-accounts'
+import { ShareDialog } from '@/components/accounts/ShareDialog'
 
 interface ArtifactViewerDialogProps {
   artifactId: string | null
@@ -33,6 +35,8 @@ export function ArtifactViewerDialog({ artifactId, onClose }: ArtifactViewerDial
   const remove = useDeleteArtifact()
   const exportArtifact = useExportArtifact()
   const [confirmDelete, setConfirmDelete] = useState(false)
+  const [sharing, setSharing] = useState(false)
+  const { multiUser } = useAccountRole()
   const busy = artifact?.status === 'queued' || artifact?.status === 'running'
 
   return (
@@ -92,6 +96,12 @@ export function ArtifactViewerDialog({ artifactId, onClose }: ArtifactViewerDial
                   </DropdownMenuContent>
                 </DropdownMenu>
               )}
+              {multiUser && artifact.status === 'completed' && (
+                <Button variant="outline" size="sm" onClick={() => setSharing(true)}>
+                  <Link2 className="mr-2 size-4" />
+                  {t('accounts.shareLink')}
+                </Button>
+              )}
               <Button
                 variant="outline"
                 size="sm"
@@ -109,6 +119,17 @@ export function ArtifactViewerDialog({ artifactId, onClose }: ArtifactViewerDial
           )}
         </DialogContent>
       </Dialog>
+
+      {artifact && sharing && (
+        <ShareDialog
+          notebookId={artifact.notebook_id}
+          open={sharing}
+          onOpenChange={setSharing}
+          initialTab="links"
+          initialKind="artifact"
+          initialTarget={artifact.id}
+        />
+      )}
 
       <ConfirmDialog
         open={confirmDelete}

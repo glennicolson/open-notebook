@@ -19,10 +19,47 @@ vi.mock('@/lib/hooks/use-privacy', () => ({
   usePrivacyStatus: () => privacyStatus,
 }))
 
+// Account role decides the Account/Users entries and the create menu.
+const role = vi.hoisted(() => ({
+  multiUser: false,
+  isAdmin: false,
+  canWrite: true,
+}))
+vi.mock('@/lib/hooks/use-accounts', () => ({
+  useAccountRole: () => role,
+}))
+
 describe('AppSidebar', () => {
   afterEach(() => {
     vi.mocked(usePathname).mockReturnValue('')
     privacyStatus.data = undefined
+    Object.assign(role, { multiUser: false, isAdmin: false, canWrite: true })
+  })
+
+  it('hides Account and Users without user accounts', () => {
+    const { container } = render(<AppSidebar />)
+    expect(container.querySelector('a[href="/settings/account"]')).toBeNull()
+    expect(container.querySelector('a[href="/settings/users"]')).toBeNull()
+  })
+
+  it('shows Users only to admins', () => {
+    Object.assign(role, { multiUser: true, isAdmin: false })
+    const { container, rerender } = render(<AppSidebar />)
+    expect(container.querySelector('a[href="/settings/account"]')).not.toBeNull()
+    expect(container.querySelector('a[href="/settings/users"]')).toBeNull()
+
+    Object.assign(role, { isAdmin: true })
+    rerender(<AppSidebar />)
+    expect(container.querySelector('a[href="/settings/users"]')?.textContent).toBe('accounts.navUsers')
+  })
+
+  it('hides the create menu from viewers', () => {
+    const { rerender } = render(<AppSidebar />)
+    expect(screen.queryByText('common.create')).not.toBeNull()
+
+    Object.assign(role, { multiUser: true, canWrite: false })
+    rerender(<AppSidebar />)
+    expect(screen.queryByText('common.create')).toBeNull()
   })
 
   it('links to the Usage and Privacy pages', () => {

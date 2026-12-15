@@ -331,6 +331,9 @@ cmd_run() {
   # the journey creates the login itself with the one-time setup code.
   E2E_PASSWORD="" E2E_USERNAME="" cmd_restart_api
   (cd "$ROOT/frontend" && npx playwright test --project=auth-stored "$@") || status=$?
+  # Accounts (ADR-028): that login is the first admin; it creates a user,
+  # shares a notebook with them and makes an access key.
+  (cd "$ROOT/frontend" && npx playwright test --project=auth-accounts "$@") || status=$?
   # Then passkeys as that login's second step: a fresh login, a virtual
   # authenticator in the browser, the page opened at localhost.
   remove_stored_login

@@ -13,6 +13,7 @@ import { formatDistanceToNow } from 'date-fns'
 import { getDateLocale } from '@/lib/utils/date-locale'
 import { InlineEdit } from '@/components/common/InlineEdit'
 import { useTranslation } from '@/lib/hooks/use-translation'
+import { ShareButton } from '@/components/accounts/ShareDialog'
 
 interface NotebookHeaderProps {
   notebook: NotebookResponse
@@ -70,6 +71,7 @@ export function NotebookHeader({ notebook }: NotebookHeaderProps) {
               )}
             </div>
             <div className="flex gap-2">
+              <ShareButton notebookId={notebook.id} />
               <NotebookExtraActionsMenu notebook={notebook} />
               <Button
                 variant="outline"

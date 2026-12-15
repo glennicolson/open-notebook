@@ -21,6 +21,12 @@ const noLogin: LoginAccount = {
   setup_available: true,
   setup_code_path: '/srv/open-notebook/data/login-setup-code',
   password_min_length: 10,
+  user_id: null,
+  display_name: null,
+  email: null,
+  role: null,
+  has_password: true,
+  totp_enabled: false,
 }
 
 const stored: LoginAccount = {
@@ -30,6 +36,12 @@ const stored: LoginAccount = {
   setup_available: false,
   setup_code_path: null,
   password_min_length: 10,
+  user_id: null,
+  display_name: null,
+  email: null,
+  role: null,
+  has_password: true,
+  totp_enabled: false,
 }
 
 const setupLogin = vi.fn()

@@ -46,7 +46,10 @@ import {
   GraduationCap,
   Shapes,
   MessagesSquare,
+  UserCircle,
+  Users,
 } from 'lucide-react'
+import { useAccountRole } from '@/lib/hooks/use-accounts'
 
 const getNavigation = (t: TFunction) => [
   {
@@ -77,6 +80,8 @@ const getNavigation = (t: TFunction) => [
       { name: t('navigation.transformations'), href: '/transformations', icon: Shuffle, iconClass: undefined },
       { name: t('artifacts.typesNav'), href: '/artifact-types', icon: Shapes, iconClass: undefined },
       { name: t('navigation.settings'), href: '/settings', icon: Settings, iconClass: undefined },
+      { name: t('accounts.navAccount'), href: '/settings/account', icon: UserCircle, iconClass: undefined, accountsOnly: true },
+      { name: t('accounts.navUsers'), href: '/settings/users', icon: Users, iconClass: undefined, adminOnly: true },
       { name: t('usage.navLabel'), href: '/usage', icon: Activity, iconClass: undefined },
       { name: t('privacy.navLabel'), href: '/privacy', icon: ShieldCheck, iconClass: undefined },
       { name: t('navigation.advanced'), href: '/advanced', icon: Wrench, iconClass: undefined },
@@ -99,7 +104,14 @@ type CreateTarget = 'source' | 'notebook' | 'podcast'
 
 export function AppSidebar() {
   const { t } = useTranslation()
-  const navigation = getNavigation(t)
+  const { multiUser, isAdmin, canWrite } = useAccountRole()
+  // Account pages exist with accounts in the database; Users only for admins.
+  const navigation = getNavigation(t).map((section) => ({
+    ...section,
+    items: section.items.filter(
+      (item) => !(('adminOnly' in item && !isAdmin) || ('accountsOnly' in item && !multiUser))
+    ),
+  }))
   const pathname = usePathname()
   const { logout } = useAuth()
   const { isCollapsed, toggleCollapse } = useSidebarStore()
@@ -187,6 +199,8 @@ export function AppSidebar() {
             isCollapsed ? 'px-2' : 'px-3'
           )}
         >
+          {/* Viewers can only read: nothing to create. */}
+          {canWrite && (
           <div
             className={cn(
               'mb-4',
@@ -263,6 +277,7 @@ export function AppSidebar() {
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
+          )}
 
           {navigation.map((section, index) => (
             <div key={section.title}>

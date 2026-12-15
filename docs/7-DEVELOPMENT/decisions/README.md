@@ -68,5 +68,8 @@ What this makes easier, what it makes harder, what to watch. (bullets)
 | [ADR-025](ADR-025-login-stored-in-the-database.md) | The login stored in the database as a password hash, created with a one-time setup code | Accepted |
 | [ADR-026](ADR-026-passkeys-as-second-step.md) | Passkeys as the second step of the stored login, each bound to the address it was registered at | Accepted |
 | [ADR-027](ADR-027-what-a-stolen-session-cannot-do.md) | A stolen session cannot redirect saved keys, restore foreign database code or last more than 30 days | Accepted |
+| [ADR-028](ADR-028-user-accounts-and-access-keys.md) | User accounts with roles (the stored login becomes the first admin), and per-user access keys for agents | Accepted |
+| [ADR-029](ADR-029-notebook-permissions-and-share-links.md) | Notebook owners, shares and roles checked through one helper; read-only share links | Accepted |
+| [ADR-030](ADR-030-audit-log-totp-sso-and-rate-limits.md) | Audit log, authenticator-app codes, OpenID Connect single sign-on, persistent lockout and API rate limits | Accepted |
 | [PDR-001](PDR-001-single-user-first.md) | Single-user first; don't preclude multi-user | Accepted |
 | [PDR-002](PDR-002-provider-agnostic-core.md) | Provider-agnostic core by default | Accepted |

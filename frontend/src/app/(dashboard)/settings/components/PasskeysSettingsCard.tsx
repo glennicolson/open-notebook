@@ -27,7 +27,7 @@ import { passkeysSupported } from '@/lib/webauthn'
 
 type Translate = ReturnType<typeof useTranslation>['t']
 
-function refusalMessage(result: PasskeyChangeResult, t: Translate): string {
+export function refusalMessage(result: PasskeyChangeResult, t: Translate): string {
   if (result.passkeyError === 'duplicate') return t('passkeys.alreadyRegistered')
   if (result.passkeyError === 'unsupported') return t('passkeys.unsupported')
   if (result.passkeyError) return t('passkeys.cancelled')
@@ -58,7 +58,7 @@ function Notice({ tone, children }: { tone: 'on' | 'off' | 'plain'; children: Re
 }
 
 /** The codes are shown once: the dialog closes only on its own button. */
-function RecoveryCodesDialog({ codes, onClose }: { codes: string[] | null; onClose: () => void }) {
+export function RecoveryCodesDialog({ codes, onClose }: { codes: string[] | null; onClose: () => void }) {
   const { t } = useTranslation()
   const copy = async () => {
     try {

@@ -262,6 +262,9 @@ class SharedArtifact(BaseModel):
     title: Optional[str] = None
     type_name: Optional[str] = None
     format: Optional[str] = None
+    renderer: Optional[str] = Field(
+        None, description="The Studio renderer that displays it (as in the app)"
+    )
     content: Optional[Any] = None
     created: Optional[datetime] = None
 

@@ -1,4 +1,5 @@
 import type { TranslationShape } from '../en-US';
+import { accounts } from './accounts';
 
 export const zhCN = {
   common: {
@@ -1700,4 +1701,5 @@ export const zhCN = {
     noPasswordDescription: "任何能够访问 8502 或 5055 端口的人都可以无需登录使用此实例。请设置 OPEN_NOTEBOOK_PASSWORD，或将已发布端口绑定到 127.0.0.1。",
     securityGuide: "阅读安全指南",
   },
+  accounts,
 } satisfies TranslationShape;

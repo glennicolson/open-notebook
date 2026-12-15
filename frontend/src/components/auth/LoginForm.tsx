@@ -12,14 +12,16 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { AlertCircle } from 'lucide-react'
 import { LoadingSpinner } from '@/components/common/LoadingSpinner'
 import { useTranslation } from '@/lib/hooks/use-translation'
+import Link from 'next/link'
 import { SecondStepForm } from './SecondStepForm'
+import { SsoButton } from './SsoButton'
 
 export function LoginForm() {
   const { t, language } = useTranslation()
   const [password, setPassword] = useState('')
   const [username, setUsername] = useState('')
   const { login, isLoading, error } = useAuth()
-  const { authRequired, usernameRequired, checkAuthRequired, hasHydrated, isAuthenticated, retryAfterSeconds, secondStep } = useAuthStore()
+  const { authRequired, usernameRequired, checkAuthRequired, hasHydrated, isAuthenticated, retryAfterSeconds, secondStep, ssoAvailable, ssoName } = useAuthStore()
   const [isCheckingAuth, setIsCheckingAuth] = useState(true)
   const [configInfo, setConfigInfo] = useState<{ apiUrl: string; version: string; buildTime: string } | null>(null)
   const router = useRouter()
@@ -204,6 +206,16 @@ export function LoginForm() {
             >
               {isLoading ? t('auth.signingIn') : t('auth.signIn')}
             </Button>
+
+            {ssoAvailable && <SsoButton name={ssoName} disabled={isLoading} />}
+
+            {usernameRequired && (
+              <p className="text-center text-xs text-muted-foreground">
+                <Link href="/setup-account" className="underline underline-offset-2 hover:text-foreground">
+                  {t('accounts.haveSetupCode')}
+                </Link>
+              </p>
+            )}
 
             {configInfo && (
               <div className="text-xs text-center text-muted-foreground pt-2 border-t">

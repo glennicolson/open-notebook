@@ -29,6 +29,7 @@ import { SecondStepForm } from './SecondStepForm'
 
 const finishWithPasskey = vi.fn()
 const finishWithRecoveryCode = vi.fn()
+const finishWithTotp = vi.fn()
 
 function step(overrides: Partial<SecondStep> = {}): SecondStep {
   return {
@@ -48,6 +49,7 @@ describe('SecondStepForm', () => {
       secondStep: step(),
       finishWithPasskey,
       finishWithRecoveryCode,
+      finishWithTotp,
       error: null,
     })
   })
@@ -182,5 +184,47 @@ describe('SecondStepForm', () => {
     render(<SecondStepForm />)
     fireEvent.click(screen.getByRole('button', { name: 'passkeys.startOver' }))
     expect(useAuthStore.getState().secondStep).toBeNull()
+  })
+
+  describe('with an authenticator app', () => {
+    it('asks for its code when there is no passkey, and forgives a typo', async () => {
+      useAuthStore.setState({ secondStep: step({ passkeyOptions: null, totp: true }) })
+      render(<SecondStepForm />)
+
+      expect(screen.getByText('accounts.totpStepDesc')).toBeInTheDocument()
+      expect(webauthn.getPasskey).not.toHaveBeenCalled()
+      const input = screen.getByLabelText('accounts.totpCodeLabel')
+      expect(input).toHaveAttribute('inputmode', 'numeric')
+
+      finishWithTotp.mockResolvedValueOnce({ ok: false, status: 401 })
+      fireEvent.change(input, { target: { value: ' 123456 ' } })
+      fireEvent.click(screen.getByRole('button', { name: 'passkeys.signInWithCode' }))
+      expect(await screen.findByRole('alert')).toHaveTextContent('accounts.totpCodeWrong')
+      expect(finishWithTotp).toHaveBeenCalledWith('123456')
+      expect(finishWithRecoveryCode).not.toHaveBeenCalled()
+
+      finishWithTotp.mockResolvedValueOnce({ ok: true })
+      fireEvent.click(screen.getByRole('button', { name: 'passkeys.signInWithCode' }))
+      await waitFor(() => expect(push).toHaveBeenCalled())
+    })
+
+    it('can switch from the passkey to the code', async () => {
+      webauthn.getPasskey.mockReturnValue(new Promise(() => undefined))
+      useAuthStore.setState({ secondStep: step({ totp: true }) })
+      render(<SecondStepForm />)
+
+      fireEvent.click(await screen.findByRole('button', { name: 'accounts.useTotpCode' }))
+      expect(screen.getByLabelText('accounts.totpCodeLabel')).toBeInTheDocument()
+    })
+
+    it('can fall back to a recovery code', () => {
+      useAuthStore.setState({ secondStep: step({ passkeyOptions: null, totp: true }) })
+      render(<SecondStepForm />)
+
+      fireEvent.click(screen.getByRole('button', { name: 'passkeys.useRecoveryCode' }))
+      expect(screen.getByLabelText('passkeys.recoveryCodeLabel')).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'accounts.useTotpCode' }))
+      expect(screen.getByLabelText('accounts.totpCodeLabel')).toBeInTheDocument()
+    })
   })
 })

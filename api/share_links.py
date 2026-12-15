@@ -183,6 +183,7 @@ def _artifact(row: Dict[str, Any]) -> SharedArtifact:
         title=row.get("title"),
         type_name=row.get("type_title") or row.get("type_name"),
         format=row.get("output_format"),
+        renderer=row.get("renderer"),
         content=row.get("content"),
         created=_as_utc(row.get("created")),
     )
@@ -227,7 +228,7 @@ async def build_view(row: Dict[str, Any]) -> SharedView:
             if isinstance(n, dict)
         ]
         sources = await repo_query(
-            "SELECT id, title, asset.url AS url, "
+            "SELECT id, title, created, asset.url AS url, "
             "(IF asset.url != NONE THEN 'link' ELSE IF asset.file_path != NONE "
             "THEN 'file' ELSE 'text' END) AS kind FROM source WHERE id IN "
             "(SELECT VALUE in FROM reference WHERE out = $nb) "

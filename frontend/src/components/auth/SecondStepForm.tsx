@@ -18,13 +18,16 @@ import { getPasskey, PasskeyError, passkeysSupported } from '@/lib/webauthn'
 export function SecondStepForm() {
   const { t } = useTranslation()
   const router = useRouter()
-  const { secondStep, finishWithPasskey, finishWithRecoveryCode, cancelSecondStep } = useAuthStore()
+  const { secondStep, finishWithPasskey, finishWithRecoveryCode, finishWithTotp, cancelSecondStep } = useAuthStore()
 
   const supported = passkeysSupported()
   const passkeyOptions = secondStep?.passkeyOptions ?? null
   const canUsePasskey = supported && passkeyOptions !== null
+  const canUseTotp = secondStep?.totp === true
 
-  const [mode, setMode] = useState<'passkey' | 'recovery'>(canUsePasskey ? 'passkey' : 'recovery')
+  const [mode, setMode] = useState<'passkey' | 'totp' | 'recovery'>(
+    canUsePasskey ? 'passkey' : canUseTotp ? 'totp' : 'recovery'
+  )
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [code, setCode] = useState('')
@@ -85,10 +88,10 @@ export function SecondStepForm() {
   // Ask for the passkey straight away, once per sign-in attempt. A browser
   // that wants a click first refuses, and the button below is that click.
   useEffect(() => {
-    if (!secondStep || !canUsePasskey || startedFor.current === secondStep.token) return
+    if (!secondStep || !canUsePasskey || mode !== 'passkey' || startedFor.current === secondStep.token) return
     startedFor.current = secondStep.token
     void askPasskey()
-  }, [secondStep, canUsePasskey, askPasskey])
+  }, [secondStep, canUsePasskey, mode, askPasskey])
 
   if (!secondStep) return null
 
@@ -97,7 +100,8 @@ export function SecondStepForm() {
     if (!code.trim() || expired()) return
     setBusy(true)
     setError(null)
-    const result = await finishWithRecoveryCode(code.trim())
+    const result =
+      mode === 'totp' ? await finishWithTotp(code.trim()) : await finishWithRecoveryCode(code.trim())
     setBusy(false)
     if (result.ok) {
       router.push(consumeRedirectAfterLogin())
@@ -105,14 +109,27 @@ export function SecondStepForm() {
     }
     if (result.status === 401 && !expired()) {
       // A typo: the same step can be tried again.
-      setError(t('passkeys.codeWrong'))
+      setError(mode === 'totp' ? t('accounts.totpCodeWrong') : t('passkeys.codeWrong'))
       return
     }
     if (result.status === 401) return
     endStep(result, result.detail || t('loginSettings.failed'))
   }
 
-  const notice = !supported
+  const switchTo = (next: 'totp' | 'recovery') => {
+    // A prompt that is still open (a security key waiting to be touched)
+    // must not block the way to the code.
+    prompt.current?.abort()
+    prompt.current = null
+    setBusy(false)
+    setError(null)
+    setCode('')
+    setMode(next)
+  }
+
+  const notice = canUseTotp && !canUsePasskey
+    ? null
+    : !supported
     ? t('passkeys.unsupported')
     : passkeyOptions === null
       ? t('passkeys.notHere', { origins: secondStep.passkeyOrigins.join(', ') })
@@ -123,7 +140,9 @@ export function SecondStepForm() {
       <Card className="w-full max-w-md">
         <CardHeader className="text-center">
           <CardTitle>{t('passkeys.secondStepTitle')}</CardTitle>
-          <CardDescription>{t('passkeys.secondStepDesc')}</CardDescription>
+          <CardDescription>
+            {mode === 'totp' ? t('accounts.totpStepDesc') : t('passkeys.secondStepDesc')}
+          </CardDescription>
         </CardHeader>
         <CardContent>
           <div className="space-y-4">
@@ -138,23 +157,27 @@ export function SecondStepForm() {
               </Button>
             )}
 
-            {mode === 'recovery' && (
+            {(mode === 'recovery' || mode === 'totp') && (
               <form onSubmit={submitCode} className="space-y-3">
                 <Input
-                  name="recovery-code"
+                  key={mode}
+                  name={mode === 'totp' ? 'totp-code' : 'recovery-code'}
                   autoComplete="one-time-code"
                   autoCapitalize="none"
                   autoCorrect="off"
                   spellCheck={false}
+                  inputMode={mode === 'totp' ? 'numeric' : undefined}
                   autoFocus
-                  aria-label={t('passkeys.recoveryCodeLabel')}
-                  placeholder="xxxx-xxxx-xxxx-xxxx"
+                  aria-label={mode === 'totp' ? t('accounts.totpCodeLabel') : t('passkeys.recoveryCodeLabel')}
+                  placeholder={mode === 'totp' ? '123456' : 'xxxx-xxxx-xxxx-xxxx'}
                   className="font-mono"
                   value={code}
                   onChange={(e) => setCode(e.target.value)}
                   disabled={busy}
                 />
-                <p className="text-xs text-muted-foreground">{t('passkeys.recoveryCodeHelp')}</p>
+                <p className="text-xs text-muted-foreground">
+                  {mode === 'totp' ? t('accounts.totpCodeHelp') : t('passkeys.recoveryCodeHelp')}
+                </p>
                 <Button type="submit" className="w-full" disabled={busy || !code.trim()}>
                   {busy ? t('auth.signingIn') : t('passkeys.signInWithCode')}
                 </Button>
@@ -169,38 +192,30 @@ export function SecondStepForm() {
             )}
 
             <div className="flex flex-col items-center gap-1 border-t pt-3">
-              {mode === 'passkey' ? (
+              {mode !== 'passkey' && canUsePasskey && (
                 <Button
                   type="button"
                   variant="link"
                   size="sm"
                   onClick={() => {
-                    // A prompt that is still open (a security key waiting to
-                    // be touched) must not block the way to the code.
-                    prompt.current?.abort()
-                    prompt.current = null
-                    setBusy(false)
                     setError(null)
-                    setMode('recovery')
+                    setCode('')
+                    setMode('passkey')
                   }}
+                  disabled={busy}
                 >
+                  {t('passkeys.backToPasskey')}
+                </Button>
+              )}
+              {mode !== 'totp' && canUseTotp && (
+                <Button type="button" variant="link" size="sm" onClick={() => switchTo('totp')}>
+                  {t('accounts.useTotpCode')}
+                </Button>
+              )}
+              {mode !== 'recovery' && (
+                <Button type="button" variant="link" size="sm" onClick={() => switchTo('recovery')}>
                   {t('passkeys.useRecoveryCode')}
                 </Button>
-              ) : (
-                canUsePasskey && (
-                  <Button
-                    type="button"
-                    variant="link"
-                    size="sm"
-                    onClick={() => {
-                      setError(null)
-                      setMode('passkey')
-                    }}
-                    disabled={busy}
-                  >
-                    {t('passkeys.backToPasskey')}
-                  </Button>
-                )
               )}
               <Button
                 type="button"

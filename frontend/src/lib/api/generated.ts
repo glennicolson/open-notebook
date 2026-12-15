@@ -7474,6 +7474,90 @@ export interface components {
             /** Links */
             links: components["schemas"]["ShareLinkInfo"][];
         };
+        /** SharedArtifact */
+        SharedArtifact: {
+            /** Content */
+            content?: unknown | null;
+            /** Created */
+            created?: string | null;
+            /** Format */
+            format?: string | null;
+            /** Id */
+            id: string;
+            /**
+             * Renderer
+             * @description The Studio renderer that displays it (as in the app)
+             */
+            renderer?: string | null;
+            /** Title */
+            title?: string | null;
+            /** Type Name */
+            type_name?: string | null;
+        };
+        /** SharedChatMessage */
+        SharedChatMessage: {
+            /** Content */
+            content: string;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "human" | "ai";
+        };
+        /** SharedNote */
+        SharedNote: {
+            /** Content */
+            content?: string | null;
+            /** Id */
+            id: string;
+            /** Title */
+            title?: string | null;
+            /** Updated */
+            updated?: string | null;
+        };
+        /** SharedSource */
+        SharedSource: {
+            /** Id */
+            id: string;
+            /** Kind */
+            kind?: string | null;
+            /** Title */
+            title?: string | null;
+            /** Url */
+            url?: string | null;
+        };
+        /**
+         * SharedView
+         * @description What a read-only share link shows. Never credentials or other notebooks.
+         */
+        SharedView: {
+            /** Artifacts */
+            artifacts?: components["schemas"]["SharedArtifact"][];
+            /** Chat Title */
+            chat_title?: string | null;
+            /** Expires At */
+            expires_at?: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "notebook" | "artifact" | "chat";
+            /**
+             * Label
+             * @default
+             */
+            label?: string;
+            /** Messages */
+            messages?: components["schemas"]["SharedChatMessage"][];
+            /** Notebook Description */
+            notebook_description?: string | null;
+            /** Notebook Name */
+            notebook_name: string;
+            /** Notes */
+            notes?: components["schemas"]["SharedNote"][];
+            /** Sources */
+            sources?: components["schemas"]["SharedSource"][];
+        };
         /** SignedOutResponse */
         SignedOutResponse: {
             /** Revoked */
@@ -14214,7 +14298,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["SharedView"];
                 };
             };
             /** @description Validation Error */

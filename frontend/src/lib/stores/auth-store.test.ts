@@ -509,3 +509,91 @@ describe('auth store: sign out everywhere', () => {
     expect(useAuthStore.getState().token).toBe(SESSION_TOKEN)
   })
 })
+
+describe('auth store: accounts', () => {
+  const STEP = { token: 'onc_second_step', expires_in: 300, passkey_options: null, totp: true }
+
+  it('finishes the second step with an authenticator code', async () => {
+    fetchMock.mockResolvedValueOnce(jsonResponse(200, { token: null, second_step: STEP }))
+    await useAuthStore.getState().login(PASSWORD, 'morgan')
+    expect(useAuthStore.getState().secondStep?.totp).toBe(true)
+
+    fetchMock.mockResolvedValueOnce(jsonResponse(401, { detail: 'That code is not right.' }))
+    expect((await useAuthStore.getState().finishWithTotp('000000')).ok).toBe(false)
+    expect(useAuthStore.getState().secondStep).not.toBeNull()
+
+    fetchMock.mockResolvedValueOnce(jsonResponse(200, { token: SESSION_TOKEN }))
+    expect(await useAuthStore.getState().finishWithTotp('123456')).toEqual({ ok: true })
+    const [url, init] = fetchMock.mock.calls[2]
+    expect(url).toBe('http://api.test/api/auth/login/totp')
+    expect(JSON.parse(init.body)).toEqual({ second_step_token: 'onc_second_step', code: '123456' })
+    expect(useAuthStore.getState().token).toBe(SESSION_TOKEN)
+    expect(useAuthStore.getState().secondStep).toBeNull()
+  })
+
+  it('needs a step to finish with a code', async () => {
+    expect((await useAuthStore.getState().finishWithTotp('123456')).ok).toBe(false)
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('sets up an account with its setup code and signs in', async () => {
+    fetchMock.mockResolvedValueOnce(jsonResponse(200, { token: SESSION_TOKEN }))
+
+    const result = await useAuthStore.getState().setupAccount('robin', 'TEST-SETUP-CODE', PASSWORD)
+
+    expect(result).toEqual({ ok: true, outcome: 'signed-in' })
+    const [url, init] = fetchMock.mock.calls[0]
+    expect(url).toBe('http://api.test/api/auth/setup-account')
+    expect(JSON.parse(init.body)).toEqual({ username: 'robin', setup_code: 'TEST-SETUP-CODE', password: PASSWORD })
+    expect(useAuthStore.getState().isAuthenticated).toBe(true)
+    expect(storedAuth()).not.toContain(PASSWORD)
+  })
+
+  it('reports a wrong setup code', async () => {
+    fetchMock.mockResolvedValueOnce(jsonResponse(401, { detail: 'No.' }))
+    const result = await useAuthStore.getState().setupAccount('robin', 'WRONG', PASSWORD)
+    expect(result.ok).toBe(false)
+    expect(result.status).toBe(401)
+    expect(useAuthStore.getState().token).toBeNull()
+  })
+
+  it('finishes single sign-on, possibly with a second step', async () => {
+    fetchMock.mockResolvedValueOnce(jsonResponse(200, { token: null, second_step: STEP }))
+    const result = await useAuthStore.getState().finishOidc('the-code', 'the-state')
+    expect(result).toEqual({ ok: true, outcome: 'second-step' })
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ code: 'the-code', state: 'the-state' })
+    expect(fetchMock.mock.calls[0][0]).toBe('http://api.test/api/auth/oidc/callback')
+    expect(useAuthStore.getState().token).toBeNull()
+  })
+
+  it('starts, enables and removes the authenticator app', async () => {
+    useAuthStore.setState({ token: 'ons_old', isAuthenticated: true })
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse(200, { setup_token: 'st', secret: 'S', otpauth_uri: 'otpauth://x', qr_svg: '<svg/>' })
+    )
+    const started = await useAuthStore.getState().startTotp(PASSWORD)
+    expect(started.ok).toBe(true)
+    expect(started.setup?.setup_token).toBe('st')
+    expect(fetchMock.mock.calls[0][1].headers.Authorization).toBe('Bearer ons_old')
+
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse(200, { recovery_codes: ['aaaa-bbbb'], session: { token: 'ons_new' } })
+    )
+    expect(await useAuthStore.getState().enableTotp('st', '123456')).toEqual({
+      ok: true,
+      recoveryCodes: ['aaaa-bbbb'],
+    })
+    expect(useAuthStore.getState().token).toBe('ons_new')
+    expect(storedAuth()).not.toContain('aaaa-bbbb')
+
+    fetchMock.mockResolvedValueOnce(jsonResponse(200, { token: 'ons_newer' }))
+    expect((await useAuthStore.getState().disableTotp(PASSWORD)).ok).toBe(true)
+    expect(useAuthStore.getState().token).toBe('ons_newer')
+  })
+
+  it('treats a setup answer without a QR code as a failure', async () => {
+    useAuthStore.setState({ token: 'ons_old', isAuthenticated: true })
+    fetchMock.mockResolvedValueOnce(jsonResponse(200, { secret: 'S' }))
+    expect((await useAuthStore.getState().startTotp(PASSWORD)).ok).toBe(false)
+  })
+})
