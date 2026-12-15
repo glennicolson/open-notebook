@@ -64,6 +64,8 @@ A Telegram bot answers your questions from your library with sources, and lets y
    make telegram-bot            # or: uv run python -m api.telegram_bot
    ```
 
+   In the Docker image, set `OPEN_NOTEBOOK_TELEGRAM_BOT=true` on the container instead and restart it: supervisord then runs this process next to the API (it is off by default).
+
    It polls Telegram (no public address or webhook needed) and idles while the bot is off or local-only mode is on.
 
 What you can send:

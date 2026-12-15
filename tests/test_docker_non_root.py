@@ -81,6 +81,12 @@ class TestSupervisord:
     def test_pidfile_is_writable_without_root(self) -> None:
         assert "pidfile=/tmp/supervisord.pid" in SUPERVISORD
 
+    def test_telegram_bot_program_is_off_by_default(self) -> None:
+        block = SUPERVISORD.split("[program:telegram-bot]", 1)[1]
+        assert '${OPEN_NOTEBOOK_TELEGRAM_BOT:-false}' in block
+        assert "autorestart=unexpected" in block and "exitcodes=0" in block
+        assert "python -m api.telegram_bot" in block
+
     def test_no_program_pins_a_user(self) -> None:
         # supervisord itself runs unprivileged; `user=` would fail for any
         # other uid (`--user`, runAsNonRoot).
