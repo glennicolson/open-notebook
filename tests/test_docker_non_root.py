@@ -83,7 +83,7 @@ class TestSupervisord:
 
     def test_telegram_bot_program_is_off_by_default(self) -> None:
         block = SUPERVISORD.split("[program:telegram-bot]", 1)[1]
-        assert '${OPEN_NOTEBOOK_TELEGRAM_BOT:-false}' in block
+        assert "${OPEN_NOTEBOOK_TELEGRAM_BOT:-false}" in block
         assert "autorestart=unexpected" in block and "exitcodes=0" in block
         assert "python -m api.telegram_bot" in block
 
