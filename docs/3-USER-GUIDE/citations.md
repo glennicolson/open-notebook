@@ -26,6 +26,36 @@ Transformations don't produce citations; an insight is the transformation's outp
 
 ---
 
+## Opening a Citation in the Original
+
+When a citation opens a source with its passage highlighted, and the source came from a PDF, an audio or video file, or a YouTube video, you can also see the passage in the original.
+
+### PDF files
+
+The source dialog opens on **Original PDF**: the uploaded PDF, at the page holding the passage, with the passage highlighted. Use the arrows to move between pages, and **Extracted text** to switch back to the text Open Notebook extracted (with the same passage highlighted).
+
+The passage is found by its words, ignoring line breaks, hyphenation and punctuation; when the first words match but the rest was reflowed differently, the highlight starts at the right place but may cover a little more or less than the passage. If the passage can't be found in the PDF (for example a scanned PDF without a text layer, or a passage from a table the extractor rearranged), or the file was removed, the dialog says so and shows the extracted text instead.
+
+Only uploaded PDFs have this view; PDFs added by URL show the extracted text.
+
+### Audio, video and YouTube
+
+When a recording is transcribed, Open Notebook keeps the time of each transcript segment, if the transcription has one:
+
+- **YouTube videos**: always, from the video's transcript.
+- **Uploaded audio and video files**: when the Speech-to-Text model returns timed segments. OpenAI-style Whisper models do; models that return plain text only (such as `gpt-4o-transcribe`) give no timestamps.
+
+A cited passage from such a source then shows when it was said:
+
+- **Uploaded audio or video**: the source dialog shows a player that starts at the passage. Click the `12:34` chip to jump back there. The file is downloaded in full before it plays, so a long video takes a moment.
+- **YouTube**: the embedded video starts at the passage, and **Open at 12:34** opens it on YouTube at that point.
+
+Sources transcribed before this feature have no timestamps; to get them, add the file or video again as a new source.
+
+The timestamps are stored with the source and deleted with it. The player only plays files inside the uploads folder, and only audio and video files.
+
+---
+
 ## Checking a Claim
 
 1. Click the citation next to the claim.

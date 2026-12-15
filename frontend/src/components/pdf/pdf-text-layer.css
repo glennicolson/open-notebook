@@ -1,0 +1,64 @@
+/*
+ * The parts of pdf.js's text layer styles (pdfjs-dist/web/pdf_viewer.css)
+ * that PdfPassageViewer needs: transparent text spans laid over the canvas,
+ * positioned and scaled by pdf.js through CSS variables. The page element
+ * sets --scale-factor, --user-unit and --total-scale-factor.
+ */
+.pdf-passage-page .textLayer {
+  position: absolute;
+  text-align: initial;
+  inset: 0;
+  overflow: clip;
+  opacity: 1;
+  line-height: 1;
+  letter-spacing: normal;
+  word-spacing: normal;
+  text-size-adjust: none;
+  forced-color-adjust: none;
+  transform-origin: 0 0;
+  z-index: 0;
+  --min-font-size: 1;
+  --text-scale-factor: calc(var(--total-scale-factor) * var(--min-font-size));
+  --min-font-size-inv: calc(1 / var(--min-font-size));
+}
+
+.pdf-passage-page .textLayer :is(span, br) {
+  color: transparent;
+  position: absolute;
+  white-space: pre;
+  cursor: text;
+  transform-origin: 0% 0%;
+  user-select: text;
+}
+
+.pdf-passage-page .textLayer > :not(.markedContent),
+.pdf-passage-page .textLayer .markedContent span:not(.markedContent) {
+  z-index: 1;
+  --font-height: 0;
+  font-size: calc(var(--text-scale-factor) * var(--font-height));
+  --scale-x: 1;
+  --rotate: 0deg;
+  transform: rotate(var(--rotate)) scaleX(var(--scale-x)) scale(var(--min-font-size-inv));
+}
+
+.pdf-passage-page .textLayer .markedContent {
+  display: contents;
+}
+
+.pdf-passage-page .textLayer span[role='img'] {
+  user-select: none;
+  cursor: default;
+}
+
+.pdf-passage-page .textLayer ::selection {
+  background: color-mix(in srgb, var(--teal) 30%, transparent);
+  color: transparent;
+}
+
+/* The cited passage: a teal wash over the glyphs on the canvas. */
+.pdf-passage-page .textLayer .pdf-passage-highlight {
+  background-color: color-mix(in srgb, var(--teal) 28%, transparent);
+  border-radius: 2px;
+  margin: -1px;
+  padding: 1px;
+}
