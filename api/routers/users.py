@@ -57,7 +57,9 @@ async def _accounts_in_force() -> None:
             "manage several accounts."
         )
     if config.source != SOURCE_DATABASE:
-        raise ConflictError("Create the first account in Settings > Account > Login first.")
+        raise ConflictError(
+            "Create the first account in Settings > Account > Login first."
+        )
 
 
 async def user_info(user: users.User) -> UserInfo:

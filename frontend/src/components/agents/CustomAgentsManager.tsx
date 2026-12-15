@@ -127,7 +127,7 @@ function AgentEditor({
             <p className="text-xs text-muted-foreground">{t('agents.agentNotebooksHint')}</p>
             <div className="grid max-h-40 gap-2 overflow-y-auto sm:grid-cols-2">
               {notebooks.map((notebook) => (
-                <label key={notebook.id} className="flex items-center gap-2 text-sm">
+                <label key={notebook.id} className="flex min-w-0 items-center gap-2 text-sm">
                   <Checkbox
                     checked={scoped.includes(notebook.id)}
                     onCheckedChange={(checked) => set({ notebook_ids: toggle(scoped, notebook.id, checked === true) })}

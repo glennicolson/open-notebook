@@ -59,10 +59,7 @@ describe('ConnectorFormDialog', () => {
     expect(screen.getByLabelText('Tags').tagName).toBe('TEXTAREA')
     expect(screen.getByRole('checkbox', { name: 'Inbox only' })).toBeInTheDocument()
     expect(screen.getByLabelText(/API token/)).toHaveAttribute('type', 'password')
-    expect(screen.getByRole('link', { name: /sourcesBatch.setupGuide/ })).toHaveAttribute(
-      'href',
-      expect.stringContaining('#paperless-ngx')
-    )
+    expect(screen.getByText(/sourcesBatch.setupGuide/)).toHaveTextContent('docs/3-USER-GUIDE/connectors.md')
   })
 
   it('blocks a new connector until the required secret is typed', () => {

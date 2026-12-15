@@ -1,8 +1,10 @@
+import asyncio
 import os
+import random
 import re
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
-from typing import Any, Dict, List, Optional, TypeVar, Union
+from typing import Any, Awaitable, Callable, Dict, List, Optional, TypeVar, Union
 
 from loguru import logger
 from surrealdb import AsyncSurreal, RecordID  # type: ignore
@@ -17,6 +19,11 @@ from open_notebook.utils.proxy import ensure_internal_no_proxy
 ensure_internal_no_proxy()
 
 T = TypeVar("T", Dict[str, Any], List[Dict[str, Any]])
+R = TypeVar("R")
+
+# Two writes to the same records at once: SurrealDB refuses one of them.
+CONFLICT_ATTEMPTS = 5
+CONFLICT_DELAY_SECONDS = 0.03
 
 # Bare SurrealDB table/relation identifier: no ':', whitespace, or query
 # syntax. Used to validate the parts of RELATE/UPSERT/UPDATE that name a
@@ -149,19 +156,48 @@ async def repo_query(
             raise
 
 
+def is_transaction_conflict(error: BaseException) -> bool:
+    """Whether SurrealDB refused a transaction that may simply be sent again."""
+    return "can be retried" in str(error).lower()
+
+
+async def retry_conflicts(write: Callable[[], Awaitable[R]]) -> R:
+    """
+    Run ``write``, again after a short pause when it conflicted with another.
+
+    Only for a write of one statement: a refused transaction leaves nothing
+    behind, but in a query of several statements the earlier ones were kept.
+    """
+    for attempt in range(1, CONFLICT_ATTEMPTS):
+        try:
+            return await write()
+        except RuntimeError as e:
+            if not is_transaction_conflict(e):
+                raise
+            # Uneven, so that the writes that collided do not do so again.
+            await asyncio.sleep(
+                CONFLICT_DELAY_SECONDS * attempt * (1 + random.random())
+            )
+    return await write()
+
+
 async def repo_create(table: str, data: Dict[str, Any]) -> Dict[str, Any]:
     """Create a new record in the specified table"""
     # Remove 'id' attribute if it exists in data
     data.pop("id", None)
     data["created"] = datetime.now(timezone.utc)
     data["updated"] = datetime.now(timezone.utc)
-    try:
+
+    async def insert() -> Dict[str, Any]:
         async with db_connection() as connection:
             result = parse_record_ids(await connection.insert(table, data))
             # SurrealDB may return a string error message instead of the expected record
             if isinstance(result, str):
                 raise RuntimeError(result)
             return result
+
+    try:
+        return await retry_conflicts(insert)
     except RuntimeError as e:
         logger.error(str(e))
         raise
@@ -186,14 +222,12 @@ async def repo_relate(
     query = f"RELATE $source->{relationship}->$target CONTENT $data;"
     # logger.debug(f"Relate query: {query}")
 
-    return await repo_query(
-        query,
-        {
-            "source": ensure_record_id(source),
-            "target": ensure_record_id(target),
-            "data": data,
-        },
-    )
+    variables = {
+        "source": ensure_record_id(source),
+        "target": ensure_record_id(target),
+        "data": data,
+    }
+    return await retry_conflicts(lambda: repo_query(query, variables))
 
 
 async def repo_upsert(
@@ -206,7 +240,8 @@ async def repo_upsert(
     _ensure_safe_identifier(table, "table")
     target: Union[RecordID, Table] = ensure_record_id(id) if id else Table(table)
     query = "UPSERT $target MERGE $data;"
-    return await repo_query(query, {"target": target, "data": data})
+    variables = {"target": target, "data": data}
+    return await retry_conflicts(lambda: repo_query(query, variables))
 
 
 async def repo_update(
@@ -228,7 +263,8 @@ async def repo_update(
         data["updated"] = datetime.now(timezone.utc)
         query = "UPDATE $target MERGE $data;"
         # logger.debug(f"Update query: {query}")
-        result = await repo_query(query, {"target": record_id, "data": data})
+        variables = {"target": record_id, "data": data}
+        result = await retry_conflicts(lambda: repo_query(query, variables))
         # if isinstance(result, list):
         #     return [_return_data(item) for item in result]
         return parse_record_ids(result)

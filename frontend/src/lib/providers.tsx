@@ -42,7 +42,7 @@ const FALLBACK_TYPE_ICON: React.ReactNode = <Box className="h-3 w-3" />
 const TYPE_COLORS: Record<ModelType, string> = {
   language: 'bg-teal-tint text-teal',
   embedding: 'bg-plum-tint text-plum',
-  text_to_speech: 'bg-gold-tint text-gold',
+  text_to_speech: 'bg-gold-tint text-gold-deep',
   speech_to_text: 'bg-sage-tint text-sage',
   image_generation: 'bg-mauve-tint text-mauve',
   reranker: 'bg-mauve-tint text-mauve',

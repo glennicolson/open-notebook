@@ -34,7 +34,11 @@ from weakref import WeakValueDictionary
 
 from loguru import logger
 
-from open_notebook.database.repository import ensure_record_id, repo_query
+from open_notebook.database.repository import (
+    ensure_record_id,
+    repo_query,
+    retry_conflicts,
+)
 from open_notebook.utils.encryption import get_secret_from_env
 
 # Marks a bearer value as a session token, so the middleware can tell it from
@@ -84,9 +88,6 @@ _session_cache: Dict[str, _CachedSession] = {}
 # One lookup at a time for each session. A page sends many requests at once,
 # and SurrealDB refuses conflicting writes to the session's row.
 _lookup_locks: "WeakValueDictionary[str, asyncio.Lock]" = WeakValueDictionary()
-# Another API process can still write the same row: try again a few times.
-CONFLICT_ATTEMPTS = 4
-CONFLICT_DELAY_SECONDS = 0.02
 
 
 def get_session_ttl_seconds() -> int:
@@ -304,32 +305,24 @@ def _cached_session(session_id: str) -> Optional[SessionInfo]:
     return SessionInfo(session_id=session_id, user_id=cached.user_id)
 
 
-async def _query_with_retry(query: str, variables: Dict[str, Any]) -> Any:
-    """``repo_query``, tried again when the write conflicted with another one."""
-    for attempt in range(1, CONFLICT_ATTEMPTS + 1):
-        try:
-            return await repo_query(query, variables)
-        except RuntimeError as e:
-            if "can be retried" not in str(e) or attempt == CONFLICT_ATTEMPTS:
-                raise
-            await asyncio.sleep(CONFLICT_DELAY_SECONDS * attempt)
-
-
 async def _extend_session(session_id: str) -> Optional[SessionInfo]:
     """Look the session up in the database and extend it, if it is live."""
     # Slide the expiry forward, but never past the absolute limit counted
     # from sign-in; a session past that limit is not live any more.
-    rows = await _query_with_retry(
-        "UPDATE type::thing('auth_session', $id) "
-        "SET last_used = time::now(), expires_at = time::min(["
-        "time::now() + <duration>$ttl, created + <duration>$max]) "
-        "WHERE expires_at > time::now() AND created + <duration>$max > time::now() "
-        "RETURN AFTER",
-        {
-            "id": session_id,
-            "ttl": f"{get_session_ttl_seconds()}s",
-            "max": f"{get_session_max_seconds()}s",
-        },
+    # Another API process can still write the same row: retry on a conflict.
+    rows = await retry_conflicts(
+        lambda: repo_query(
+            "UPDATE type::thing('auth_session', $id) "
+            "SET last_used = time::now(), expires_at = time::min(["
+            "time::now() + <duration>$ttl, created + <duration>$max]) "
+            "WHERE expires_at > time::now() AND created + <duration>$max > time::now() "
+            "RETURN AFTER",
+            {
+                "id": session_id,
+                "ttl": f"{get_session_ttl_seconds()}s",
+                "max": f"{get_session_max_seconds()}s",
+            },
+        )
     )
     expires_at = _as_utc(rows[0].get("expires_at")) if rows else None
     if expires_at is None:

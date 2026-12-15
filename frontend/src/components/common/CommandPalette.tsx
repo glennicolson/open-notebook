@@ -17,7 +17,6 @@ import {
   Book,
   Search,
   Mic,
-  Settings,
   FileText,
   MessageCircleQuestion,
   Plus,

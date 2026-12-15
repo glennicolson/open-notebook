@@ -367,6 +367,12 @@
 }
 
 @layer base {
+  /* Browsers never shrink a fieldset below its content: long names in it
+     would push a dialog's contents out of view instead of being cut off. */
+  fieldset {
+    min-inline-size: 0;
+  }
+
   * {
     @apply border-border outline-ring/50;
   }
