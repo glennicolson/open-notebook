@@ -35,6 +35,7 @@ What each feature needs:
 | [Content Processing Engines](content-processing-engines.md) | How files and URLs are extracted (Docling, Firecrawl, Jina, Crawl4AI, OCR) |
 | [Transformations](transformations.md) | Generating insights from sources, built-in and custom transformations |
 | [Chat Effectively](chat-effectively.md) | Notebook chat, context levels, sessions, model choice, source chat |
+| [How Chat Answers](chat-answer-settings.md) | Whole sources or retrieval, relevance scores and threshold, reranking, documents-only mode, custom instructions and presets, regenerate, the thinking trace, answers that finish in the background, export |
 | [Model Routing, Web Search and Images in Chat](chat-routing-web-images.md) | Fast and strong models chosen per question, web results in answers, asking about images |
 | [Chat Memory](chat-memory.md) | Facts the assistant remembers about you across chats, and how to forget them |
 | [Knowledge Graph](knowledge-graph.md) | Building a notebook's entity graph, what graph mode in chat does, time and cost |

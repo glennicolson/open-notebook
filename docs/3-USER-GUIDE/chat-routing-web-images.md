@@ -11,7 +11,7 @@ With routing on, every chat question is sorted into **simple** or **complex** be
 ### Set it up
 
 1. Add both models in **Manage → Models** (any language models; for example a small local model as the fast one and a larger or hosted model as the strong one).
-2. In the routing settings choose the **fast model** and the **strong model**, pick a **classifier**, and turn routing on.
+2. In **Settings → Chat**, under model routing, choose the **fast model** and the **strong model**, pick a **classifier**, and turn routing on.
 3. Use **Test the router**: type a question and see which model it would pick and the reason. This works while routing is still off.
 
 When routing is off, or no model is set, chat uses its usual model.
@@ -78,7 +78,7 @@ Open Notebook recognises vision-capable models by name, for example:
 - **Google**: Gemini 1.5 and later; Gemma 3 (except the 1B and 270M sizes)
 - **Local (Ollama, LM Studio, MLX and other OpenAI-compatible servers)**: LLaVA, BakLLaVA, Qwen-VL / Qwen2.5-VL / Qwen3-VL, Llama 3.2 Vision, Llama 4, MiniCPM-V, Moondream, Granite Vision, Pixtral, Mistral Small 3.1 and later, and other names containing *vision* or *VL*
 
-Text-only models (Llama 3.1, Qwen 3, DeepSeek R1, Phi-4, Mistral Large …) are known too. For a model whose name is not recognised, chat lets you try. If the result is wrong for your model, set an override: mark the model as able or not able to see images, and the name rules no longer apply to it.
+Text-only models (Llama 3.1, Qwen 3, DeepSeek R1, Phi-4, Mistral Large …) are known too. For a model whose name is not recognised, chat lets you try. If the result is wrong for your model, set an override in **Settings → Chat**: mark the model as able or not able to see images, and the name rules no longer apply to it.
 
 Images are sent to the chat model's provider like the rest of the message. With a hosted model, they leave your machine.
 

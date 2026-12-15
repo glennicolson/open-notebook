@@ -21687,7 +21687,7 @@
             }
           },
           {
-            "description": "llm, embedding, tts or stt",
+            "description": "llm, embedding, tts, stt or reranker",
             "in": "query",
             "name": "kind",
             "required": false,
@@ -21700,7 +21700,7 @@
                   "type": "null"
                 }
               ],
-              "description": "llm, embedding, tts or stt",
+              "description": "llm, embedding, tts, stt or reranker",
               "title": "Kind"
             }
           },

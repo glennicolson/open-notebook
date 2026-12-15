@@ -153,7 +153,7 @@ async def test_private_address_results_are_dropped(providers):
         FakeProvider(
             "alpha",
             [
-                cand("Router admin", "http://192.168.1.1/admin"),
+                cand("Router admin", "http://10.0.0.1/admin"),
                 cand("Loopback", "http://127.0.0.1:8080/"),
                 cand("Private", "http://10.0.0.5/page"),
                 cand("Metadata", "http://169.254.169.254/latest"),

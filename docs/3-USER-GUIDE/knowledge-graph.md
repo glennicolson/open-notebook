@@ -39,7 +39,7 @@ In [local-only mode](../5-CONFIGURATION/privacy.md#local-only-mode) the build us
 
 ## Graph mode in chat
 
-When a notebook's chat retrieves passages through the graph:
+Choose **Knowledge graph** under *How the answer gets its context* in the notebook's chat settings (see [How Chat Answers](chat-answer-settings.md)). When a notebook's chat retrieves passages through the graph:
 
 1. The words of your question are matched against entity names and descriptions (and, with an embedding model, against entity embeddings), and against the keywords and descriptions of relations.
 2. The passages that mention the matching entities, the entities directly connected to them, and the two ends of matching relations are collected and ranked: a passage reached by several matches ranks higher, and entities mentioned almost everywhere count a little less than specific ones.

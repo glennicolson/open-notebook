@@ -68,5 +68,7 @@ What this makes easier, what it makes harder, what to watch. (bullets)
 | [ADR-025](ADR-025-login-stored-in-the-database.md) | The login stored in the database as a password hash, created with a one-time setup code | Accepted |
 | [ADR-026](ADR-026-passkeys-as-second-step.md) | Passkeys as the second step of the stored login, each bound to the address it was registered at | Accepted |
 | [ADR-027](ADR-027-what-a-stolen-session-cannot-do.md) | A stolen session cannot redirect saved keys, restore foreign database code or last more than 30 days | Accepted |
+| [ADR-031](ADR-031-chat-turn-pipeline.md) | One pipeline prepares each chat turn: fused chunk retrieval, answer settings, stored turn metadata, answers that outlive the page | Accepted |
+| [ADR-032](ADR-032-notebook-knowledge-graph.md) | A knowledge graph per notebook in SurrealDB graph tables, built by a background command, used as a retrieval mode | Accepted |
 | [PDR-001](PDR-001-single-user-first.md) | Single-user first; don't preclude multi-user | Accepted |
 | [PDR-002](PDR-002-provider-agnostic-core.md) | Provider-agnostic core by default | Accepted |

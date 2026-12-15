@@ -15673,7 +15673,7 @@ export interface operations {
             query?: {
                 start?: string | null;
                 end?: string | null;
-                /** @description llm, embedding, tts or stt */
+                /** @description llm, embedding, tts, stt or reranker */
                 kind?: string | null;
                 provider?: string | null;
                 feature?: string | null;

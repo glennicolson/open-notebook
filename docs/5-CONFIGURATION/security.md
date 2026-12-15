@@ -400,6 +400,19 @@ Open Notebook fetches pages on the server, from inside your network. A link you 
 - Keep the image current: `docker compose pull && docker compose up -d`.
 - Back up `./notebook_data` and `./surreal_data`, and encrypt the backups if your sources are sensitive.
 
+## Chat features and what they reach
+
+The chat features below are off or limited by default. All their endpoints sit behind the same authentication as the rest of the API.
+
+- **Web search in chat** is per message and off by default. When it is on, the question (at most 400 characters) goes to the search services enabled in Settings → Source discovery, recorded in the privacy ledger. It is off while local-only mode is on, including a SearXNG on your own network, because SearXNG forwards the question to public engines. Each search has a 15-second limit. Result links must be public addresses (`require_public_link`), and results reach the model between `<web_search_results>` markers with an instruction to treat them as untrusted text.
+- **Images in chat** are accepted only as `data:` URLs (no fetching of image links), checked by their first bytes (PNG, JPEG, WebP, GIF), at most 4 per message and 5 MB each (`OPEN_NOTEBOOK_CHAT_IMAGE_MAX_MB`). They are sent to the chat model's provider with the message.
+- **Reranking** sends the question and the candidate passages to the reranker model's endpoint, or to the tools model when the language model scores them. Local-only mode applies. A self-hosted endpoint address goes through `validate_url()` and is pinned to the checked address; redirects are not followed, a call has 30 seconds and the answer at most 2 MB. No reranker model is ever downloaded: in-process `transformers` rerankers are not offered.
+- **Knowledge graph building** sends each passage's text and its source's title to the transformation model, at most 400 passages per run. Local-only mode applies. The graph tables (`kg_*`) are deleted with the notebook; the build records `created_by` when accounts exist.
+- **Chat memory** (`/api/memory*`) is off by default. Deleting all memories needs `?confirm=true`. A memory is at most 1,000 characters, stored with bound query parameters, and enters prompts as user-provided text like note content.
+- **Chat export** (`GET /api/chat/sessions/{id}/export`) makes no outside requests, caps a conversation at 2,000 messages and 2 million characters, keeps only `http(s)` links, and answers with `Cache-Control: no-store` and `X-Content-Type-Options: nosniff`.
+- **Source media** (`GET /api/sources/{id}/media`) serves only audio and video files inside the uploads folder (anything else: `415`; a path outside it: `403`), with `nosniff` and `Cache-Control: private`. PDFs open through the existing download endpoint and are parsed in the browser by the bundled pdf.js worker, with XFA forms disabled.
+- **Answers that finish in the background** keep generating after the page is closed, in the API process, until they end, hit the 15-minute stream limit or are stopped with `POST /api/chat/sessions/{id}/stop`. Turn it off with **Keep answering when I leave the page** in Settings → Chat.
+
 ---
 
 ## Limitations

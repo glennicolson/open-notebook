@@ -105,7 +105,7 @@ async def get_usage_summary(
 async def list_usage_events(
     start: Optional[str] = Query(None),
     end: Optional[str] = Query(None),
-    kind: Optional[str] = Query(None, description="llm, embedding, tts or stt"),
+    kind: Optional[str] = Query(None, description="llm, embedding, tts, stt or reranker"),
     provider: Optional[str] = Query(None),
     feature: Optional[str] = Query(None),
     limit: int = Query(50, ge=1, le=MAX_PAGE_SIZE),
