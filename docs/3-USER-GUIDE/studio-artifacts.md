@@ -66,6 +66,8 @@ Open an artifact from the Studio list. From there you can:
 - **Compare** two versions line by line, and **Restore** an older one (this adds a new version with the old content, so nothing is lost).
 - **Delete** it, with all its versions and files.
 
+The newest 50 versions of each artifact are kept; older ones, and files no kept version uses, are deleted when a new version is made. The operator can change the number with `OPEN_NOTEBOOK_ARTIFACT_VERSIONS_KEEP` (1-1000).
+
 Where an item (a timeline event, a flashcard, a quiz question) quotes a source, **Source passage** opens that source with the quoted passage highlighted. The link appears only when the quoted text was found in the source; a quote the model invented is dropped.
 
 ## When Generation Fails

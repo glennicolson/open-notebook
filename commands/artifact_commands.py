@@ -116,6 +116,7 @@ async def run_artifact_generation(artifact_id: str) -> GeneratedArtifact:
             model_id=artifact.model_id,
             created_by=artifact.created_by,
         ).save()
+        await prune_old_versions(str(artifact.id))
         artifact.version = number
         artifact.revision_instruction = None
         artifact.progress = None
@@ -135,6 +136,16 @@ async def run_artifact_generation(artifact_id: str) -> GeneratedArtifact:
         artifact.revision_instruction = None
         await artifact.save()
     return artifact
+
+
+async def prune_old_versions(artifact_id: str) -> None:
+    """Keep the newest versions only; never fail a generation over it."""
+    from open_notebook.artifacts.versions import prune_artifact_versions
+
+    try:
+        await prune_artifact_versions(artifact_id)
+    except Exception as e:
+        logger.warning(f"Could not prune old versions of {artifact_id}: {e}")
 
 
 async def next_version_number(artifact_id: str) -> int:

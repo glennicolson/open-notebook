@@ -134,7 +134,7 @@ async def revise_artifact(artifact_id: str, body: ReviseRequest):
 )
 async def restore_artifact_version(artifact_id: str, number: int):
     """Make an older version current again, as a new version on top."""
-    from commands.artifact_commands import next_version_number
+    from commands.artifact_commands import prune_old_versions, next_version_number
 
     artifact = await GeneratedArtifact.get(artifact_id)
     if artifact.status in ("queued", "running"):
@@ -157,6 +157,7 @@ async def restore_artifact_version(artifact_id: str, number: int):
         restored_from=old.number,
         model_id=old.model_id,
     ).save()
+    await prune_old_versions(str(artifact.id))
     artifact.content = old.content
     artifact.files = old.files
     artifact.meta = old.meta

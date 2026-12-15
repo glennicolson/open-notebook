@@ -614,3 +614,44 @@ async def test_bundle_carries_output_files(client: httpx.AsyncClient, tmp_path):
 def test_source_text_is_still_a_dataclass():
     # Producers build SourceText lists for revisions and analysis.
     assert SourceText(id="source:x", title="", text="").id == "source:x"
+
+
+@pytest.mark.asyncio
+async def test_only_the_newest_versions_are_kept(tmp_path, monkeypatch):
+    from open_notebook.artifacts import files as artifact_files
+    from open_notebook.artifacts import versions
+    from open_notebook.domain.artifact import ArtifactVersion
+
+    monkeypatch.setattr(artifact_files, "ARTIFACTS_FOLDER", str(tmp_path / "art"))
+    monkeypatch.setenv(versions.KEEP_ENV, "2")
+    assert versions.versions_to_keep() == 2
+    monkeypatch.setenv(versions.KEEP_ENV, "0")
+    assert versions.versions_to_keep() == versions.MIN_KEEP
+    monkeypatch.setenv(versions.KEEP_ENV, "lots")
+    assert versions.versions_to_keep() == versions.DEFAULT_KEEP
+    monkeypatch.setenv(versions.KEEP_ENV, "2")
+
+    artifact_id = "generated_artifact:keep"
+    async with memory_database():
+        records = {}
+        for number in (1, 2, 3):
+            records[number] = artifact_files.write_file(
+                artifact_id, number, "page.png", b"png", "page"
+            )
+        # Version 4 restores version 1 and shares its files.
+        rows = [(1, records[1]), (2, records[2]), (3, records[3]), (4, records[1])]
+        for number, record in rows:
+            await ArtifactVersion(
+                artifact=artifact_id, number=number, title=f"v{number}", files=[record]
+            ).save()
+
+        assert await versions.prune_artifact_versions(artifact_id) == 2
+        left = await ArtifactVersion.for_artifact(artifact_id)
+        assert [v.number for v in left] == [4, 3]
+        root = artifact_files.artifacts_root() / artifact_files.artifact_key(
+            artifact_id
+        )
+        assert (root / "v1").is_dir()  # still used by version 4
+        assert not (root / "v2").exists()
+        assert (root / "v3").is_dir()
+        assert await versions.prune_artifact_versions(artifact_id) == 0
