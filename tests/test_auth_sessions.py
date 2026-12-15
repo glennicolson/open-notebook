@@ -4,6 +4,7 @@ The session store runs against an embedded SurrealDB with migration 30
 applied, so the SurrealQL in api/auth_sessions.py is exercised for real.
 """
 
+import asyncio
 from datetime import datetime, timedelta, timezone
 from typing import Any, AsyncIterator, Optional
 
@@ -31,7 +32,7 @@ from open_notebook.exceptions import (
 )
 
 PASSWORD = "correct horse battery staple"
-USERNAME = "Glen"
+USERNAME = "Robin"
 # Migration 30 is index 29.
 MIGRATION_30 = 29
 
@@ -468,7 +469,7 @@ class TestUsername:
         assert after.status_code == 401
 
     @pytest.mark.asyncio
-    @pytest.mark.parametrize("typed", ["glen", "GLEN", "  Glen  "])
+    @pytest.mark.parametrize("typed", ["robin", "ROBIN", "  Robin  "])
     async def test_username_ignores_case_and_surrounding_spaces(
         self, session_db: Any, monkeypatch: pytest.MonkeyPatch, typed: str
     ) -> None:
@@ -570,7 +571,7 @@ class TestUsername:
         assert auth_sessions.session_secret(PASSWORD, None) == PASSWORD
         keyed = auth_sessions.session_secret(PASSWORD, USERNAME)
         assert keyed != PASSWORD
-        assert keyed == auth_sessions.session_secret(PASSWORD, " glen ")
+        assert keyed == auth_sessions.session_secret(PASSWORD, " robin ")
 
     def test_a_username_without_a_password_leaves_the_login_off(
         self, monkeypatch: pytest.MonkeyPatch
@@ -789,3 +790,78 @@ class TestClientKey:
 
         direct: Any = _Request("127.0.0.1")
         assert client_key(direct) == "127.0.0.1"
+
+
+class TestParallelRequests:
+    """A page sends many requests at once, all with the same session. Each used
+    to extend the session's row itself; SurrealDB refuses conflicting writes,
+    and the losers were answered 503 "Session store unavailable"."""
+
+    CONFLICT = RuntimeError(
+        "Failed to commit transaction due to a read or write conflict. "
+        "This transaction can be retried"
+    )
+
+    @pytest.fixture(autouse=True)
+    def _empty_cache(self):
+        auth_sessions.clear_session_cache()
+        yield
+        auth_sessions.clear_session_cache()
+
+    @staticmethod
+    def _row():
+        return [{"expires_at": datetime.now(timezone.utc) + timedelta(hours=1)}]
+
+    @pytest.mark.asyncio
+    async def test_one_write_for_a_burst_of_requests(self, monkeypatch):
+        writing = 0
+        writes = 0
+
+        async def query(_sql, _vars=None):
+            nonlocal writing, writes
+            writing += 1
+            writes += 1
+            try:
+                await asyncio.sleep(0.01)
+                if writing > 1:
+                    raise self.CONFLICT
+                return self._row()
+            finally:
+                writing -= 1
+
+        monkeypatch.setattr(auth_sessions, "repo_query", query)
+        token = auth_sessions.SESSION_TOKEN_PREFIX + "burst"
+        found = await asyncio.gather(
+            *(auth_sessions.lookup_session(token, "secret") for _ in range(10))
+        )
+        assert all(session is not None for session in found)
+        assert writes == 1
+
+    @pytest.mark.asyncio
+    async def test_a_conflict_with_another_process_is_retried(self, monkeypatch):
+        answers = [self.CONFLICT, self._row()]
+
+        async def query(_sql, _vars=None):
+            answer = answers.pop(0)
+            if isinstance(answer, Exception):
+                raise answer
+            return answer
+
+        monkeypatch.setattr(auth_sessions, "repo_query", query)
+        token = auth_sessions.SESSION_TOKEN_PREFIX + "other-process"
+        assert await auth_sessions.lookup_session(token, "secret") is not None
+
+    @pytest.mark.asyncio
+    async def test_an_outage_is_still_raised_at_once(self, monkeypatch):
+        calls = 0
+
+        async def query(_sql, _vars=None):
+            nonlocal calls
+            calls += 1
+            raise ConnectionError("database is down")
+
+        monkeypatch.setattr(auth_sessions, "repo_query", query)
+        token = auth_sessions.SESSION_TOKEN_PREFIX + "outage"
+        with pytest.raises(ConnectionError):
+            await auth_sessions.lookup_session(token, "secret")
+        assert calls == 1

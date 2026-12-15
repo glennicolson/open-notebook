@@ -20,6 +20,7 @@ on every request; ``revoke_session`` clears it, so logout is immediate in the
 process that served it.
 """
 
+import asyncio
 import hashlib
 import hmac
 import os
@@ -29,6 +30,7 @@ import unicodedata
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional, Tuple
+from weakref import WeakValueDictionary
 
 from loguru import logger
 
@@ -79,6 +81,12 @@ MAX_CLIENT_LENGTH = 200
 
 
 _session_cache: Dict[str, _CachedSession] = {}
+# One lookup at a time for each session. A page sends many requests at once,
+# and SurrealDB refuses conflicting writes to the session's row.
+_lookup_locks: "WeakValueDictionary[str, asyncio.Lock]" = WeakValueDictionary()
+# Another API process can still write the same row: try again a few times.
+CONFLICT_ATTEMPTS = 4
+CONFLICT_DELAY_SECONDS = 0.02
 
 
 def get_session_ttl_seconds() -> int:
@@ -274,15 +282,44 @@ async def lookup_session(token: str, password: str) -> Optional[SessionInfo]:
         return None
 
     session_id = hash_session_token(token, password)
-    cached = _session_cache.get(session_id)
+    cached = _cached_session(session_id)
     if cached is not None:
-        fresh = time.monotonic() - cached.checked_at < SESSION_CACHE_SECONDS
-        if fresh and cached.expires_at > datetime.now(timezone.utc):
-            return SessionInfo(session_id=session_id, user_id=cached.user_id)
+        return cached
+    lock = _lookup_locks.get(session_id)
+    if lock is None:
+        lock = _lookup_locks[session_id] = asyncio.Lock()
+    async with lock:
+        # The request that held the lock has usually just looked it up.
+        return _cached_session(session_id) or await _extend_session(session_id)
 
+
+def _cached_session(session_id: str) -> Optional[SessionInfo]:
+    """The session as validated a moment ago, or None when it must be looked up."""
+    cached = _session_cache.get(session_id)
+    if cached is None:
+        return None
+    fresh = time.monotonic() - cached.checked_at < SESSION_CACHE_SECONDS
+    if not fresh or cached.expires_at <= datetime.now(timezone.utc):
+        return None
+    return SessionInfo(session_id=session_id, user_id=cached.user_id)
+
+
+async def _query_with_retry(query: str, variables: Dict[str, Any]) -> Any:
+    """``repo_query``, tried again when the write conflicted with another one."""
+    for attempt in range(1, CONFLICT_ATTEMPTS + 1):
+        try:
+            return await repo_query(query, variables)
+        except RuntimeError as e:
+            if "can be retried" not in str(e) or attempt == CONFLICT_ATTEMPTS:
+                raise
+            await asyncio.sleep(CONFLICT_DELAY_SECONDS * attempt)
+
+
+async def _extend_session(session_id: str) -> Optional[SessionInfo]:
+    """Look the session up in the database and extend it, if it is live."""
     # Slide the expiry forward, but never past the absolute limit counted
     # from sign-in; a session past that limit is not live any more.
-    rows = await repo_query(
+    rows = await _query_with_retry(
         "UPDATE type::thing('auth_session', $id) "
         "SET last_used = time::now(), expires_at = time::min(["
         "time::now() + <duration>$ttl, created + <duration>$max]) "
