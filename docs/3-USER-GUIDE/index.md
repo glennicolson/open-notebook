@@ -44,6 +44,7 @@ What each feature needs:
 | [Subscribe in a Podcast App](podcast-feed.md) | The private podcast feed, replacing and turning off its link |
 | [Working Across Notebooks](working-across-notebooks.md) | Tags, collections, Library chat over several notebooks, merging notebooks |
 | [Moving Notebooks In and Out](portable-notebooks.md) | Exporting a notebook as a zip, importing bundles and files from other tools |
+| [Apps and Integrations](apps-and-integrations.md) | AI assistants over MCP, the browser, Obsidian, Emacs, desktop and mobile apps, website chat widgets, the Telegram bot, sharing prompts as bundles |
 
 ---
 
