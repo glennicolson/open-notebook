@@ -29,6 +29,7 @@ from .embedding_commands import (
     embed_source_command,
     rebuild_embeddings_command,
 )
+from .graph_commands import build_knowledge_graph_command
 from .living_commands import (
     discover_sources_command,
     research_report_command,
@@ -57,6 +58,8 @@ __all__ = [
     "run_briefing_command",
     "discover_sources_command",
     "research_report_command",
+    # Knowledge graph for graph retrieval
+    "build_knowledge_graph_command",
 ]
 
 # Recurring jobs (watchers, briefings): the scheduler loop lives in the worker

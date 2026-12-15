@@ -8,6 +8,7 @@ import { Archive, ArchiveRestore, Trash2 } from 'lucide-react'
 import { useUpdateNotebook } from '@/lib/hooks/use-notebooks'
 import { NotebookDeleteDialog } from './NotebookDeleteDialog'
 import { NotebookExtraActionsMenu } from '@/components/notebooks/NotebookExtraActions'
+import { KnowledgeGraphButton } from '@/components/knowledge-graph/KnowledgeGraphDialog'
 import { ItemTagChips } from '@/components/tags/TagChips'
 import { formatDistanceToNow } from 'date-fns'
 import { getDateLocale } from '@/lib/utils/date-locale'
@@ -70,6 +71,7 @@ export function NotebookHeader({ notebook }: NotebookHeaderProps) {
               )}
             </div>
             <div className="flex gap-2">
+              <KnowledgeGraphButton notebookId={notebook.id} />
               <NotebookExtraActionsMenu notebook={notebook} />
               <Button
                 variant="outline"
