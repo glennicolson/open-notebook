@@ -68,6 +68,7 @@ from api.routers import (
 from api.routers import backup as backup_router
 from api.routers import chat_export as chat_export_router
 from api.routers import chat_routing as chat_routing_router
+from api.routers import chat_settings as chat_settings_router
 from api.routers import commands as commands_router
 from api.routers import health as health_router
 from api.routers import knowledge_graph as knowledge_graph_router
@@ -584,6 +585,7 @@ app.include_router(chat.router, prefix="/api", tags=["chat"])
 app.include_router(source_chat.router, prefix="/api", tags=["source-chat"])
 app.include_router(chat_export_router.router, prefix="/api", tags=["chat"])
 app.include_router(chat_routing_router.router, prefix="/api", tags=["chat"])
+app.include_router(chat_settings_router.router, prefix="/api", tags=["chat"])
 app.include_router(credentials.router, prefix="/api", tags=["credentials"])
 app.include_router(providers.router, prefix="/api", tags=["providers"])
 app.include_router(capabilities.router, prefix="/api", tags=["capabilities"])

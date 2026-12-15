@@ -228,17 +228,16 @@ async def test_local_only_mode_refuses_remote_providers(
 
 
 @pytest.mark.asyncio
-async def test_local_only_mode_keeps_a_local_searxng(
+async def test_local_only_mode_turns_off_even_a_local_searxng(
     providers, monkeypatch, _isolated_observability
 ):
-    """As in source discovery: a search service on a local address may run."""
+    """A SearXNG on this machine still forwards the question to public engines."""
     local_only_on(monkeypatch)
     own = FakeProvider("own", [cand("A", PUBLIC_A)], url="http://127.0.0.1:8888")
-    remote = FakeProvider("remote", [cand("B", PUBLIC_B)])
-    providers(own, remote)
-    results = await web_search_for_chat("q", settings=settings("own", "remote"))
-    assert [r["url"] for r in results] == [PUBLIC_A]
-    assert own.calls and not remote.calls
+    providers(own)
+    with pytest.raises(WebSearchLocalOnlyError):
+        await web_search_for_chat("q", settings=settings("own"))
+    assert not own.calls
 
 
 @pytest.mark.asyncio

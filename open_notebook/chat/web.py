@@ -40,7 +40,7 @@ from open_notebook.exceptions import (
 )
 from open_notebook.ingest import require_public_link
 from open_notebook.observability.context import usage_scope
-from open_notebook.observability.destinations import classify_host, destination_for_url
+from open_notebook.observability.destinations import destination_for_url
 from open_notebook.observability.local_only import (
     LocalOnlyError,
     enforce_destination,
@@ -91,16 +91,6 @@ def _enabled_providers(settings: Any, config: Dict[str, Any]) -> List[str]:
         enabled = list(DEFAULT_ENABLED_PROVIDERS)
     names = [name for name in dict.fromkeys(enabled) if name in PROVIDERS]
     return [name for name in names if PROVIDERS[name].is_configured(config)]
-
-
-async def _allowed_in_local_only(name: str, config: Dict[str, Any]) -> bool:
-    endpoint = PROVIDERS[name].endpoint(config)
-    if not endpoint:
-        return False
-    destination = destination_for_url(endpoint)
-    if destination.is_local is not None:
-        return bool(destination.is_local)
-    return await classify_host(destination.host)
 
 
 async def _search_one(
@@ -195,16 +185,13 @@ async def web_search_for_chat(
         )
 
     if await refresh_local_only():
-        local = [name for name in names if await _allowed_in_local_only(name, config)]
-        if not local:
-            raise WebSearchLocalOnlyError(
-                "Local-only mode is on, so web search in chat is off: it would "
-                "send your question to "
-                + ", ".join(PROVIDERS[name].label for name in names)
-                + ". Use a SearXNG instance on this machine or your network, "
-                "or turn off local-only mode in Settings → Privacy."
-            )
-        names = local
+        # Off even for a SearXNG on this machine: it forwards the question to
+        # public search engines, which is what local-only mode rules out.
+        raise WebSearchLocalOnlyError(
+            "Local-only mode is on, so web search in chat is off: it would "
+            "send your question to search engines on the internet. Turn off "
+            "local-only mode in Settings → Privacy to use it."
+        )
 
     # Ask for more than needed: some results may be repeats or dropped links.
     per_provider = min(MAX_RESULTS_PER_QUERY, limit * 2)

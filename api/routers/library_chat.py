@@ -8,18 +8,19 @@ build their context by retrieval for every question.
 from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, Request
-from fastapi.responses import StreamingResponse
 from langchain_core.runnables import RunnableConfig
 from pydantic import BaseModel, Field
 
+from api.routers import _chat_turns
 from api.routers._chat_shared import (
     ChatMessage,
     SuccessResponse,
     extract_chat_messages,
     normalize_record_id,
 )
-from api.routers._sse import stream_headers
-from api.routers.chat import ExecuteChatRequest, _stream_execute_chat
+from api.routers.chat import ExecuteChatRequest, stream_turn
+from open_notebook.chat.pipeline import TurnOptions, prepare_turn
+from open_notebook.chat.settings import effective_settings
 from open_notebook.exceptions import NotFoundError
 from open_notebook.graphs.chat import graph as chat_graph
 from open_notebook.library_chat import (
@@ -56,6 +57,9 @@ class LibrarySessionResponse(BaseModel):
 
 class LibrarySessionWithMessagesResponse(LibrarySessionResponse):
     messages: List[ChatMessage] = Field(default_factory=list)
+    generating: bool = Field(
+        False, description="An answer is still being generated in the background"
+    )
     notebook_ids: Optional[List[str]] = Field(
         None, description="Notebooks the scope matches now; null = whole library"
     )
@@ -76,6 +80,8 @@ class LibraryExecuteRequest(BaseModel):
     session_id: str
     message: str = Field(..., min_length=1)
     model_override: Optional[str] = None
+    options: Optional[TurnOptions] = None
+    replace_last_turn: bool = False
 
 
 def _response(session: LibraryChatSession) -> LibrarySessionResponse:
@@ -136,7 +142,10 @@ async def get_library_session(session_id: str):
     except NotFoundError:
         notebook_ids = []  # the collection or a notebook was deleted since
     return LibrarySessionWithMessagesResponse(
-        **base.model_dump(), messages=messages, notebook_ids=notebook_ids
+        **base.model_dump(),
+        messages=messages,
+        notebook_ids=notebook_ids,
+        generating=_chat_turns.is_generating(session.id or ""),
     )
 
 
@@ -200,22 +209,34 @@ async def execute_library_chat_stream(
         if request.model_override is not None
         else session.model_override
     )
-    return StreamingResponse(
-        _stream_execute_chat(
-            ExecuteChatRequest(
-                session_id=session.id or "",
-                message=request.message,
-                context=_for_model(context),
-                model_override=request.model_override,
-            ),
-            http_request,
-            session.id or "",
-            session,
-            None,
-            model_override,
-        ),
-        media_type="text/event-stream",
-        headers=stream_headers(),
+    prepared = await prepare_turn(
+        question=request.message,
+        context=context,
+        notebook_id=None,
+        session_id=session.id,
+        options=request.options,
+        explicit_model=model_override,
+        library=True,
+    )
+    prepared.context = _for_model(context)
+    execute = ExecuteChatRequest(
+        session_id=session.id or "",
+        message=request.message,
+        context=prepared.context,
+        model_override=request.model_override,
+        options=request.options,
+        replace_last_turn=request.replace_last_turn,
+    )
+    background = (await effective_settings(None)).background_completion
+    return await stream_turn(
+        execute,
+        http_request,
+        session.id or "",
+        session,
+        None,
+        prepared.model_id,
+        prepared,
+        background=background,
     )
 
 
@@ -228,7 +249,10 @@ def _for_model(context: Dict[str, Any]) -> Dict[str, Any]:
 
     def strip(item: Any) -> Any:
         if isinstance(item, dict):
-            return {k: v for k, v in item.items() if k != "notebook_ids"}
+            # Scores are shown beside the answer, not given to the model.
+            return {
+                k: v for k, v in item.items() if k not in ("notebook_ids", "scores")
+            }
         return item
 
     return {

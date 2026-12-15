@@ -604,6 +604,42 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/chat/presets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Chat Presets */
+        get: operations["list_chat_presets_api_chat_presets_get"];
+        put?: never;
+        /** Create Chat Preset */
+        post: operations["create_chat_preset_api_chat_presets_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/chat/presets/{preset_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update Chat Preset */
+        put: operations["update_chat_preset_api_chat_presets__preset_id__put"];
+        post?: never;
+        /** Delete Chat Preset */
+        delete: operations["delete_chat_preset_api_chat_presets__preset_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/chat/routing": {
         parameters: {
             query?: never;
@@ -710,6 +746,69 @@ export interface paths {
          */
         get: operations["export_chat_session_api_chat_sessions__session_id__export_get"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/chat/sessions/{session_id}/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stop Session Turn
+         * @description Stop the answer being generated for a session; the partial answer is kept.
+         */
+        post: operations["stop_session_turn_api_chat_sessions__session_id__stop_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/chat/sessions/{session_id}/stream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Resume Session Stream
+         * @description Follow an answer still being generated: the frames so far, then the rest.
+         *
+         *     Ends at once (empty stream) when nothing is being generated.
+         */
+        get: operations["resume_session_stream_api_chat_sessions__session_id__stream_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/chat/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Chat Settings
+         * @description Default answer settings for every notebook (and Library Chat).
+         */
+        get: operations["get_chat_settings_api_chat_settings_get"];
+        /** Update Chat Settings */
+        put: operations["update_chat_settings_api_chat_settings_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -2057,6 +2156,27 @@ export interface paths {
          * @description Write a briefing now, whatever the schedule says.
          */
         post: operations["run_notebook_briefing_api_notebooks__notebook_id__briefing_run_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/notebooks/{notebook_id}/chat-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Notebook Chat Settings */
+        get: operations["get_notebook_chat_settings_api_notebooks__notebook_id__chat_settings_get"];
+        /**
+         * Update Notebook Chat Settings
+         * @description Replace the notebook's options; a null field falls back to the default.
+         */
+        put: operations["update_notebook_chat_settings_api_notebooks__notebook_id__chat_settings_put"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -4219,6 +4339,13 @@ export interface components {
              */
             id: string;
             /**
+             * Meta
+             * @description Turn metadata: passages with relevance scores, retrieval steps, thinking, route, web results (answers); images (questions)
+             */
+            meta?: {
+                [key: string]: unknown;
+            } | null;
+            /**
              * Timestamp
              * @description Message timestamp
              */
@@ -4228,6 +4355,25 @@ export interface components {
              * @description Message type (human|ai)
              */
             type: string;
+        };
+        /** ChatPreset */
+        ChatPreset: {
+            /**
+             * Created
+             * @default
+             */
+            created?: string;
+            /** Id */
+            id: string;
+            /** Instructions */
+            instructions: string;
+            /** Name */
+            name: string;
+            /**
+             * Updated
+             * @default
+             */
+            updated?: string;
         };
         /** ChatSessionResponse */
         ChatSessionResponse: {
@@ -4275,6 +4421,12 @@ export interface components {
              */
             created: string;
             /**
+             * Generating
+             * @description An answer is still being generated in the background; follow it with GET /chat/sessions/{id}/stream
+             * @default false
+             */
+            generating?: boolean;
+            /**
              * Id
              * @description Session ID
              */
@@ -4309,6 +4461,54 @@ export interface components {
              * @description Last update timestamp
              */
             updated: string;
+        };
+        /** ChatSettingsBody */
+        ChatSettingsBody: {
+            /**
+             * Auto Token Budget
+             * @default 24000
+             */
+            auto_token_budget?: number;
+            /**
+             * Background Completion
+             * @default true
+             */
+            background_completion?: boolean;
+            /**
+             * Documents Only
+             * @default false
+             */
+            documents_only?: boolean;
+            /**
+             * Instructions
+             * @default
+             */
+            instructions?: string;
+            /** Preset Id */
+            preset_id?: string | null;
+            /**
+             * Rerank
+             * @default off
+             * @enum {string}
+             */
+            rerank?: "off" | "model" | "llm" | "auto";
+            /**
+             * Retrieval Mode
+             * @default auto
+             * @enum {string}
+             */
+            retrieval_mode?: "auto" | "full" | "hybrid" | "graph";
+            /**
+             * Threshold
+             * @default off
+             * @enum {string}
+             */
+            threshold?: "off" | "low" | "medium" | "high";
+            /**
+             * Top K
+             * @default 8
+             */
+            top_k?: number;
         };
         /** CitationLookupRequest */
         CitationLookupRequest: {
@@ -4995,6 +5195,52 @@ export interface components {
             /** Url */
             url?: string | null;
         };
+        /** EffectiveChatSettings */
+        EffectiveChatSettings: {
+            /**
+             * Auto Token Budget
+             * @default 24000
+             */
+            auto_token_budget?: number;
+            /**
+             * Background Completion
+             * @default true
+             */
+            background_completion?: boolean;
+            /**
+             * Documents Only
+             * @default false
+             */
+            documents_only?: boolean;
+            /**
+             * Instructions
+             * @default
+             */
+            instructions?: string;
+            /**
+             * Rerank
+             * @default off
+             * @enum {string}
+             */
+            rerank?: "off" | "model" | "llm" | "auto";
+            /**
+             * Retrieval Mode
+             * @default auto
+             * @enum {string}
+             */
+            retrieval_mode?: "auto" | "full" | "hybrid" | "graph";
+            /**
+             * Threshold
+             * @default off
+             * @enum {string}
+             */
+            threshold?: "off" | "low" | "medium" | "high";
+            /**
+             * Top K
+             * @default 8
+             */
+            top_k?: number;
+        };
         /** EgressHost */
         EgressHost: {
             /** Bytes Sent */
@@ -5164,6 +5410,14 @@ export interface components {
              * @description Optional model override for this message
              */
             model_override?: string | null;
+            /** @description Composer options: answer length and style, web search, images (data URLs), retrieval mode for this message */
+            options?: components["schemas"]["TurnOptions"] | null;
+            /**
+             * Replace Last Turn
+             * @description Regenerate / edit and resend: drop the last question and everything after it before asking `message`
+             * @default false
+             */
+            replace_last_turn?: boolean;
             /**
              * Session Id
              * @description Chat session ID
@@ -5373,6 +5627,12 @@ export interface components {
             message: string;
             /** Model Override */
             model_override?: string | null;
+            options?: components["schemas"]["TurnOptions"] | null;
+            /**
+             * Replace Last Turn
+             * @default false
+             */
+            replace_last_turn?: boolean;
             /** Session Id */
             session_id: string;
         };
@@ -5412,6 +5672,12 @@ export interface components {
         LibrarySessionWithMessagesResponse: {
             /** Created */
             created: string;
+            /**
+             * Generating
+             * @description An answer is still being generated in the background
+             * @default false
+             */
+            generating?: boolean;
             /** Id */
             id: string;
             /** Messages */
@@ -5782,6 +6048,35 @@ export interface components {
              * @description Note title
              */
             title?: string | null;
+        };
+        /**
+         * NotebookChatOptions
+         * @description A notebook's overrides; None inherits the global default.
+         */
+        NotebookChatOptions: {
+            /** Documents Only */
+            documents_only?: boolean | null;
+            /** Instructions */
+            instructions?: string | null;
+            /** Preset Id */
+            preset_id?: string | null;
+            /** Rerank */
+            rerank?: ("off" | "model" | "llm" | "auto") | null;
+            /** Retrieval Mode */
+            retrieval_mode?: ("auto" | "full" | "hybrid" | "graph") | null;
+            /** Threshold */
+            threshold?: ("off" | "low" | "medium" | "high") | null;
+            /** Top K */
+            top_k?: number | null;
+        };
+        /** NotebookChatSettingsResponse */
+        NotebookChatSettingsResponse: {
+            /** @description What a chat turn in this notebook uses */
+            effective: components["schemas"]["EffectiveChatSettings"];
+            /** Notebook Id */
+            notebook_id: string;
+            /** @description What the notebook sets; null fields use the default */
+            options: components["schemas"]["NotebookChatOptions"];
         };
         /** NotebookCreate */
         NotebookCreate: {
@@ -6212,6 +6507,13 @@ export interface components {
             message: string;
             /** Status */
             status: string;
+        };
+        /** PresetInput */
+        PresetInput: {
+            /** Instructions */
+            instructions: string;
+            /** Name */
+            name: string;
         };
         /** PrivacyLedgerResponse */
         PrivacyLedgerResponse: {
@@ -7336,6 +7638,14 @@ export interface components {
             /** Voice Model */
             voice_model?: string | null;
         };
+        /** StopTurnResponse */
+        StopTurnResponse: {
+            /**
+             * Stopped
+             * @description A running answer was asked to stop
+             */
+            stopped: boolean;
+        };
         /** StoredVerificationResponse */
         StoredVerificationResponse: {
             /** Answer Hash */
@@ -7550,6 +7860,33 @@ export interface components {
              * @description Display title for the transformation
              */
             title?: string | null;
+        };
+        /**
+         * TurnOptions
+         * @description Per-message options from the chat composer.
+         */
+        TurnOptions: {
+            /** Images */
+            images?: string[];
+            /**
+             * Response Length
+             * @default normal
+             * @enum {string}
+             */
+            response_length?: "short" | "normal" | "long";
+            /**
+             * Response Style
+             * @default plain
+             * @enum {string}
+             */
+            response_style?: "plain" | "academic" | "eli5" | "bullets";
+            /** Retrieval Mode */
+            retrieval_mode?: ("auto" | "full" | "hybrid" | "graph") | null;
+            /**
+             * Web Search
+             * @default false
+             */
+            web_search?: boolean;
         };
         /** UpdateCollectionRequest */
         UpdateCollectionRequest: {
@@ -9164,6 +9501,123 @@ export interface operations {
             };
         };
     };
+    list_chat_presets_api_chat_presets_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatPreset"][];
+                };
+            };
+        };
+    };
+    create_chat_preset_api_chat_presets_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PresetInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatPreset"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_chat_preset_api_chat_presets__preset_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                preset_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PresetInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatPreset"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_chat_preset_api_chat_presets__preset_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                preset_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_chat_routing_api_chat_routing_get: {
         parameters: {
             query?: never;
@@ -9450,6 +9904,124 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stop_session_turn_api_chat_sessions__session_id__stop_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StopTurnResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    resume_session_stream_api_chat_sessions__session_id__stream_get: {
+        parameters: {
+            query?: {
+                /** @description Skip frames already received */
+                from_frame?: number;
+            };
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_chat_settings_api_chat_settings_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatSettingsBody"];
+                };
+            };
+        };
+    };
+    update_chat_settings_api_chat_settings_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChatSettingsBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatSettingsBody"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -12048,6 +12620,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RunResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_notebook_chat_settings_api_notebooks__notebook_id__chat_settings_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                notebook_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotebookChatSettingsResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_notebook_chat_settings_api_notebooks__notebook_id__chat_settings_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                notebook_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NotebookChatOptions"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotebookChatSettingsResponse"];
                 };
             };
             /** @description Validation Error */

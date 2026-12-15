@@ -175,7 +175,36 @@ async def evaluate_retrieval(
         "combined": retrieval_metrics(combined_rankings, relevant),
     }
     results["vector"][f"passage_recall@{RECALL_CUTOFFS[-1]}"] = mean(passage_hits)
+    results["hybrid"] = await evaluate_hybrid(golden, state, relevant)
     return results
+
+
+async def evaluate_hybrid(
+    golden: List[Dict[str, Any]],
+    state: Dict[str, Any],
+    relevant: List[List[str]],
+) -> Dict[str, float]:
+    """Notebook chat's hybrid retrieval (ADR-031): chunk-level vector and
+    full-text rankings fused by reciprocal rank, asked the plain question."""
+    from open_notebook.chat.retrieval import hybrid_retrieve
+
+    source_ids = list(state["ids"].values())
+    rankings: List[List[str]] = []
+    passage_hits: List[float] = []
+    for item in golden:
+        result = await hybrid_retrieve(
+            item["question"], source_ids=source_ids, top_k=SEARCH_DEPTH
+        )
+        rankings.append(dedupe(p["ref_id"] for p in result.passages))
+        if item.get("passage"):
+            wanted = squash(item["passage"])
+            top = result.passages[: RECALL_CUTOFFS[-1]]
+            passage_hits.append(
+                1.0 if any(wanted in squash(p["content"]) for p in top) else 0.0
+            )
+    metrics = retrieval_metrics(rankings, relevant)
+    metrics[f"passage_recall@{RECALL_CUTOFFS[-1]}"] = mean(passage_hits)
+    return metrics
 
 
 def _predicted(status: str) -> str:

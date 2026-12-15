@@ -1,4 +1,4 @@
-from typing import Annotated, Optional
+from typing import Annotated, Any, Optional
 
 from ai_prompter import Prompter
 from langchain_core.messages import SystemMessage
@@ -10,10 +10,9 @@ from typing_extensions import TypedDict
 from open_notebook.ai.provision import provision_langchain_model
 from open_notebook.domain.notebook import Notebook
 from open_notebook.exceptions import IncompleteGenerationError, OpenNotebookError
-from open_notebook.utils import clean_thinking_content
 from open_notebook.utils.checkpointing import chat_checkpointer
 from open_notebook.utils.error_classifier import classify_error
-from open_notebook.utils.text_utils import extract_text_content
+from open_notebook.utils.text_utils import extract_text_content, parse_thinking_content
 
 
 class ThreadState(TypedDict):
@@ -22,6 +21,19 @@ class ThreadState(TypedDict):
     context: Optional[str]
     context_config: Optional[dict]
     model_override: Optional[str]
+    # Prompt extras from the turn pipeline (open_notebook/chat/pipeline.py):
+    # instructions, documents_only, length/style instructions, memories,
+    # web_context, graph_facts.
+    prompt_extras: Optional[dict]
+    # Stored with the answer as `additional_kwargs["on_meta"]` (passages with
+    # scores, retrieval steps, route, web results, …).
+    turn_meta: Optional[dict]
+
+
+# Key under which a turn's metadata is kept on the answer message.
+META_KEY = "on_meta"
+# Longest reasoning trace kept with an answer.
+MAX_THINKING_CHARS = 20000
 
 
 # The graph's only node. Streaming attributes its checkpoint writes to it
@@ -31,8 +43,31 @@ NODE_NAME = "agent"
 
 def build_chat_payload(state: ThreadState) -> list:
     """Render the system prompt and prepend it to the thread's messages."""
-    system_prompt = Prompter(prompt_template="chat/system").render(data=state)  # type: ignore[arg-type]
+    data = {**state, **(state.get("prompt_extras") or {})}
+    system_prompt = Prompter(prompt_template="chat/system").render(data=data)
     return [SystemMessage(content=system_prompt)] + state.get("messages", [])
+
+
+def extract_reasoning(message: Any) -> str:
+    """Reasoning a provider returns outside the text: `reasoning_content`
+    (DeepSeek, OpenAI-compatible servers) or thinking content blocks
+    (Anthropic, Gemini)."""
+    parts: list[str] = []
+    extra = getattr(message, "additional_kwargs", None) or {}
+    reasoning = extra.get("reasoning_content")
+    if isinstance(reasoning, str):
+        parts.append(reasoning)
+    content = getattr(message, "content", None)
+    if isinstance(content, list):
+        for block in content:
+            if isinstance(block, dict) and block.get("type") in (
+                "thinking",
+                "reasoning",
+            ):
+                text = block.get("thinking") or block.get("reasoning") or ""
+                if isinstance(text, str):
+                    parts.append(text)
+    return "\n\n".join(p.strip() for p in parts if p.strip())
 
 
 async def call_model_with_messages(state: ThreadState, config: RunnableConfig) -> dict:
@@ -63,9 +98,14 @@ async def call_model_with_messages(state: ThreadState, config: RunnableConfig) -
 
         ai_message = await model.ainvoke(payload)
 
-        # Clean thinking content from AI response (e.g., <think>...</think> tags)
+        # Separate the reasoning (<think>…</think>, thinking content blocks,
+        # `reasoning_content`) from the answer; the answer is what the thread
+        # keeps as content, the reasoning goes into the message metadata.
         content = extract_text_content(ai_message.content)
-        cleaned_content = clean_thinking_content(content)
+        thinking, cleaned_content = parse_thinking_content(content)
+        thinking = "\n\n".join(
+            part for part in (extract_reasoning(ai_message), thinking) if part
+        ).strip()
         if not cleaned_content.strip():
             # Raising inside the node keeps LangGraph from checkpointing a
             # blank AI message that would be replayed as context later.
@@ -73,7 +113,16 @@ async def call_model_with_messages(state: ThreadState, config: RunnableConfig) -
                 "The model returned an empty response. Try again, or pick a "
                 "different model if this keeps happening."
             )
-        cleaned_message = ai_message.model_copy(update={"content": cleaned_content})
+        meta = dict(state.get("turn_meta") or {})
+        if thinking:
+            meta["thinking"] = thinking[:MAX_THINKING_CHARS]
+        extra = dict(getattr(ai_message, "additional_kwargs", None) or {})
+        extra.pop("reasoning_content", None)
+        if meta:
+            extra[META_KEY] = meta
+        cleaned_message = ai_message.model_copy(
+            update={"content": cleaned_content, "additional_kwargs": extra}
+        )
 
         return {"messages": cleaned_message}
     except OpenNotebookError:

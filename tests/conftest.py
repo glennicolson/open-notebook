@@ -35,6 +35,12 @@ if dotenv_path.exists():
 else:
     print(f"Warning: .env file not found at {dotenv_path}")
 
+# A test never reaches a database it did not set up (tests/memdb.py patches the
+# connection). Without a configured URL the default address, localhost:8000,
+# may belong to another local service, so point stray connections at a port
+# nothing listens on.
+os.environ.setdefault("SURREAL_URL", "ws://127.0.0.1:9/rpc")
+
 # Add the project root to the Python path
 project_root = Path(__file__).parent.parent
 sys.path.insert(0, str(project_root))

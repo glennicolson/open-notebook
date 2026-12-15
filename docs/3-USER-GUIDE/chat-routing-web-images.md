@@ -51,7 +51,7 @@ Web search uses the same services as [Discover Sources](discover-sources.md): th
 
 ### Local-only mode
 
-While local-only mode is on (**Settings → Privacy**, or `OPEN_NOTEBOOK_LOCAL_ONLY`), web search in chat is off: chat shows a notice instead of searching. The one exception, as in source discovery, is a SearXNG instance on a local address (this machine or your private network). Keep in mind that SearXNG itself forwards the query to the search engines it is configured for.
+While local-only mode is on (**Settings → Privacy**, or `OPEN_NOTEBOOK_LOCAL_ONLY`), web search in chat is off: chat shows a notice instead of searching. This includes a SearXNG instance on your own machine or network: SearXNG forwards the question to public search engines, which is what local-only mode rules out.
 
 ---
 

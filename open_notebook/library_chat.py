@@ -15,6 +15,8 @@ from typing import Any, ClassVar, Dict, List, Literal, Optional
 from loguru import logger
 from pydantic import BaseModel, Field, model_validator
 
+from open_notebook.chat.fusion import rrf_fuse
+from open_notebook.chat.retrieval import question_keywords
 from open_notebook.citations.passages import (
     PassageLedger,
     ledger_from_context,
@@ -112,21 +114,24 @@ def _excerpt_around(text: str, question: str) -> str:
 
 def _keywords(question: str) -> List[str]:
     """Up to six distinctive words of a question, longest first."""
-    words = {w for w in _WORD_RE.findall(question.lower()) if len(w) >= 4}
-    return sorted(words - _STOPWORDS, key=lambda w: (-len(w), w))[:MAX_KEYWORDS]
+    return question_keywords(question, MAX_KEYWORDS)
 
 
 async def _search(
     question: str, notebook_ids: Optional[List[str]]
 ) -> List[Dict[str, Any]]:
-    """Vector hits first (they carry the passage), then text hits."""
-    hits: List[Dict[str, Any]] = []
+    """Vector and text hits fused by reciprocal rank (shared with notebook chat).
+
+    Vector hits carry the passage; text hits only name the item. Items found
+    by both rankers come first.
+    """
+    vector_hits: List[Dict[str, Any]] = []
     try:
         from open_notebook.ai.models import model_manager
 
         if await model_manager.get_embedding_model() is None:
             raise ValueError("no embedding model configured")
-        hits.extend(
+        vector_hits.extend(
             await vector_search(
                 question, MAX_ITEMS * 3, True, True, notebook_ids=notebook_ids
             )
@@ -152,8 +157,21 @@ async def _search(
             # The whole question matching outweighs any single word.
             scores[key] = scores.get(key, 0.0) + (4.0 if position == 0 else 1.0)
             rows_by_id.setdefault(key, row)
-    for key in sorted(scores, key=lambda k: (-scores[k], k)):
-        hits.append({**rows_by_id[key], "_text_only": True})
+    text_ranking = sorted(scores, key=lambda k: (-scores[k], k))
+
+    def parent_of(hit: Dict[str, Any]) -> str:
+        return str(hit.get("parent_id") or hit.get("id") or "")
+
+    fused = rrf_fuse([[parent_of(h) for h in vector_hits], text_ranking])
+    rank = {key: index for index, (key, _score) in enumerate(fused)}
+    hits: List[Dict[str, Any]] = sorted(
+        vector_hits, key=lambda h: (rank.get(parent_of(h), len(rank)),)
+    )
+    seen = {parent_of(h) for h in vector_hits}
+    for key, _score in fused:
+        if key not in seen and key in rows_by_id:
+            hits.append({**rows_by_id[key], "_text_only": True})
+    hits.sort(key=lambda h: rank.get(parent_of(h), len(rank)))
     return hits
 
 
@@ -176,6 +194,7 @@ async def build_library_context(question: str, scope: LibraryScope) -> Dict[str,
     # Group by the source or note each hit belongs to, best hit first.
     order: List[str] = []
     excerpts: Dict[str, List[str]] = {}
+    excerpt_scores: Dict[str, List[Optional[float]]] = {}
     titles: Dict[str, str] = {}
     for hit in hits:
         parent = str(hit.get("parent_id") or hit.get("id") or "")
@@ -193,6 +212,7 @@ async def build_library_context(question: str, scope: LibraryScope) -> Dict[str,
                 continue
             order.append(parent)
             excerpts[parent] = []
+            excerpt_scores[parent] = []
             titles[parent] = str(hit.get("title") or "")
         content = hit.get("content")
         if (
@@ -203,6 +223,10 @@ async def build_library_context(question: str, scope: LibraryScope) -> Dict[str,
             and content not in excerpts[parent]
         ):
             excerpts[parent].append(content[:EXCERPT_CHARS])
+            similarity = hit.get("similarity")
+            excerpt_scores[parent].append(
+                float(similarity) if similarity is not None else None
+            )
     if not order:
         return empty
 
@@ -253,10 +277,15 @@ async def build_library_context(question: str, scope: LibraryScope) -> Dict[str,
             continue
         where = homes.get(item_id, [])
         if item_id.startswith("source:"):
+            scores_for = excerpt_scores.get(item_id) or []
             passages = excerpts[item_id] or [
                 _excerpt_around(str(record.get("text") or ""), question)
             ]
-            passages = [p for p in passages if p.strip()]
+            kept = [(p, i) for i, p in enumerate(passages) if p.strip()]
+            passages = [p for p, _ in kept]
+            scores_kept = [
+                scores_for[i] if i < len(scores_for) else None for _, i in kept
+            ]
             if not passages:
                 continue
             used += sum(len(p) for p in passages)
@@ -267,6 +296,7 @@ async def build_library_context(question: str, scope: LibraryScope) -> Dict[str,
                     "notebooks": [n["name"] for n in where],
                     "notebook_ids": [n["id"] for n in where],
                     "excerpts": passages,
+                    "scores": scores_kept,
                 }
             )
         else:

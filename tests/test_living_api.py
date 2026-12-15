@@ -397,6 +397,11 @@ class TestDiscoveryApi:
                 "api.routers.discovery._submit",
                 new=AsyncMock(return_value="command:r1"),
             ) as submit,
+            # The settings come from the database; this test has none.
+            patch(
+                "api.routers.discovery._settings",
+                new=AsyncMock(return_value=settings()),
+            ),
         ):
             plain = client.post(
                 "/api/discovery/runs/discovery_run:r1/add",

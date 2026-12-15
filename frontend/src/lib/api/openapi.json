@@ -1686,6 +1686,19 @@
             "title": "Id",
             "type": "string"
           },
+          "meta": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Turn metadata: passages with relevance scores, retrieval steps, thinking, route, web results (answers); images (questions)",
+            "title": "Meta"
+          },
           "timestamp": {
             "anyOf": [
               {
@@ -1710,6 +1723,39 @@
           "content"
         ],
         "title": "ChatMessage",
+        "type": "object"
+      },
+      "ChatPreset": {
+        "properties": {
+          "created": {
+            "default": "",
+            "title": "Created",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "instructions": {
+            "title": "Instructions",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "updated": {
+            "default": "",
+            "title": "Updated",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "instructions"
+        ],
+        "title": "ChatPreset",
         "type": "object"
       },
       "ChatSessionResponse": {
@@ -1787,6 +1833,12 @@
             "title": "Created",
             "type": "string"
           },
+          "generating": {
+            "default": false,
+            "description": "An answer is still being generated in the background; follow it with GET /chat/sessions/{id}/stream",
+            "title": "Generating",
+            "type": "boolean"
+          },
           "id": {
             "description": "Session ID",
             "title": "Id",
@@ -1854,6 +1906,86 @@
           "updated"
         ],
         "title": "ChatSessionWithMessagesResponse",
+        "type": "object"
+      },
+      "ChatSettingsBody": {
+        "properties": {
+          "auto_token_budget": {
+            "default": 24000,
+            "maximum": 1000000.0,
+            "minimum": 1000.0,
+            "title": "Auto Token Budget",
+            "type": "integer"
+          },
+          "background_completion": {
+            "default": true,
+            "title": "Background Completion",
+            "type": "boolean"
+          },
+          "documents_only": {
+            "default": false,
+            "title": "Documents Only",
+            "type": "boolean"
+          },
+          "instructions": {
+            "default": "",
+            "maxLength": 4000,
+            "title": "Instructions",
+            "type": "string"
+          },
+          "preset_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preset Id"
+          },
+          "rerank": {
+            "default": "off",
+            "enum": [
+              "off",
+              "model",
+              "llm",
+              "auto"
+            ],
+            "title": "Rerank",
+            "type": "string"
+          },
+          "retrieval_mode": {
+            "default": "auto",
+            "enum": [
+              "auto",
+              "full",
+              "hybrid",
+              "graph"
+            ],
+            "title": "Retrieval Mode",
+            "type": "string"
+          },
+          "threshold": {
+            "default": "off",
+            "enum": [
+              "off",
+              "low",
+              "medium",
+              "high"
+            ],
+            "title": "Threshold",
+            "type": "string"
+          },
+          "top_k": {
+            "default": 8,
+            "maximum": 40.0,
+            "minimum": 1.0,
+            "title": "Top K",
+            "type": "integer"
+          }
+        },
+        "title": "ChatSettingsBody",
         "type": "object"
       },
       "CitationLookupRequest": {
@@ -3701,6 +3833,70 @@
         "title": "DuplicateSourceInfo",
         "type": "object"
       },
+      "EffectiveChatSettings": {
+        "properties": {
+          "auto_token_budget": {
+            "default": 24000,
+            "title": "Auto Token Budget",
+            "type": "integer"
+          },
+          "background_completion": {
+            "default": true,
+            "title": "Background Completion",
+            "type": "boolean"
+          },
+          "documents_only": {
+            "default": false,
+            "title": "Documents Only",
+            "type": "boolean"
+          },
+          "instructions": {
+            "default": "",
+            "title": "Instructions",
+            "type": "string"
+          },
+          "rerank": {
+            "default": "off",
+            "enum": [
+              "off",
+              "model",
+              "llm",
+              "auto"
+            ],
+            "title": "Rerank",
+            "type": "string"
+          },
+          "retrieval_mode": {
+            "default": "auto",
+            "enum": [
+              "auto",
+              "full",
+              "hybrid",
+              "graph"
+            ],
+            "title": "Retrieval Mode",
+            "type": "string"
+          },
+          "threshold": {
+            "default": "off",
+            "enum": [
+              "off",
+              "low",
+              "medium",
+              "high"
+            ],
+            "title": "Threshold",
+            "type": "string"
+          },
+          "top_k": {
+            "default": 8,
+            "title": "Top K",
+            "type": "integer"
+          }
+        },
+        "title": "EffectiveChatSettings",
+        "type": "object"
+      },
       "EgressHost": {
         "properties": {
           "bytes_sent": {
@@ -4058,6 +4254,23 @@
             ],
             "description": "Optional model override for this message",
             "title": "Model Override"
+          },
+          "options": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TurnOptions"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Composer options: answer length and style, web search, images (data URLs), retrieval mode for this message"
+          },
+          "replace_last_turn": {
+            "default": false,
+            "description": "Regenerate / edit and resend: drop the last question and everything after it before asking `message`",
+            "title": "Replace Last Turn",
+            "type": "boolean"
           },
           "session_id": {
             "description": "Chat session ID",
@@ -4511,6 +4724,21 @@
             ],
             "title": "Model Override"
           },
+          "options": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TurnOptions"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "replace_last_turn": {
+            "default": false,
+            "title": "Replace Last Turn",
+            "type": "boolean"
+          },
           "session_id": {
             "title": "Session Id",
             "type": "string"
@@ -4618,6 +4846,12 @@
           "created": {
             "title": "Created",
             "type": "string"
+          },
+          "generating": {
+            "default": false,
+            "description": "An answer is still being generated in the background",
+            "title": "Generating",
+            "type": "boolean"
           },
           "id": {
             "title": "Id",
@@ -5559,6 +5793,134 @@
         "title": "NoteUpdate",
         "type": "object"
       },
+      "NotebookChatOptions": {
+        "description": "A notebook's overrides; None inherits the global default.",
+        "properties": {
+          "documents_only": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Documents Only"
+          },
+          "instructions": {
+            "anyOf": [
+              {
+                "maxLength": 4000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Instructions"
+          },
+          "preset_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preset Id"
+          },
+          "rerank": {
+            "anyOf": [
+              {
+                "enum": [
+                  "off",
+                  "model",
+                  "llm",
+                  "auto"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rerank"
+          },
+          "retrieval_mode": {
+            "anyOf": [
+              {
+                "enum": [
+                  "auto",
+                  "full",
+                  "hybrid",
+                  "graph"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retrieval Mode"
+          },
+          "threshold": {
+            "anyOf": [
+              {
+                "enum": [
+                  "off",
+                  "low",
+                  "medium",
+                  "high"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Threshold"
+          },
+          "top_k": {
+            "anyOf": [
+              {
+                "maximum": 40.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Top K"
+          }
+        },
+        "title": "NotebookChatOptions",
+        "type": "object"
+      },
+      "NotebookChatSettingsResponse": {
+        "properties": {
+          "effective": {
+            "$ref": "#/components/schemas/EffectiveChatSettings",
+            "description": "What a chat turn in this notebook uses"
+          },
+          "notebook_id": {
+            "title": "Notebook Id",
+            "type": "string"
+          },
+          "options": {
+            "$ref": "#/components/schemas/NotebookChatOptions",
+            "description": "What the notebook sets; null fields use the default"
+          }
+        },
+        "required": [
+          "notebook_id",
+          "options",
+          "effective"
+        ],
+        "title": "NotebookChatSettingsResponse",
+        "type": "object"
+      },
       "NotebookCreate": {
         "properties": {
           "description": {
@@ -6496,6 +6858,28 @@
           "episode_name"
         ],
         "title": "PodcastGenerationResponse",
+        "type": "object"
+      },
+      "PresetInput": {
+        "properties": {
+          "instructions": {
+            "maxLength": 4000,
+            "minLength": 1,
+            "title": "Instructions",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "instructions"
+        ],
+        "title": "PresetInput",
         "type": "object"
       },
       "PrivacyLedgerResponse": {
@@ -9229,6 +9613,20 @@
         "title": "SpeakerProfileResponse",
         "type": "object"
       },
+      "StopTurnResponse": {
+        "properties": {
+          "stopped": {
+            "description": "A running answer was asked to stop",
+            "title": "Stopped",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "stopped"
+        ],
+        "title": "StopTurnResponse",
+        "type": "object"
+      },
       "StoredVerificationResponse": {
         "properties": {
           "answer_hash": {
@@ -9696,6 +10094,64 @@
           }
         },
         "title": "TransformationUpdate",
+        "type": "object"
+      },
+      "TurnOptions": {
+        "description": "Per-message options from the chat composer.",
+        "properties": {
+          "images": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 4,
+            "title": "Images",
+            "type": "array"
+          },
+          "response_length": {
+            "default": "normal",
+            "enum": [
+              "short",
+              "normal",
+              "long"
+            ],
+            "title": "Response Length",
+            "type": "string"
+          },
+          "response_style": {
+            "default": "plain",
+            "enum": [
+              "plain",
+              "academic",
+              "eli5",
+              "bullets"
+            ],
+            "title": "Response Style",
+            "type": "string"
+          },
+          "retrieval_mode": {
+            "anyOf": [
+              {
+                "enum": [
+                  "auto",
+                  "full",
+                  "hybrid",
+                  "graph"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retrieval Mode"
+          },
+          "web_search": {
+            "default": false,
+            "title": "Web Search",
+            "type": "boolean"
+          }
+        },
+        "title": "TurnOptions",
         "type": "object"
       },
       "UpdateCollectionRequest": {
@@ -12489,6 +12945,155 @@
         ]
       }
     },
+    "/api/chat/presets": {
+      "get": {
+        "operationId": "list_chat_presets_api_chat_presets_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ChatPreset"
+                  },
+                  "title": "Response List Chat Presets Api Chat Presets Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Chat Presets",
+        "tags": [
+          "chat"
+        ]
+      },
+      "post": {
+        "operationId": "create_chat_preset_api_chat_presets_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PresetInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatPreset"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Chat Preset",
+        "tags": [
+          "chat"
+        ]
+      }
+    },
+    "/api/chat/presets/{preset_id}": {
+      "delete": {
+        "operationId": "delete_chat_preset_api_chat_presets__preset_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "preset_id",
+            "required": true,
+            "schema": {
+              "title": "Preset Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Chat Preset",
+        "tags": [
+          "chat"
+        ]
+      },
+      "put": {
+        "operationId": "update_chat_preset_api_chat_presets__preset_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "preset_id",
+            "required": true,
+            "schema": {
+              "title": "Preset Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PresetInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatPreset"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Chat Preset",
+        "tags": [
+          "chat"
+        ]
+      }
+    },
     "/api/chat/routing": {
       "get": {
         "operationId": "get_chat_routing_api_chat_routing_get",
@@ -12874,6 +13479,164 @@
           }
         },
         "summary": "Export Chat Session",
+        "tags": [
+          "chat"
+        ]
+      }
+    },
+    "/api/chat/sessions/{session_id}/stop": {
+      "post": {
+        "description": "Stop the answer being generated for a session; the partial answer is kept.",
+        "operationId": "stop_session_turn_api_chat_sessions__session_id__stop_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StopTurnResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Stop Session Turn",
+        "tags": [
+          "chat"
+        ]
+      }
+    },
+    "/api/chat/sessions/{session_id}/stream": {
+      "get": {
+        "description": "Follow an answer still being generated: the frames so far, then the rest.\n\nEnds at once (empty stream) when nothing is being generated.",
+        "operationId": "resume_session_stream_api_chat_sessions__session_id__stream_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Skip frames already received",
+            "in": "query",
+            "name": "from_frame",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Skip frames already received",
+              "minimum": 0,
+              "title": "From Frame",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Resume Session Stream",
+        "tags": [
+          "chat"
+        ]
+      }
+    },
+    "/api/chat/settings": {
+      "get": {
+        "description": "Default answer settings for every notebook (and Library Chat).",
+        "operationId": "get_chat_settings_api_chat_settings_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatSettingsBody"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Chat Settings",
+        "tags": [
+          "chat"
+        ]
+      },
+      "put": {
+        "operationId": "update_chat_settings_api_chat_settings_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChatSettingsBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatSettingsBody"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Chat Settings",
         "tags": [
           "chat"
         ]
@@ -16411,6 +17174,99 @@
         "summary": "Run Notebook Briefing",
         "tags": [
           "feeds-and-briefings"
+        ]
+      }
+    },
+    "/api/notebooks/{notebook_id}/chat-settings": {
+      "get": {
+        "operationId": "get_notebook_chat_settings_api_notebooks__notebook_id__chat_settings_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "notebook_id",
+            "required": true,
+            "schema": {
+              "title": "Notebook Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotebookChatSettingsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Notebook Chat Settings",
+        "tags": [
+          "chat"
+        ]
+      },
+      "put": {
+        "description": "Replace the notebook's options; a null field falls back to the default.",
+        "operationId": "update_notebook_chat_settings_api_notebooks__notebook_id__chat_settings_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "notebook_id",
+            "required": true,
+            "schema": {
+              "title": "Notebook Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NotebookChatOptions"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotebookChatSettingsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Notebook Chat Settings",
+        "tags": [
+          "chat"
         ]
       }
     },
