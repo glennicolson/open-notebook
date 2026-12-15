@@ -869,6 +869,181 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/connector-syncs/{sync_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update Notebook Sync */
+        put: operations["update_notebook_sync_api_connector_syncs__sync_id__put"];
+        post?: never;
+        /**
+         * Delete Notebook Sync
+         * @description Stop syncing. Sources already added stay in the notebook.
+         */
+        delete: operations["delete_notebook_sync_api_connector_syncs__sync_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/connector-syncs/{sync_id}/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Run Notebook Sync */
+        post: operations["run_notebook_sync_api_connector_syncs__sync_id__run_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/connectors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Connectors */
+        get: operations["list_connectors_api_connectors_get"];
+        put?: never;
+        /** Create Connector */
+        post: operations["create_connector_api_connectors_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/connectors/oauth/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Complete Oauth
+         * @description Exchange the code the provider sent back (state checked, single use).
+         */
+        post: operations["complete_oauth_api_connectors_oauth_complete_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/connectors/types": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Connector Types
+         * @description Every connector type with the fields its forms need.
+         */
+        get: operations["list_connector_types_api_connectors_types_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/connectors/{connector_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Connector */
+        get: operations["get_connector_api_connectors__connector_id__get"];
+        /** Update Connector */
+        put: operations["update_connector_api_connectors__connector_id__put"];
+        post?: never;
+        /**
+         * Delete Connector
+         * @description Delete a connector and its syncs. Sources already added stay.
+         */
+        delete: operations["delete_connector_api_connectors__connector_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/connectors/{connector_id}/browse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Browse Connector
+         * @description What can be picked (folders, pages, repositories...) below ``parent``.
+         */
+        get: operations["browse_connector_api_connectors__connector_id__browse_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/connectors/{connector_id}/oauth/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start Oauth
+         * @description The provider's sign-in page for this connector's OAuth app.
+         */
+        post: operations["start_oauth_api_connectors__connector_id__oauth_start_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/connectors/{connector_id}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Test Connector */
+        post: operations["test_connector_api_connectors__connector_id__test_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/credentials": {
         parameters: {
             query?: never;
@@ -1359,6 +1534,45 @@ export interface paths {
          */
         get: operations["get_detailed_health_api_health_detailed_get"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/import/takeout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Import Google Takeout
+         * @description Create notebooks, sources and notes from a NotebookLM / Gemini Notebook
+         *     Takeout export. Sources are processed in the background as usual.
+         */
+        post: operations["import_google_takeout_api_import_takeout_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ingestion/image-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Image Settings */
+        get: operations["get_image_settings_api_ingestion_image_settings_get"];
+        /** Update Image Settings */
+        put: operations["update_image_settings_api_ingestion_image_settings_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -1906,6 +2120,65 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/notebooks/{notebook_id}/check-updates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Check Notebook Updates */
+        post: operations["check_notebook_updates_api_notebooks__notebook_id__check_updates_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/notebooks/{notebook_id}/connector-syncs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Notebook Syncs */
+        get: operations["list_notebook_syncs_api_notebooks__notebook_id__connector_syncs_get"];
+        put?: never;
+        /**
+         * Create Notebook Sync
+         * @description Add from a connector: import the selection now and, if asked, keep it
+         *     in sync.
+         */
+        post: operations["create_notebook_sync_api_notebooks__notebook_id__connector_syncs_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/notebooks/{notebook_id}/crawl": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Crawl Website
+         * @description Crawl a site or section in the background and add what it finds.
+         */
+        post: operations["crawl_website_api_notebooks__notebook_id__crawl_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/notebooks/{notebook_id}/delete-preview": {
         parameters: {
             query?: never;
@@ -1983,6 +2256,44 @@ export interface paths {
          *     One transaction: a failure leaves both notebooks exactly as they were.
          */
         post: operations["merge_notebook_api_notebooks__notebook_id__merge_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/notebooks/{notebook_id}/paste": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Paste Rich Content
+         * @description Add pasted HTML or Markdown as a text source, keeping headings and links.
+         */
+        post: operations["paste_rich_content_api_notebooks__notebook_id__paste_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/notebooks/{notebook_id}/resync-policy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Resync Policy */
+        get: operations["get_resync_policy_api_notebooks__notebook_id__resync_policy_get"];
+        /** Set Resync Policy */
+        put: operations["set_resync_policy_api_notebooks__notebook_id__resync_policy_put"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2674,6 +2985,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sources/{source_id}/check-updates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check Source Updates
+         * @description Re-fetch the source from where it came from; update it in place if it
+         *     changed (same id, notes and citations kept).
+         */
+        post: operations["check_source_updates_api_sources__source_id__check_updates_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sources/{source_id}/download": {
         parameters: {
             query?: never;
@@ -2758,6 +3090,26 @@ export interface paths {
          * @description Get processing status for a source.
          */
         get: operations["get_source_status_api_sources__source_id__status_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sources/{source_id}/sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Source Sync
+         * @description Where a source came from and when it was last checked for changes.
+         */
+        get: operations["get_source_sync_api_sources__source_id__sync_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3692,6 +4044,14 @@ export interface components {
             /** Url */
             url?: string | null;
         };
+        /** Body_import_google_takeout_api_import_takeout_post */
+        Body_import_google_takeout_api_import_takeout_post: {
+            /**
+             * File
+             * @description A Google Takeout zip of NotebookLM
+             */
+            file: string;
+        };
         /** Body_import_notebook_api_notebooks_import_post */
         Body_import_notebook_api_notebooks_import_post: {
             /**
@@ -4247,6 +4607,96 @@ export interface components {
             /** Updated */
             updated?: string | null;
         };
+        /** CommandResponse */
+        CommandResponse: {
+            /** Command Id */
+            command_id?: string | null;
+        };
+        /** ConnectorCreate */
+        ConnectorCreate: {
+            /**
+             * Config
+             * @default {}
+             */
+            config?: {
+                [key: string]: unknown;
+            };
+            /**
+             * Name
+             * @default
+             */
+            name?: string;
+            /**
+             * Secrets
+             * @description Tokens and passwords. Stored encrypted, never returned.
+             * @default {}
+             */
+            secrets?: {
+                [key: string]: string;
+            };
+            /** Type */
+            type: string;
+        };
+        /** ConnectorResponse */
+        ConnectorResponse: {
+            /** Account */
+            account?: string | null;
+            /** Config */
+            config: {
+                [key: string]: unknown;
+            };
+            /** Created */
+            created?: string | null;
+            /** Id */
+            id: string;
+            /** Last Error */
+            last_error?: string | null;
+            /** Last Sync At */
+            last_sync_at?: string | null;
+            /** Name */
+            name: string;
+            /** Secrets Set */
+            secrets_set: {
+                [key: string]: boolean;
+            };
+            /** Status */
+            status: string;
+            /** Type */
+            type: string;
+        };
+        /** ConnectorTypeResponse */
+        ConnectorTypeResponse: {
+            /** Auth */
+            auth: string;
+            /** Config Fields */
+            config_fields: components["schemas"]["FieldSpecResponse"][];
+            /** Docs Anchor */
+            docs_anchor: string;
+            /** Label */
+            label: string;
+            /** Secret Fields */
+            secret_fields: components["schemas"]["FieldSpecResponse"][];
+            /** Selection Fields */
+            selection_fields: components["schemas"]["FieldSpecResponse"][];
+            /** Type */
+            type: string;
+        };
+        /** ConnectorUpdate */
+        ConnectorUpdate: {
+            /** Config */
+            config?: {
+                [key: string]: unknown;
+            } | null;
+            /** Name */
+            name?: string | null;
+            /**
+             * Secrets
+             * @description Only the fields typed in; blank keeps the stored value.
+             */
+            secrets?: {
+                [key: string]: string;
+            } | null;
+        };
         /** ContextIndicator */
         ContextIndicator: {
             /**
@@ -4264,6 +4714,37 @@ export interface components {
              * @description Source IDs used in context
              */
             sources?: string[];
+        };
+        /** CrawlRequest */
+        CrawlRequest: {
+            /**
+             * Delay Seconds
+             * @default 1
+             */
+            delay_seconds?: number;
+            /**
+             * Max Depth
+             * @default 1
+             */
+            max_depth?: number;
+            /**
+             * Max Pages
+             * @default 20
+             */
+            max_pages?: number;
+            /**
+             * Mode
+             * @default pages
+             * @enum {string}
+             */
+            mode?: "pages" | "combined";
+            /**
+             * Same Section
+             * @default true
+             */
+            same_section?: boolean;
+            /** Url */
+            url: string;
         };
         /** CreateBackupRequest */
         CreateBackupRequest: {
@@ -4926,10 +5407,52 @@ export interface components {
              */
             session_id: string;
         };
+        /** FieldSpecResponse */
+        FieldSpecResponse: {
+            /** Default */
+            default?: unknown;
+            /** Help */
+            help?: string | null;
+            /** Kind */
+            kind: string;
+            /** Label */
+            label: string;
+            /** Name */
+            name: string;
+            /**
+             * Options
+             * @default []
+             */
+            options?: string[];
+            /** Required */
+            required: boolean;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /** ImageSettingsResponse */
+        ImageSettingsResponse: {
+            /** Image Description Model */
+            image_description_model?: string | null;
+            /**
+             * Image Local Ocr
+             * @default true
+             */
+            image_local_ocr?: boolean;
+            /** Local Ocr Available */
+            local_ocr_available: boolean;
+        };
+        /** ImageSettingsUpdate */
+        ImageSettingsUpdate: {
+            /**
+             * Image Description Model
+             * @description A chat model with vision; '' to unset
+             */
+            image_description_model?: string | null;
+            /** Image Local Ocr */
+            image_local_ocr?: boolean | null;
         };
         /**
          * InsightCreationResponse
@@ -5509,6 +6032,32 @@ export interface components {
              */
             name?: string | null;
         };
+        /** OAuthCompleteRequest */
+        OAuthCompleteRequest: {
+            /** Code */
+            code: string;
+            /** State */
+            state: string;
+        };
+        /** OAuthCompleteResponse */
+        OAuthCompleteResponse: {
+            /** Account */
+            account?: string | null;
+            /** Connector Id */
+            connector_id: string;
+            /** Ok */
+            ok: boolean;
+        };
+        /** OAuthStartRequest */
+        OAuthStartRequest: {
+            /** Redirect Uri */
+            redirect_uri: string;
+        };
+        /** OAuthStartResponse */
+        OAuthStartResponse: {
+            /** Authorization Url */
+            authorization_url: string;
+        };
         /**
          * Passage
          * @description One stretch of text that was supplied to the model.
@@ -5659,6 +6208,24 @@ export interface components {
             };
             /** Second Step Token */
             second_step_token: string;
+        };
+        /** PasteRequest */
+        PasteRequest: {
+            /** Embed */
+            embed?: boolean | null;
+            /** Html */
+            html?: string | null;
+            /** Markdown */
+            markdown?: string | null;
+            /** Title */
+            title?: string | null;
+        };
+        /** PasteResponse */
+        PasteResponse: {
+            /** Source Id */
+            source_id: string;
+            /** Title */
+            title?: string | null;
         };
         /** PodcastEpisodeResponse */
         PodcastEpisodeResponse: {
@@ -6178,6 +6745,24 @@ export interface components {
             /** Existing */
             existing: number;
         };
+        /** RemoteEntryResponse */
+        RemoteEntryResponse: {
+            /** Detail */
+            detail?: string | null;
+            /**
+             * Has Children
+             * @default false
+             */
+            has_children?: boolean;
+            /** Id */
+            id: string;
+            /** Kind */
+            kind: string;
+            /** Selectable As */
+            selectable_as?: string | null;
+            /** Title */
+            title: string;
+        };
         /** RestoreResponse */
         RestoreResponse: {
             /** Backup Name */
@@ -6208,6 +6793,26 @@ export interface components {
             tables_restored: number;
             /** Warnings */
             warnings?: string[];
+        };
+        /** ResyncPolicyResponse */
+        ResyncPolicyResponse: {
+            /** Last Run At */
+            last_run_at?: string | null;
+            /** Next Run At */
+            next_run_at?: string | null;
+            /**
+             * Policy
+             * @enum {string}
+             */
+            policy: "off" | "daily" | "weekly";
+        };
+        /** ResyncPolicyUpdate */
+        ResyncPolicyUpdate: {
+            /**
+             * Policy
+             * @enum {string}
+             */
+            policy: "off" | "daily" | "weekly";
         };
         /** ReviewRequest */
         ReviewRequest: {
@@ -6245,6 +6850,11 @@ export interface components {
         };
         /** SearchRequest */
         SearchRequest: {
+            /**
+             * Chunk Types
+             * @description Search only source chunks of these types (tables and figures are chunks of their own, ADR-036). Notes and insights are left out.
+             */
+            chunk_types?: ("text" | "table" | "figure")[] | null;
             /**
              * Limit
              * @description Maximum number of results
@@ -6694,6 +7304,28 @@ export interface components {
              */
             status?: string | null;
         };
+        /** SourceSyncResponse */
+        SourceSyncResponse: {
+            /** Can Check */
+            can_check: boolean;
+            /**
+             * Changes
+             * @default []
+             */
+            changes?: {
+                [key: string]: unknown;
+            }[];
+            /** Check Status */
+            check_status?: string | null;
+            /** Content Changed At */
+            content_changed_at?: string | null;
+            /** Last Checked At */
+            last_checked_at?: string | null;
+            /** Origin Kind */
+            origin_kind?: string | null;
+            /** Source Id */
+            source_id: string;
+        };
         /** SourceUpdate */
         SourceUpdate: {
             /**
@@ -6836,6 +7468,111 @@ export interface components {
              */
             success?: boolean;
         };
+        /** SyncCreate */
+        SyncCreate: {
+            /**
+             * Auto Sync
+             * @default true
+             */
+            auto_sync?: boolean;
+            /** Connector Id */
+            connector_id: string;
+            /**
+             * Interval Minutes
+             * @default 360
+             */
+            interval_minutes?: number;
+            /**
+             * Max Items
+             * @default 50
+             */
+            max_items?: number;
+            /**
+             * Name
+             * @default
+             */
+            name?: string;
+            /**
+             * Run Now
+             * @default true
+             */
+            run_now?: boolean;
+            /**
+             * Selection
+             * @default {}
+             */
+            selection?: {
+                [key: string]: unknown;
+            };
+        };
+        /** SyncResponse */
+        SyncResponse: {
+            /** Auto Sync */
+            auto_sync: boolean;
+            /** Command Id */
+            command_id?: string | null;
+            /** Connector Id */
+            connector_id: string;
+            /** Connector Type */
+            connector_type?: string | null;
+            /** Id */
+            id: string;
+            /** Interval Minutes */
+            interval_minutes: number;
+            /**
+             * Last Added
+             * @default 0
+             */
+            last_added?: number;
+            /** Last Error */
+            last_error?: string | null;
+            /** Last Status */
+            last_status: string;
+            /** Last Sync At */
+            last_sync_at?: string | null;
+            /**
+             * Last Updated
+             * @default 0
+             */
+            last_updated?: number;
+            /** Max Items */
+            max_items: number;
+            /** Name */
+            name: string;
+            /** Next Run At */
+            next_run_at?: string | null;
+            /** Notebook Id */
+            notebook_id: string;
+            /** Selection */
+            selection: {
+                [key: string]: unknown;
+            };
+            /**
+             * Total Added
+             * @default 0
+             */
+            total_added?: number;
+        };
+        /** SyncRunResponse */
+        SyncRunResponse: {
+            /** Command Id */
+            command_id?: string | null;
+        };
+        /** SyncUpdate */
+        SyncUpdate: {
+            /** Auto Sync */
+            auto_sync?: boolean | null;
+            /** Interval Minutes */
+            interval_minutes?: number | null;
+            /** Max Items */
+            max_items?: number | null;
+            /** Name */
+            name?: string | null;
+            /** Selection */
+            selection?: {
+                [key: string]: unknown;
+            } | null;
+        };
         /** TagResponse */
         TagResponse: {
             /** Color */
@@ -6859,6 +7596,31 @@ export interface components {
              * @default 0
              */
             source_count?: number;
+        };
+        /** TakeoutNotebook */
+        TakeoutNotebook: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+        };
+        /** TakeoutResponse */
+        TakeoutResponse: {
+            /** Notebooks */
+            notebooks: components["schemas"]["TakeoutNotebook"][];
+            /** Notes */
+            notes: number;
+            /** Skipped */
+            skipped: string[];
+            /** Sources */
+            sources: number;
+        };
+        /** TestResponse */
+        TestResponse: {
+            /** Account */
+            account?: string | null;
+            /** Ok */
+            ok: boolean;
         };
         /** TransformationCreate */
         TransformationCreate: {
@@ -9181,6 +9943,406 @@ export interface operations {
             };
         };
     };
+    update_notebook_sync_api_connector_syncs__sync_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sync_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SyncUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SyncResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_notebook_sync_api_connector_syncs__sync_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sync_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    run_notebook_sync_api_connector_syncs__sync_id__run_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sync_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SyncRunResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_connectors_api_connectors_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectorResponse"][];
+                };
+            };
+        };
+    };
+    create_connector_api_connectors_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConnectorCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    complete_oauth_api_connectors_oauth_complete_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OAuthCompleteRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OAuthCompleteResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_connector_types_api_connectors_types_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectorTypeResponse"][];
+                };
+            };
+        };
+    };
+    get_connector_api_connectors__connector_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connector_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_connector_api_connectors__connector_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connector_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConnectorUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_connector_api_connectors__connector_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connector_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    browse_connector_api_connectors__connector_id__browse_get: {
+        parameters: {
+            query?: {
+                parent?: string | null;
+                q?: string | null;
+            };
+            header?: never;
+            path: {
+                connector_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RemoteEntryResponse"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_oauth_api_connectors__connector_id__oauth_start_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connector_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OAuthStartRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OAuthStartResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    test_connector_api_connectors__connector_id__test_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connector_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_credentials_api_credentials_get: {
         parameters: {
             query?: {
@@ -10038,6 +11200,92 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DetailedHealthResponse"];
+                };
+            };
+        };
+    };
+    import_google_takeout_api_import_takeout_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_import_google_takeout_api_import_takeout_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TakeoutResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_image_settings_api_ingestion_image_settings_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImageSettingsResponse"];
+                };
+            };
+        };
+    };
+    update_image_settings_api_ingestion_image_settings_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImageSettingsUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImageSettingsResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -11036,6 +12284,138 @@ export interface operations {
             };
         };
     };
+    check_notebook_updates_api_notebooks__notebook_id__check_updates_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                notebook_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_notebook_syncs_api_notebooks__notebook_id__connector_syncs_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                notebook_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SyncResponse"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_notebook_sync_api_notebooks__notebook_id__connector_syncs_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                notebook_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SyncCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SyncResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    crawl_website_api_notebooks__notebook_id__crawl_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                notebook_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CrawlRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_notebook_delete_preview_api_notebooks__notebook_id__delete_preview_get: {
         parameters: {
             query?: never;
@@ -11186,6 +12566,107 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MergeNotebookResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    paste_rich_content_api_notebooks__notebook_id__paste_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                notebook_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasteRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PasteResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_resync_policy_api_notebooks__notebook_id__resync_policy_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                notebook_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResyncPolicyResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_resync_policy_api_notebooks__notebook_id__resync_policy_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                notebook_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResyncPolicyUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResyncPolicyResponse"];
                 };
             };
             /** @description Validation Error */
@@ -12620,6 +14101,37 @@ export interface operations {
             };
         };
     };
+    check_source_updates_api_sources__source_id__check_updates_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                source_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     download_source_file_api_sources__source_id__download_get: {
         parameters: {
             query?: never;
@@ -12797,6 +14309,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SourceStatusResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_source_sync_api_sources__source_id__sync_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                source_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourceSyncResponse"];
                 };
             };
             /** @description Validation Error */

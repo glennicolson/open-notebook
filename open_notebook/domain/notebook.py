@@ -53,6 +53,9 @@ class Notebook(ObjectModel):
     description: str
     archived: Optional[bool] = False
     last_viewed_at: Optional[datetime] = None
+    # How often sources with a remote origin are checked for changes
+    # (ADR-035): "off" (default), "daily" or "weekly".
+    resync_policy: Optional[str] = None
 
     @field_validator("name")
     @classmethod
@@ -479,6 +482,17 @@ class Source(ObjectModel):
     command: Optional[Union[str, RecordID]] = Field(
         default=None, description="Link to surreal-commands processing job"
     )
+    # Where the source came from, for re-sync (ADR-035): {"kind": "url" |
+    # "feed" | "folder" | "zotero" | "connector" | "crawl", ...}. A source
+    # with only an asset URL is treated as kind "url".
+    origin: Optional[Dict[str, Any]] = None
+    # SHA-256 of full_text after the last extraction.
+    content_hash: Optional[str] = None
+    # Timestamped transcript segments ({start, end, text}, seconds) when the
+    # speech-to-text provider returned them.
+    transcript_segments: Optional[List[Dict[str, Any]]] = None
+    # Record id of the user who added the source, when accounts are on.
+    created_by: Optional[str] = None
 
     @field_validator("command", mode="before")
     @classmethod

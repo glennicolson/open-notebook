@@ -1,0 +1,5 @@
+-- Migration 51 rollback: remove chunk types
+
+REMOVE FUNCTION IF EXISTS fn::chunk_search;
+REMOVE INDEX IF EXISTS idx_source_embedding_chunk_type ON TABLE source_embedding;
+REMOVE FIELD IF EXISTS chunk_type ON TABLE source_embedding;

@@ -23,6 +23,8 @@ from open_notebook.domain.notebook import (
     is_replaceable_source_title,
 )
 from open_notebook.domain.transformation import Transformation
+from open_notebook.extraction import extract_special_file
+from open_notebook.extraction.transcripts import capture_transcript_segments
 from open_notebook.graphs.transformation import graph as transform_graph
 from open_notebook.observability.context import usage_scope
 from open_notebook.observability.extraction import (
@@ -31,6 +33,7 @@ from open_notebook.observability.extraction import (
     record_extraction_egress,
 )
 from open_notebook.observability.local_only import find_local_only_error
+from open_notebook.utils.content_hash import content_hash
 from open_notebook.utils.fetch_identity import install_fetch_identity
 from open_notebook.utils.public_fetch import public_addresses_only
 from open_notebook.utils.runtime_capabilities import engine_runtime_missing
@@ -237,6 +240,8 @@ async def content_process(state: SourceState) -> dict:
     config_kwargs: Dict[str, Any] = {
         "youtube_languages": YOUTUBE_PREFERRED_LANGUAGES,
     }
+    image_model_id: Optional[str] = None
+    image_local_ocr = True
 
     # Honor the persisted content-processing engine choices. content-core
     # accepts "auto"/"simple"/"firecrawl"/"jina"/"crawl4ai" for URLs and
@@ -248,6 +253,8 @@ async def content_process(state: SourceState) -> dict:
         )
         if settings.youtube_preferred_languages:
             config_kwargs["youtube_languages"] = settings.youtube_preferred_languages
+        image_model_id = settings.image_description_model or None
+        image_local_ocr = settings.image_local_ocr is not False
         if settings.default_content_processing_engine_url:
             config_kwargs["url_engine"] = _usable_engine(
                 settings.default_content_processing_engine_url, "url"
@@ -358,13 +365,31 @@ async def content_process(state: SourceState) -> dict:
         usage_scope(feature="source_processing", source_id=state.get("source_id")),
         public_addresses_only(public_only),
     ):
+        # Images without Docling and Kindle e-books are read here; every
+        # other input goes to content-core (open_notebook/extraction).
+        special = await extract_special_file(
+            content_state.get("file_path"),
+            document_engine=config_kwargs.get("document_engine"),
+            vision_model_id=image_model_id,
+            use_local_ocr=image_local_ocr,
+        )
         try:
-            processed = await extract_content(
-                url=content_state.get("url"),
-                file_path=content_state.get("file_path"),
-                content=content_state.get("content"),
-                config=config,
-            )
+            if special is not None:
+                processed = special
+            else:
+                part_minutes = (config or ContentCoreConfig()).audio_segment_minutes
+                with capture_transcript_segments(part_minutes) as transcript:
+                    processed = await extract_content(
+                        url=content_state.get("url"),
+                        file_path=content_state.get("file_path"),
+                        content=content_state.get("content"),
+                        config=config,
+                    )
+                if transcript["segments"]:
+                    processed.metadata = {
+                        **(processed.metadata or {}),
+                        "transcript_segments": transcript["segments"],
+                    }
         except cc.ContentCoreError as e:
             record_extraction_egress(
                 content_state, config_kwargs, started=extraction_started, error=e
@@ -420,6 +445,10 @@ async def save_source(state: SourceState) -> dict:
         url=content_state.get("url"), file_path=content_state.get("file_path")
     )
     source.full_text = extraction.content
+    source.content_hash = content_hash(extraction.content)
+    segments = (extraction.metadata or {}).get("transcript_segments")
+    if segments:
+        source.transcript_segments = segments
 
     # Preserve user-set title; only overwrite placeholder or empty titles
     # (the placeholder, or the fallback a failed earlier attempt left behind)

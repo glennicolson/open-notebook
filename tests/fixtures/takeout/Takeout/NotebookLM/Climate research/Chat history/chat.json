@@ -1,0 +1,4 @@
+{"messages": [
+  {"role": "user", "text": "How much did the ocean warm?"},
+  {"role": "model", "content": [{"text": "About 0.4 degrees in the survey area."}]}
+]}

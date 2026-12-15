@@ -55,6 +55,9 @@ async def ingest_source(
     content: Optional[str] = None,
     title: Optional[str] = None,
     public_only: bool = False,
+    origin: Optional[Dict[str, Any]] = None,
+    embed: Optional[bool] = None,
+    transformations: Optional[List[str]] = None,
 ) -> str:
     """Create a source in a notebook and queue its processing. Returns its id.
 
@@ -62,6 +65,9 @@ async def ingest_source(
     or ``content`` must be given. ``public_only`` is for links someone else
     chose (feed items, search results): the link must be on the public
     internet, and the fetch stays there (see ``open_notebook.utils.public_fetch``).
+    ``origin`` records where the source came from, for re-sync (ADR-035).
+    ``embed`` and ``transformations`` override the defaults from the content
+    settings when given.
     """
     given = [value for value in (url, file_path, content) if value]
     if len(given) != 1:
@@ -78,6 +84,8 @@ async def ingest_source(
         if public_only:
             await require_public_link(url)
             content_state["public_only"] = True
+            # A re-sync of this link must stay on public addresses too.
+            origin = {**(origin or {"kind": "url"}), "public_only": True}
         content_state["url"] = url
         asset = Asset(url=url)
     elif file_path:
@@ -91,6 +99,7 @@ async def ingest_source(
         title=(title or "").strip() or PLACEHOLDER_SOURCE_TITLE,
         topics=[],
         asset=asset,
+        origin=origin,
     )
     await source.save()
     try:
@@ -105,8 +114,16 @@ async def ingest_source(
             source_id=str(source.id),
             content_state=content_state,
             notebook_ids=[notebook_id],
-            transformations=await default_transformation_ids(),
-            embed=settings.default_embedding_option != "never",
+            transformations=(
+                transformations
+                if transformations is not None
+                else await default_transformation_ids()
+            ),
+            embed=(
+                embed
+                if embed is not None
+                else settings.default_embedding_option != "never"
+            ),
         )
         command_id = await asyncio.to_thread(
             submit_command,

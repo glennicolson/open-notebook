@@ -18,7 +18,7 @@ Callers may pass their own ``httpx.AsyncClient`` (tests pass one built on
 
 from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import AsyncIterator, Dict, Mapping, Optional, Union
+from typing import AsyncIterator, Awaitable, Callable, Dict, Mapping, Optional, Union
 from urllib.parse import urljoin, urlparse
 
 import httpx
@@ -35,6 +35,9 @@ DEFAULT_TIMEOUT_SECONDS = 20.0
 MAX_REDIRECTS = 5
 MAX_RESPONSE_BYTES = 10 * 1024 * 1024
 USER_AGENT = "OpenNotebook (+https://github.com/lfnovo/open-notebook)"
+# Extra per-hop check (e.g. "same host only", "public addresses only"): called
+# with every URL before it is requested, redirects included. Raises to refuse.
+HopCheck = Callable[[str], Awaitable[None]]
 _CREDENTIAL_HEADERS = {"authorization", "zotero-api-key", "x-api-key", "cookie"}
 
 
@@ -124,6 +127,7 @@ async def _open(
     params: Optional[Mapping[str, Union[str, int]]],
     headers: Optional[Dict[str, str]],
     allow_statuses: tuple[int, ...],
+    hop_check: Optional[HopCheck] = None,
 ) -> AsyncIterator[httpx.Response]:
     """Follow redirects with a check on every hop; yield the final response
     with its body not yet read."""
@@ -133,6 +137,8 @@ async def _open(
     async with http_client(client) as session:
         for _ in range(MAX_REDIRECTS + 1):
             await _check(current, purpose)
+            if hop_check is not None:
+                await hop_check(current)
             request = session.build_request(
                 "GET", current, params=request_params, headers=request_headers
             )
@@ -177,6 +183,7 @@ async def safe_get(
     headers: Optional[Dict[str, str]] = None,
     max_bytes: int = MAX_RESPONSE_BYTES,
     allow_statuses: tuple[int, ...] = (),
+    hop_check: Optional[HopCheck] = None,
 ) -> httpx.Response:
     """GET a URL with SSRF checks on every hop. Returns the final response.
 
@@ -192,6 +199,7 @@ async def safe_get(
         params=params,
         headers=headers,
         allow_statuses=allow_statuses,
+        hop_check=hop_check,
     ) as response:
         try:
             body = await _read_capped(response, max_bytes)
@@ -224,6 +232,7 @@ async def download_to_file(
     client: Optional[httpx.AsyncClient] = None,
     headers: Optional[Dict[str, str]] = None,
     max_bytes: int = 100 * 1024 * 1024,
+    hop_check: Optional[HopCheck] = None,
 ) -> Optional[str]:
     """Download a URL to a file. Returns the content type, or None on 404.
 
@@ -239,6 +248,7 @@ async def download_to_file(
         params=None,
         headers=headers,
         allow_statuses=(404,),
+        hop_check=hop_check,
     ) as response:
         if response.status_code == 404:
             return None

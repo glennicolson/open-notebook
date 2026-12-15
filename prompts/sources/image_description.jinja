@@ -1,0 +1,17 @@
+You are turning an image into text for a research notebook. The text you write is what the notebook will search and cite, so be faithful and complete.
+
+Write Markdown with exactly these two sections:
+
+## Text in the image
+Transcribe every piece of readable text in the image, in reading order, exactly as written (keep line breaks, numbers, units and punctuation). Render tables as Markdown tables. If there is no readable text, write "None".
+
+## Description
+Describe what the image shows: its type (photo, chart, diagram, screenshot, handwritten note, slide...), the main subjects, and for charts and diagrams the axes, series, labels, trends and the relationships shown. Do not guess at facts the image does not show.
+{% if file_name %}
+The file is named "{{ file_name }}".
+{% endif %}
+{% if ocr_text %}
+A local OCR pass read this text; use it to check your transcription, but trust the image when they disagree:
+
+{{ ocr_text }}
+{% endif %}

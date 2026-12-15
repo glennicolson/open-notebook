@@ -53,6 +53,9 @@ async def search_knowledge_base(search_request: SearchRequest):
     try:
         notebook_ids = await resolve_notebook_scope(search_request.scope_notebook_ids)
 
+        if search_request.chunk_types:
+            return await _search_chunk_types(search_request, notebook_ids)
+
         if search_request.type == "vector":
             # Check if embedding model is available for vector search
             if not await model_manager.get_embedding_model():
@@ -97,6 +100,38 @@ async def search_knowledge_base(search_request: SearchRequest):
     except Exception as e:
         logger.error(f"Unexpected error during search: {str(e)}")
         raise HTTPException(status_code=500, detail=f"Search failed: {str(e)}")
+
+
+async def _search_chunk_types(
+    search_request: SearchRequest, notebook_ids: List[str]
+) -> SearchResponse:
+    """Search source chunks of the requested types only (ADR-036)."""
+    from open_notebook.chunk_search import chunk_text_search, chunk_vector_search
+
+    chunk_types = list(search_request.chunk_types or [])
+    if search_request.type == "vector":
+        if not await model_manager.get_embedding_model():
+            raise HTTPException(
+                status_code=400,
+                detail="Vector search requires an embedding model. Please configure one in the Models section.",
+            )
+        results = await chunk_vector_search(
+            search_request.query,
+            search_request.limit,
+            chunk_types,
+            minimum_score=search_request.minimum_score,
+            notebook_ids=notebook_ids,
+        )
+    else:
+        results = await chunk_text_search(
+            search_request.query,
+            search_request.limit,
+            chunk_types,
+            notebook_ids=notebook_ids,
+        )
+    return SearchResponse(
+        results=results, total_count=len(results), search_type=search_request.type
+    )
 
 
 async def stream_ask_response(

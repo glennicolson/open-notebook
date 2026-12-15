@@ -56,8 +56,8 @@ def _patches(table: _FakeEmbeddingTable, n_chunks: int):
             new=AsyncMock(return_value=_FakeSource()),
         ),
         patch(
-            "commands.embedding_commands.chunk_text",
-            return_value=[f"chunk {i}" for i in range(n_chunks)],
+            "commands.embedding_commands.typed_chunks",
+            return_value=[("text", f"chunk {i}") for i in range(n_chunks)],
         ),
         patch(
             "commands.embedding_commands.generate_embeddings",

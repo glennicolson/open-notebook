@@ -74,6 +74,13 @@ class SearchRequest(NotebookScopeMixin):
     minimum_score: float = Field(
         0.2, description="Minimum score for vector search", ge=0, le=1
     )
+    chunk_types: Optional[List[Literal["text", "table", "figure"]]] = Field(
+        None,
+        description=(
+            "Search only source chunks of these types (tables and figures are "
+            "chunks of their own, ADR-036). Notes and insights are left out."
+        ),
+    )
 
 
 class SearchResponse(BaseModel):

@@ -29,6 +29,12 @@ from .embedding_commands import (
     embed_source_command,
     rebuild_embeddings_command,
 )
+from .ingestion_commands import (
+    crawl_site_command,
+    resync_notebook_command,
+    resync_source_command,
+    run_connector_sync_command,
+)
 from .living_commands import (
     discover_sources_command,
     research_report_command,
@@ -57,6 +63,11 @@ __all__ = [
     "run_briefing_command",
     "discover_sources_command",
     "research_report_command",
+    # Crawls, connectors and re-sync
+    "crawl_site_command",
+    "run_connector_sync_command",
+    "resync_source_command",
+    "resync_notebook_command",
 ]
 
 # Recurring jobs (watchers, briefings): the scheduler loop lives in the worker
