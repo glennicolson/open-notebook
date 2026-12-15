@@ -138,6 +138,7 @@ class AsyncMigrationManager:
             AsyncMigration.from_file("open_notebook/database/migrations/40.surrealql"),
             AsyncMigration.from_file("open_notebook/database/migrations/41.surrealql"),
             AsyncMigration.from_file("open_notebook/database/migrations/42.surrealql"),
+            AsyncMigration.from_file("open_notebook/database/migrations/56.surrealql"),
         ]
         self.down_migrations = [
             AsyncMigration.from_file(
@@ -265,6 +266,9 @@ class AsyncMigrationManager:
             ),
             AsyncMigration.from_file(
                 "open_notebook/database/migrations/42_down.surrealql"
+            ),
+            AsyncMigration.from_file(
+                "open_notebook/database/migrations/56_down.surrealql"
             ),
         ]
         self.runner = AsyncMigrationRunner(

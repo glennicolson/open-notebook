@@ -53,6 +53,8 @@ dependencies = [
     "jsonschema>=4.23,<5",
     "python-pptx>=1.0.2,<2",
     "webauthn>=3.0.1",
+    # Built-in MCP server at /mcp (api/mcp_server.py, ADR-041).
+    "mcp>=1.30.0",
 ]
 
 [tool.setuptools]

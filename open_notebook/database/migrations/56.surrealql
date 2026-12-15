@@ -1,0 +1,46 @@
+-- Migration 56: apps and integrations outside the web UI (ADR-041)
+--
+-- client_widget: an embeddable chat widget for one notebook. Holds the
+-- SHA-256 of its key (never the key), the web origins allowed to use it, its
+-- rate limits and a usage counter. Read-only: it can only ask questions of
+-- its notebook. Deleting the notebook deletes its widgets.
+-- telegram_settings: the single record (telegram_settings:bot) of the
+-- optional Telegram bot. The bot token is encrypted with the credential
+-- encryption key and never returned by the API.
+
+DEFINE TABLE IF NOT EXISTS client_widget SCHEMAFULL;
+DEFINE FIELD IF NOT EXISTS name ON client_widget TYPE string;
+DEFINE FIELD IF NOT EXISTS notebook ON client_widget TYPE record<notebook>;
+DEFINE FIELD IF NOT EXISTS key_hash ON client_widget TYPE string;
+DEFINE FIELD IF NOT EXISTS key_hint ON client_widget TYPE string;
+DEFINE FIELD IF NOT EXISTS allowed_origins ON client_widget TYPE array<string> DEFAULT [];
+DEFINE FIELD IF NOT EXISTS title ON client_widget TYPE option<string>;
+DEFINE FIELD IF NOT EXISTS welcome_message ON client_widget TYPE option<string>;
+DEFINE FIELD IF NOT EXISTS rate_limit_per_minute ON client_widget TYPE int DEFAULT 10;
+DEFINE FIELD IF NOT EXISTS daily_limit ON client_widget TYPE int DEFAULT 500;
+DEFINE FIELD IF NOT EXISTS usage_count ON client_widget TYPE int DEFAULT 0;
+DEFINE FIELD IF NOT EXISTS usage_day ON client_widget TYPE option<string>;
+DEFINE FIELD IF NOT EXISTS usage_day_count ON client_widget TYPE int DEFAULT 0;
+DEFINE FIELD IF NOT EXISTS last_used ON client_widget TYPE option<datetime>;
+DEFINE FIELD IF NOT EXISTS created_by ON client_widget TYPE option<string>;
+DEFINE FIELD IF NOT EXISTS created ON client_widget TYPE datetime DEFAULT time::now();
+DEFINE FIELD IF NOT EXISTS updated ON client_widget TYPE datetime DEFAULT time::now();
+DEFINE INDEX IF NOT EXISTS idx_client_widget_key ON client_widget FIELDS key_hash UNIQUE;
+DEFINE INDEX IF NOT EXISTS idx_client_widget_notebook ON client_widget FIELDS notebook;
+DEFINE EVENT IF NOT EXISTS client_widget_cleanup ON TABLE notebook WHEN $event = "DELETE" THEN (
+    DELETE client_widget WHERE notebook = $before.id
+);
+
+DEFINE TABLE IF NOT EXISTS telegram_settings SCHEMAFULL;
+DEFINE FIELD IF NOT EXISTS enabled ON telegram_settings TYPE bool DEFAULT false;
+DEFINE FIELD IF NOT EXISTS token_encrypted ON telegram_settings TYPE option<string>;
+DEFINE FIELD IF NOT EXISTS token_hint ON telegram_settings TYPE option<string>;
+DEFINE FIELD IF NOT EXISTS bot_username ON telegram_settings TYPE option<string>;
+DEFINE FIELD IF NOT EXISTS allowed_user_ids ON telegram_settings TYPE array<int> DEFAULT [];
+DEFINE FIELD IF NOT EXISTS default_notebook ON telegram_settings TYPE option<record<notebook>>;
+DEFINE FIELD IF NOT EXISTS answer_scope ON telegram_settings TYPE string DEFAULT "library";
+DEFINE FIELD IF NOT EXISTS last_update_id ON telegram_settings TYPE int DEFAULT 0;
+DEFINE FIELD IF NOT EXISTS last_poll ON telegram_settings TYPE option<datetime>;
+DEFINE FIELD IF NOT EXISTS last_error ON telegram_settings TYPE option<string>;
+DEFINE FIELD IF NOT EXISTS created_by ON telegram_settings TYPE option<string>;
+DEFINE FIELD IF NOT EXISTS updated ON telegram_settings TYPE datetime DEFAULT time::now();

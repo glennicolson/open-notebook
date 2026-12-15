@@ -1,0 +1,3 @@
+REMOVE EVENT IF EXISTS client_widget_cleanup ON TABLE notebook;
+REMOVE TABLE IF EXISTS client_widget;
+REMOVE TABLE IF EXISTS telegram_settings;
