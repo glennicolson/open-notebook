@@ -28,7 +28,11 @@ from open_notebook.exceptions import InvalidInputError, NotFoundError
 from open_notebook.ingest import ingest_source, require_public_link
 from open_notebook.observability.context import usage_scope
 from open_notebook.observability.destinations import destination_for_url, host_from_url
-from open_notebook.observability.local_only import enforce_destination
+from open_notebook.observability.local_only import (
+    enforce_destination,
+    refresh_local_only,
+    web_search_blocked,
+)
 from open_notebook.observability.recorder import PendingEvent, record_event
 from open_notebook.utils.llm_text import generate_text
 from open_notebook.utils.source_dedup import (
@@ -144,12 +148,15 @@ async def _search(
 
     A search sends the question (or a query the model derived from it and from
     the notebook's source titles) to the provider. So it is refused in
-    local-only mode unless the provider is on a local address (a SearXNG
-    instance of your own), and it is listed in the privacy ledger either way.
+    local-only mode, whatever the provider's address: a SearXNG instance of
+    your own forwards the question to public search engines. It is listed in
+    the privacy ledger either way.
     """
     provider = PROVIDERS[name]
     endpoint = provider.endpoint(settings)
     destination = destination_for_url(endpoint)
+    if await refresh_local_only():
+        raise web_search_blocked(name, destination.host)
     if endpoint:
         # Raises LocalOnlyError and records the refusal.
         await enforce_destination(

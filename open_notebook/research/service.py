@@ -330,7 +330,7 @@ class DeepResearch:
             results = await self.search(query, 8, self.config["providers"])
         except LocalOnlyError as e:
             self.web_ok = False
-            await self.step("warning", f"Web search is off in local-only mode: {e}")
+            await self.step("warning", str(e))
             if not self.config["use_library"]:
                 raise
             return

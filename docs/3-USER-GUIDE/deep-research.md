@@ -41,7 +41,7 @@ Under the report, the pages that were read are listed with the notes taken on ea
 - The search words go to the web search service.
 - Pages are downloaded from their sites. Only public addresses are fetched, the download is size-limited, and the page text is sent to your chat model for note-taking.
 
-Every search, page and model call is listed in the [privacy ledger](../5-CONFIGURATION/privacy.md). In **local-only mode** the web parts are refused: a run that also uses the notebook goes on with the notebook alone and says so in its steps.
+Every search, page and model call is listed in the [privacy ledger](../5-CONFIGURATION/privacy.md). In **local-only mode** the web parts are refused, a SearXNG on your own network included (it forwards each question to public search engines): a run that also uses the notebook goes on with the notebook alone and says so in its steps.
 
 Text from web pages is handled as information only: the prompts tell the model to ignore instructions found in pages, and nothing a page says can make the research send, delete or change anything.
 

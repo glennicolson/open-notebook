@@ -85,26 +85,27 @@ async def test_each_search_is_listed_in_the_ledger(web, _isolated_observability)
 
 
 @pytest.mark.asyncio
-async def test_local_only_refuses_remote_providers_before_any_request(
+async def test_local_only_refuses_every_provider_before_any_request(
     web, monkeypatch, _isolated_observability
 ):
+    """Local-only mode turns web search off everywhere, a SearXNG on this
+    machine included: it forwards the question to public search engines."""
     client, calls = web
     monkeypatch.setenv(local_only.LOCAL_ONLY_ENV, "true")
     settings = {"searxng_url": "http://127.0.0.1:9"}
-    remote = [name for name in PROVIDERS if name != "searxng"]
+    names = list(PROVIDERS)
 
     result = await service.run_discovery(
-        "notebook:n1", "tidal energy", ["searxng", *remote], settings, client=client
+        "notebook:n1", "tidal energy", names, settings, client=client
     )
 
-    # The local SearXNG still answers; nothing else was contacted.
-    assert calls == ["127.0.0.1"]
-    assert len(result["candidates"]) == 1
-    assert len(result["warnings"]) == len(remote)
+    assert calls == []
+    assert result["candidates"] == []
+    assert len(result["warnings"]) == len(names)
     for warning in result["warnings"]:
         assert "Local-only mode is on" in warning and "search" in warning
     blocked = rows(_isolated_observability, blocked=True)
-    assert sorted(row["provider"] for row in blocked) == sorted(remote)
+    assert sorted(row["provider"] for row in blocked) == sorted(names)
     for row in blocked:
         assert row["feature"] == "discovery" and row["egress"] is False
         assert row["dest_is_local"] is False and row["chars_sent"] == 0
@@ -126,4 +127,4 @@ async def test_local_only_refuses_a_searxng_on_a_public_address(
     )
 
     assert calls == [] and result["candidates"] == []
-    assert "'192.0.2.1'" in result["warnings"][0]
+    assert "Local-only mode is on" in result["warnings"][0]

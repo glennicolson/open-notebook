@@ -295,23 +295,29 @@ async def test_local_only_blocks_hosted_search(monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_local_only_allows_self_hosted_searxng(monkeypatch):
+async def test_local_only_refuses_even_a_self_hosted_searxng(monkeypatch):
+    """SearXNG forwards the question to public engines, so local-only mode
+    turns web search off for agents and deep research too, as in chat."""
     monkeypatch.setenv(local_only.LOCAL_ONLY_ENV, "true")
     local_only.reset_cached_state()
+    calls = []
 
     def handler(request):
+        calls.append(request)
         return httpx.Response(
             200, json={"results": [{"title": "A", "url": "https://a.example/"}]}
         )
 
     config = _config(
-        searxng_url="http://search.internal.test",
+        searxng_url="http://127.0.0.1:8888",
         enabled_providers=["searxng"],
         api_keys={},
     )
     async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
-        found = await web_search("q", config=config, client=client)
-    assert [c.url for c in found] == ["https://a.example/"]
+        with pytest.raises(local_only.LocalOnlyError) as info:
+            await web_search("q", config=config, client=client)
+    assert "SearXNG" in str(info.value)
+    assert calls == []
 
 
 @pytest.mark.asyncio

@@ -202,6 +202,21 @@ def blocked_error(what: str, host: str) -> LocalOnlyError:
     )
 
 
+WEB_SEARCH_OFF_MESSAGE = (
+    "Local-only mode is on, so web search is off: it would send your question "
+    "to search engines on the internet. That holds for a SearXNG on this "
+    "machine too, because SearXNG forwards each question to public search "
+    "engines. Turn off local-only mode in Settings → Privacy to use it."
+)
+
+
+def web_search_blocked(provider: str, host: str = "") -> LocalOnlyError:
+    """The refusal for any web search while local-only mode is on (agents,
+    deep research, discovery and chat alike), recorded in the privacy ledger."""
+    _record_blocked("fetch", provider, "", host or provider)
+    return LocalOnlyError(WEB_SEARCH_OFF_MESSAGE)
+
+
 def describe_model(kind: str, provider: str, model_name: str) -> str:
     label = f"{provider}/{model_name}" if model_name else provider
     return f"the {kind.replace('_', '-')} model '{label}'"

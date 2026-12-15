@@ -37,5 +37,5 @@ Between steps the job checks `cancel_requested` and a wall-clock budget; when th
 
 - Reports are only as good as the configured chat model, and page notes are capped (12,000 characters in, 200 words out) to fit small context windows.
 - DuckDuckGo works without a key but scrapes an HTML page and can be rate limited; the docs say so and the fallback order covers it.
-- Local-only mode turns deep research into library-only research (with a warning step) unless SearXNG runs locally.
+- Local-only mode turns deep research into library-only research (with a warning step), even when SearXNG runs locally: SearXNG forwards each question to public engines. (Changed in the permission sweep; before, a local SearXNG was allowed outside chat.)
 - Tests: `tests/test_deep_research.py` (loop with fake search, pages and model; cancel; budget; local-only; schedules and delivery), `tests/test_web_search_providers.py`, `tests/test_cron_schedule.py`.

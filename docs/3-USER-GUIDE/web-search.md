@@ -8,7 +8,7 @@ Web search is used by [Discover Sources](discover-sources.md), [Deep Research](d
 
 | Provider | Key needed | Extra setting | Notes |
 |----------|-----------|---------------|-------|
-| SearXNG | No | The instance's address | Self-hosted; see [Run SearXNG](discover-sources.md#run-searxng). The only web search allowed in local-only mode when it runs on your network |
+| SearXNG | No | The instance's address | Self-hosted; see [Run SearXNG](discover-sources.md#run-searxng). Off in local-only mode like the others |
 | DuckDuckGo | No | None | Reads DuckDuckGo's plain HTML results page. Fine for light use; heavy use gets rate limited |
 | Brave Search | Yes | None | [brave.com/search/api](https://brave.com/search/api/) |
 | Tavily | Yes | None | [docs.tavily.com](https://docs.tavily.com/) |
@@ -34,7 +34,7 @@ Only the search words go to the search service. Each search is recorded in the [
 
 The links in the results are chosen by the search service, not by you. Before Open Notebook reads or adds one, it must point at the public internet; results that point at this machine or your network are dropped, except pages on the host of your own SearXNG.
 
-**Local-only mode** refuses every hosted search service. Only SearXNG on your own network keeps working, except in chat: chat web search is off altogether in local-only mode, since SearXNG passes the question on to public search engines.
+**Local-only mode** turns web search off everywhere: in chat, agents, deep research and source discovery, and for SearXNG on your own machine or network too. A SearXNG instance does not search anything itself; it passes your question on to public search engines, so the question still leaves your network. The refusal is listed in the privacy ledger.
 
 ## Troubleshooting
 
@@ -43,4 +43,4 @@ The links in the results are chosen by the search service, not by you. Before Op
 | "No web search provider is set up" | Tick at least one configured service in **Settings → Web search**. DuckDuckGo needs no key |
 | "… has no API key" | Save the key for that service, or untick it |
 | DuckDuckGo returns nothing or fails | It limits automated use. Add a keyed service after it in the order |
-| "Local-only mode is on" | Hosted search services are off in local-only mode. Use a SearXNG instance on your network |
+| "Local-only mode is on, so web search is off" | Web search sends your question to the internet, even through SearXNG. Turn off local-only mode in Settings → Privacy to search the web |
