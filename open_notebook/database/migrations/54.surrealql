@@ -1,0 +1,32 @@
+-- Migration 54: outgoing webhooks and their delivery log (ADR-039)
+--
+-- webhook           an address that receives signed JSON events. The signing
+--                   secret is stored as a credential, never here.
+-- webhook_delivery  one delivery of one event: every attempt's status, for
+--                   the log in Settings and for retries with backoff.
+
+DEFINE TABLE IF NOT EXISTS webhook SCHEMAFULL;
+DEFINE FIELD IF NOT EXISTS name ON TABLE webhook TYPE string;
+DEFINE FIELD IF NOT EXISTS url ON TABLE webhook TYPE string;
+DEFINE FIELD IF NOT EXISTS events ON TABLE webhook TYPE array<string> DEFAULT [];
+DEFINE FIELD IF NOT EXISTS enabled ON TABLE webhook TYPE bool DEFAULT true;
+DEFINE FIELD IF NOT EXISTS last_status ON TABLE webhook TYPE option<string>;
+DEFINE FIELD IF NOT EXISTS last_delivery_at ON TABLE webhook TYPE option<datetime>;
+DEFINE FIELD IF NOT EXISTS created_by ON TABLE webhook TYPE option<string>;
+DEFINE FIELD IF NOT EXISTS created ON TABLE webhook TYPE datetime DEFAULT time::now();
+DEFINE FIELD IF NOT EXISTS updated ON TABLE webhook TYPE datetime DEFAULT time::now();
+
+DEFINE TABLE IF NOT EXISTS webhook_delivery SCHEMAFULL;
+DEFINE FIELD IF NOT EXISTS webhook ON TABLE webhook_delivery TYPE record<webhook>;
+DEFINE FIELD IF NOT EXISTS event ON TABLE webhook_delivery TYPE string;
+DEFINE FIELD IF NOT EXISTS delivery_id ON TABLE webhook_delivery TYPE string;
+DEFINE FIELD IF NOT EXISTS payload ON TABLE webhook_delivery FLEXIBLE TYPE object DEFAULT {};
+DEFINE FIELD IF NOT EXISTS status ON TABLE webhook_delivery TYPE string DEFAULT "pending" ASSERT $value IN ["pending", "delivered", "failed"];
+DEFINE FIELD IF NOT EXISTS attempts ON TABLE webhook_delivery FLEXIBLE TYPE array<object> DEFAULT [];
+DEFINE FIELD IF NOT EXISTS created ON TABLE webhook_delivery TYPE datetime DEFAULT time::now();
+DEFINE FIELD IF NOT EXISTS updated ON TABLE webhook_delivery TYPE datetime DEFAULT time::now();
+DEFINE INDEX IF NOT EXISTS idx_webhook_delivery_webhook ON TABLE webhook_delivery COLUMNS webhook, created;
+
+DEFINE EVENT IF NOT EXISTS webhook_cleanup ON TABLE webhook WHEN $event = "DELETE" THEN (
+    DELETE webhook_delivery WHERE webhook = $before.id
+);

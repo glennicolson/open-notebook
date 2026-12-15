@@ -1,0 +1,58 @@
+-- Migration 52: deep research runs and scheduled research (ADR-037)
+--
+-- research_run       one agentic research run: plan, searches, pages read,
+--                    reflections and the cited report. `steps` is the live
+--                    progress log the UI polls; `cancel_requested` is how
+--                    Cancel reaches the background job between steps.
+-- research_schedule  a saved research query that runs on a schedule (the
+--                    shared `schedule` table, kind "research") and delivers
+--                    into a notebook, optionally as a podcast, an email or a
+--                    webhook event.
+
+DEFINE TABLE IF NOT EXISTS research_run SCHEMAFULL;
+DEFINE FIELD IF NOT EXISTS notebook ON TABLE research_run TYPE option<record<notebook>>;
+DEFINE FIELD IF NOT EXISTS question ON TABLE research_run TYPE string;
+DEFINE FIELD IF NOT EXISTS config ON TABLE research_run FLEXIBLE TYPE object DEFAULT {};
+DEFINE FIELD IF NOT EXISTS status ON TABLE research_run TYPE string DEFAULT "queued";
+DEFINE FIELD IF NOT EXISTS cancel_requested ON TABLE research_run TYPE bool DEFAULT false;
+DEFINE FIELD IF NOT EXISTS plan ON TABLE research_run TYPE array<string> DEFAULT [];
+DEFINE FIELD IF NOT EXISTS steps ON TABLE research_run FLEXIBLE TYPE array<object> DEFAULT [];
+DEFINE FIELD IF NOT EXISTS pages ON TABLE research_run FLEXIBLE TYPE array<object> DEFAULT [];
+DEFINE FIELD IF NOT EXISTS report ON TABLE research_run TYPE option<string>;
+DEFINE FIELD IF NOT EXISTS report_note ON TABLE research_run TYPE option<record<note>>;
+DEFINE FIELD IF NOT EXISTS error ON TABLE research_run TYPE option<string>;
+DEFINE FIELD IF NOT EXISTS command ON TABLE research_run TYPE option<record<command>>;
+DEFINE FIELD IF NOT EXISTS schedule ON TABLE research_run TYPE option<string>;
+DEFINE FIELD IF NOT EXISTS created_by ON TABLE research_run TYPE option<string>;
+DEFINE FIELD IF NOT EXISTS started_at ON TABLE research_run TYPE option<datetime>;
+DEFINE FIELD IF NOT EXISTS finished_at ON TABLE research_run TYPE option<datetime>;
+DEFINE FIELD IF NOT EXISTS created ON TABLE research_run TYPE datetime DEFAULT time::now();
+DEFINE FIELD IF NOT EXISTS updated ON TABLE research_run TYPE datetime DEFAULT time::now();
+DEFINE INDEX IF NOT EXISTS idx_research_run_notebook ON TABLE research_run COLUMNS notebook;
+
+DEFINE TABLE IF NOT EXISTS research_schedule SCHEMAFULL;
+DEFINE FIELD IF NOT EXISTS name ON TABLE research_schedule TYPE string;
+DEFINE FIELD IF NOT EXISTS notebook ON TABLE research_schedule TYPE record<notebook>;
+DEFINE FIELD IF NOT EXISTS query ON TABLE research_schedule TYPE string;
+DEFINE FIELD IF NOT EXISTS mode ON TABLE research_schedule TYPE string DEFAULT "deep" ASSERT $value IN ["deep", "search"];
+DEFINE FIELD IF NOT EXISTS config ON TABLE research_schedule FLEXIBLE TYPE object DEFAULT {};
+DEFINE FIELD IF NOT EXISTS spec ON TABLE research_schedule FLEXIBLE TYPE object;
+DEFINE FIELD IF NOT EXISTS timezone ON TABLE research_schedule TYPE string DEFAULT "UTC";
+DEFINE FIELD IF NOT EXISTS enabled ON TABLE research_schedule TYPE bool DEFAULT true;
+DEFINE FIELD IF NOT EXISTS deliver ON TABLE research_schedule FLEXIBLE TYPE object DEFAULT {};
+DEFINE FIELD IF NOT EXISTS last_run_at ON TABLE research_schedule TYPE option<datetime>;
+DEFINE FIELD IF NOT EXISTS last_status ON TABLE research_schedule TYPE string DEFAULT "never";
+DEFINE FIELD IF NOT EXISTS last_error ON TABLE research_schedule TYPE option<string>;
+DEFINE FIELD IF NOT EXISTS last_run ON TABLE research_schedule TYPE option<record<research_run>>;
+DEFINE FIELD IF NOT EXISTS last_note ON TABLE research_schedule TYPE option<record<note>>;
+DEFINE FIELD IF NOT EXISTS created_by ON TABLE research_schedule TYPE option<string>;
+DEFINE FIELD IF NOT EXISTS created ON TABLE research_schedule TYPE datetime DEFAULT time::now();
+DEFINE FIELD IF NOT EXISTS updated ON TABLE research_schedule TYPE datetime DEFAULT time::now();
+DEFINE INDEX IF NOT EXISTS idx_research_schedule_notebook ON TABLE research_schedule COLUMNS notebook;
+
+DEFINE EVENT IF NOT EXISTS research_cleanup ON TABLE notebook WHEN $event = "DELETE" THEN {
+    LET $schedules = (SELECT VALUE id FROM research_schedule WHERE notebook = $before.id);
+    DELETE schedule WHERE target IN $schedules.map(|$s| <string> $s);
+    DELETE research_schedule WHERE notebook = $before.id;
+    DELETE research_run WHERE notebook = $before.id;
+};

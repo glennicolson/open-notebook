@@ -7,9 +7,11 @@ from fastapi import APIRouter
 from pydantic import BaseModel, Field
 
 from open_notebook.discovery import service
+from open_notebook.discovery.config import SECRET_SCOPE, search_config
 from open_notebook.discovery.providers import DEFAULT_ENABLED_PROVIDERS, PROVIDERS
 from open_notebook.discovery.settings import DiscoverySettings
 from open_notebook.domain.notebook import Notebook
+from open_notebook.domain.service_secret import secret_names, set_secret
 from open_notebook.exceptions import InvalidInputError
 from open_notebook.observability.destinations import host_from_url
 from open_notebook.utils.url_validation import validate_url
@@ -24,16 +26,36 @@ class ProviderInfo(BaseModel):
     requires_config: bool
     configured: bool
     enabled: bool
+    kind: str = "academic"
+    needs_key: bool = False
+    has_key: bool = False
+    option_fields: List[str] = []
+    docs_url: Optional[str] = None
 
 
 class DiscoverySettingsResponse(BaseModel):
     searxng_url: Optional[str] = None
     enabled_providers: List[str]
+    provider_options: Dict[str, Dict[str, Any]] = {}
+    web_providers: Optional[List[str]] = None
+    keys_set: List[str] = Field(
+        default_factory=list,
+        description="Providers that have an API key stored (never the keys)",
+    )
 
 
 class DiscoverySettingsUpdate(BaseModel):
     searxng_url: Optional[str] = Field(None, max_length=500)
     enabled_providers: Optional[List[str]] = None
+    provider_options: Optional[Dict[str, Dict[str, str]]] = None
+    web_providers: Optional[List[str]] = None
+    api_keys: Optional[Dict[str, Optional[str]]] = Field(
+        None,
+        description=(
+            "Write-only. Provider name -> new API key; an empty value removes "
+            "the stored key. Keys are encrypted and never returned."
+        ),
+    )
 
 
 class DiscoveryRunCreate(BaseModel):
@@ -132,6 +154,16 @@ async def _settings() -> Any:
     return await DiscoverySettings.get_instance()
 
 
+async def _settings_response(settings: Any) -> DiscoverySettingsResponse:
+    return DiscoverySettingsResponse(
+        searxng_url=settings.searxng_url,
+        enabled_providers=_enabled(settings),
+        provider_options=dict(getattr(settings, "provider_options", None) or {}),
+        web_providers=getattr(settings, "web_providers", None),
+        keys_set=await secret_names(SECRET_SCOPE),
+    )
+
+
 def _enabled(settings: Any) -> List[str]:
     enabled = settings.enabled_providers
     if enabled is None:
@@ -153,8 +185,9 @@ async def _submit(command_name: str, args: Dict[str, Any]) -> Optional[str]:
 @router.get("/discovery/providers", response_model=List[ProviderInfo])
 async def list_providers():
     settings = await _settings()
-    config = {"searxng_url": settings.searxng_url}
+    config = await search_config()
     enabled = _enabled(settings)
+    keys = config.get("api_keys") or {}
     return [
         ProviderInfo(
             name=provider.name,
@@ -163,6 +196,11 @@ async def list_providers():
             requires_config=provider.requires_config,
             configured=provider.is_configured(config),
             enabled=provider.name in enabled,
+            kind=provider.kind,
+            needs_key=provider.needs_key,
+            has_key=bool(keys.get(provider.name)),
+            option_fields=list(provider.option_fields),
+            docs_url=provider.docs_url,
         )
         for provider in PROVIDERS.values()
     ]
@@ -170,10 +208,17 @@ async def list_providers():
 
 @router.get("/discovery/settings", response_model=DiscoverySettingsResponse)
 async def get_discovery_settings():
-    settings = await _settings()
-    return DiscoverySettingsResponse(
-        searxng_url=settings.searxng_url, enabled_providers=_enabled(settings)
-    )
+    return await _settings_response(await _settings())
+
+
+async def _check_option_urls(options: Dict[str, Dict[str, str]]) -> None:
+    for name, values in options.items():
+        for field, value in values.items():
+            if field in ("endpoint", "base_url") and value:
+                try:
+                    await validate_url(value, PROVIDERS[name].label)
+                except ValueError as e:
+                    raise InvalidInputError(str(e)) from e
 
 
 @router.put("/discovery/settings", response_model=DiscoverySettingsResponse)
@@ -193,10 +238,52 @@ async def update_discovery_settings(body: DiscoverySettingsUpdate):
         if unknown:
             raise InvalidInputError(f"Unknown search provider: {', '.join(unknown)}")
         settings.enabled_providers = list(dict.fromkeys(body.enabled_providers))
+    if "web_providers" in fields:
+        names = body.web_providers
+        if names is not None:
+            bad = [n for n in names if n not in PROVIDERS or PROVIDERS[n].kind != "web"]
+            if bad:
+                raise InvalidInputError(f"Not a web search provider: {', '.join(bad)}")
+            names = list(dict.fromkeys(names)) or None
+        settings.web_providers = names
+    if "provider_options" in fields and body.provider_options is not None:
+        options: Dict[str, Dict[str, str]] = {}
+        for name, values in body.provider_options.items():
+            provider = PROVIDERS.get(name)
+            if provider is None:
+                raise InvalidInputError(f"Unknown search provider: {name}")
+            allowed = set(provider.option_fields)
+            unknown_fields = [f for f in values if f not in allowed]
+            if unknown_fields:
+                raise InvalidInputError(
+                    f"{provider.label} has no option {', '.join(unknown_fields)}"
+                )
+            cleaned = {
+                f: str(v).strip().rstrip("/")[:500]
+                for f, v in values.items()
+                if str(v or "").strip()
+            }
+            if cleaned:
+                options[name] = cleaned
+        await _check_option_urls(options)
+        # A saved key must not follow a new address unless it is entered
+        # again (ADR-027): changing an endpoint drops the stored key.
+        old = dict(settings.provider_options or {})
+        for name in set(old) | set(options):
+            if any(
+                (old.get(name) or {}).get(f) != (options.get(name) or {}).get(f)
+                for f in ("endpoint", "base_url")
+            ) and not (body.api_keys or {}).get(name):
+                await set_secret(SECRET_SCOPE, name, None)
+        settings.provider_options = options
+    if body.api_keys:
+        for name, value in body.api_keys.items():
+            provider = PROVIDERS.get(name)
+            if provider is None or not provider.needs_key:
+                raise InvalidInputError(f"{name} does not take an API key")
+            await set_secret(SECRET_SCOPE, name, (value or "").strip()[:500] or None)
     await settings.update()
-    return DiscoverySettingsResponse(
-        searxng_url=settings.searxng_url, enabled_providers=_enabled(settings)
-    )
+    return await _settings_response(settings)
 
 
 @router.post("/notebooks/{notebook_id}/discovery", response_model=DiscoveryRunResponse)
@@ -204,7 +291,7 @@ async def start_discovery(notebook_id: str, body: DiscoveryRunCreate):
     """Start a search in the background. Nothing is added to the notebook."""
     await Notebook.get(notebook_id)
     settings = await _settings()
-    config = {"searxng_url": settings.searxng_url}
+    config = await search_config()
     providers = body.providers if body.providers is not None else _enabled(settings)
     unknown = [name for name in providers if name not in PROVIDERS]
     if unknown:

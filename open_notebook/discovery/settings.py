@@ -1,6 +1,6 @@
 """Discovery settings (SearXNG address, enabled providers)."""
 
-from typing import ClassVar, List, Optional
+from typing import Any, ClassVar, Dict, List, Optional
 
 from pydantic import Field
 
@@ -16,4 +16,18 @@ class DiscoverySettings(RecordModel):
     enabled_providers: Optional[List[str]] = Field(
         default_factory=lambda: list(DEFAULT_ENABLED_PROVIDERS),
         description="Search providers offered in the Discover sources dialog",
+    )
+    provider_options: Optional[Dict[str, Dict[str, Any]]] = Field(
+        default_factory=dict,
+        description=(
+            "Non-secret per-provider options (Google search engine id, a "
+            "Bing-compatible endpoint, a self-hosted Firecrawl address)"
+        ),
+    )
+    web_providers: Optional[List[str]] = Field(
+        None,
+        description=(
+            "Web search providers used by chat, agents and deep research, in "
+            "order. None: every enabled web provider that is configured."
+        ),
     )

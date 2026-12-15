@@ -310,6 +310,18 @@ async def run_briefing(
     await _record(
         briefing_id, now, result["status"], error, last_briefing_at, result["note_id"]
     )
+    if result["note_id"]:
+        from open_notebook.integrations.webhooks import emit_event
+
+        await emit_event(
+            "briefing.ready",
+            {
+                "briefing_id": briefing_id,
+                "notebook_id": notebook_id,
+                "note_id": result["note_id"],
+                "items": result.get("items", 0),
+            },
+        )
     result["error"] = error
     return result
 

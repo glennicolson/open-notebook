@@ -21,6 +21,11 @@ from open_notebook.utils.worker_heartbeat import (
     start_worker_heartbeat,
 )
 
+from .agents_commands import (
+    deep_research_command,
+    deliver_webhook_command,
+    run_scheduled_research_command,
+)
 from .artifact_commands import generate_artifact_command
 from .backup_commands import create_backup_command
 from .embedding_commands import (
@@ -57,6 +62,10 @@ __all__ = [
     "run_briefing_command",
     "discover_sources_command",
     "research_report_command",
+    # Deep research, scheduled research and webhooks
+    "deep_research_command",
+    "run_scheduled_research_command",
+    "deliver_webhook_command",
 ]
 
 # Recurring jobs (watchers, briefings): the scheduler loop lives in the worker

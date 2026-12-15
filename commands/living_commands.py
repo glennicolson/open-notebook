@@ -107,7 +107,7 @@ async def discover_sources_command(
     input_data: DiscoverSourcesInput,
 ) -> DiscoverSourcesOutput:
     from open_notebook.discovery import service
-    from open_notebook.discovery.settings import DiscoverySettings
+    from open_notebook.discovery.config import search_config
 
     start = time.time()
     run_id = input_data.run_id
@@ -121,12 +121,11 @@ async def discover_sources_command(
 
     try:
         await service.update_run(run_id, status="running", error=None)
-        settings: Any = await DiscoverySettings.get_instance()
         result = await service.run_discovery(
             str(run["notebook"]),
             run["question"],
             list(run.get("providers") or []),
-            {"searxng_url": settings.searxng_url},
+            await search_config(),
             use_llm=bool(run.get("use_llm")),
             progress=progress,
         )

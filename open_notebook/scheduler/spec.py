@@ -5,6 +5,8 @@ A spec is a small dict stored on the ``schedule`` row:
 - ``{"kind": "interval", "minutes": 60}``: every N minutes
 - ``{"kind": "daily", "time": "07:30"}``: every day at a local time
 - ``{"kind": "weekly", "weekday": 0, "time": "07:30"}``: weekly, 0 = Monday
+- ``{"kind": "cron", "expr": "0 7 * * 1-5"}``: a five-field cron expression
+  (``open_notebook.scheduler.cron``), at most once every 5 minutes
 
 ``daily`` and ``weekly`` times are wall-clock times in the schedule's
 timezone (an IANA name), so a 07:30 briefing stays at 07:30 across daylight
@@ -66,6 +68,20 @@ def validate_spec(spec: Dict[str, Any], tz_name: str = "UTC") -> Dict[str, Any]:
             "weekday": weekday,
             "time": f"{hour:02d}:{minute:02d}",
         }
+    if kind == "cron":
+        from open_notebook.scheduler.cron import parse_cron
+
+        expr = " ".join(str(spec.get("expr") or "").split())
+        parsed = parse_cron(expr)
+        marks = sorted(parsed.minutes)
+        if len(marks) > 1:
+            gaps = [b - a for a, b in zip(marks, marks[1:])]
+            gaps.append(60 - marks[-1] + marks[0])
+            if min(gaps) < MIN_INTERVAL_MINUTES:
+                raise ValueError(
+                    f"A cron schedule may run at most every {MIN_INTERVAL_MINUTES} minutes"
+                )
+        return {"kind": "cron", "expr": expr}
     raise ValueError(f"Unknown schedule kind '{kind}'")
 
 
@@ -88,6 +104,18 @@ def next_run_after(spec: Dict[str, Any], tz_name: str, after: datetime) -> datet
         return after_utc + timedelta(minutes=spec["minutes"])
 
     zone = resolve_timezone(tz_name)
+    if spec["kind"] == "cron":
+        from open_notebook.scheduler.cron import next_cron_time, parse_cron
+
+        parsed = parse_cron(spec["expr"])
+        local = after_utc.astimezone(zone).replace(tzinfo=None)
+        for _ in range(4):
+            naive = next_cron_time(parsed, local)
+            candidate = naive.replace(tzinfo=zone).astimezone(timezone.utc)
+            if candidate > after_utc:
+                return candidate
+            local = naive
+        raise ValueError("Could not compute the next run time")  # pragma: no cover
     hour, minute = parse_time_of_day(spec["time"])
     local_after = after_utc.astimezone(zone)
     for offset in range(0, 9):

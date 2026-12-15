@@ -1,0 +1,8 @@
+-- Migration 53 rollback: remove agents, approvals, flows and MCP servers
+
+REMOVE EVENT IF EXISTS agent_run_cleanup ON TABLE notebook;
+REMOVE TABLE IF EXISTS mcp_server;
+REMOVE TABLE IF EXISTS agent_flow;
+REMOVE TABLE IF EXISTS agent_approval;
+REMOVE TABLE IF EXISTS agent_run;
+REMOVE TABLE IF EXISTS agent;
