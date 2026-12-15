@@ -176,7 +176,7 @@ export function CredentialItem({
                           className="font-mono text-[11px] gap-1 pr-0.5 group/model"
                         >
                           {model.name}
-                          {defaultSlot && <span className="ml-0.5 opacity-75">({defaultSlot})</span>}
+                          {defaultSlot && <span className="ml-0.5">({defaultSlot})</span>}
                           <button
                             className="ml-0.5 opacity-0 group-hover/model:opacity-60 hover:!opacity-100 transition-opacity"
                             onClick={() => testModel(model.id, model.name)}

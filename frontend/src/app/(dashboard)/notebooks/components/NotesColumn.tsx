@@ -166,7 +166,7 @@ export function NotesColumn({
                     className="p-3 border rounded-md bg-card shadow-none card-hover group relative cursor-pointer"
                     onClick={() => handleOpenEditor(note)}
                   >
-                    <div className="flex items-start justify-between mb-2">
+                    <div className="flex flex-wrap items-start justify-between mb-2">
                       <div className="flex items-center gap-2">
                         {note.note_type === 'ai' ? (
                           <Bot className="h-4 w-4 text-teal" />
@@ -179,7 +179,7 @@ export function NotesColumn({
                       </div>
 
                       <div className="flex items-center gap-2">
-                        <span className="text-xs text-muted-foreground">
+                        <span className="whitespace-nowrap text-xs text-muted-foreground">
                           {formatDistanceToNow(new Date(note.updated), { 
                             addSuffix: true,
                             locale: getDateLocale(language)

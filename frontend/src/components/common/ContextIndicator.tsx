@@ -104,10 +104,10 @@ export function ContextIndicator({
             <span>{formatNumber(tokenCount)} tokens</span>
           )}
           {tokenCount !== undefined && charCount !== undefined && tokenCount > 0 && charCount > 0 && (
-            <span>/</span>
+            <span className="hidden @sm:inline">/</span>
           )}
           {charCount !== undefined && charCount > 0 && (
-            <span>{formatNumber(charCount)} chars</span>
+            <span className="hidden @sm:inline">{formatNumber(charCount)} chars</span>
           )}
         </div>
       )}

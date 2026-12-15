@@ -88,6 +88,7 @@ export const getNavigation = (t: TFunction): NavigationSection[] => [
       { name: t('clients.navLibrary'), href: '/library', icon: Library },
     ],
   },
+  // Last: the sidebar keeps this section in view below the list.
   {
     title: t('navigation.manage'),
     items: [{ name: t('navigation.settings'), href: '/settings', icon: Settings }],

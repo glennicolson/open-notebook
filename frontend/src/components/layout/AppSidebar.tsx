@@ -29,7 +29,7 @@ import { useTranslation } from '@/lib/hooks/use-translation'
 import { Separator } from '@/components/ui/separator'
 import { Book, ChevronLeft, Command, FileText, LogOut, Menu, Mic, Plus } from 'lucide-react'
 import { useAccountRole } from '@/lib/hooks/use-accounts'
-import { activeHref, isSettingsPath, useNavigation } from './navigation'
+import { activeHref, isSettingsPath, useNavigation, type NavigationItem } from './navigation'
 import { SidebarFolders } from '@/components/folders/SidebarFolders'
 
 // The tri-hue mark recomposed in the owned palette: fern / gold / teal.
@@ -49,6 +49,9 @@ export function AppSidebar() {
   const { t } = useTranslation()
   const { canWrite } = useAccountRole()
   const { main: navigation } = useNavigation()
+  // Settings stays in view below the list, however long that gets.
+  const places = navigation.slice(0, -1)
+  const pinned = navigation.slice(-1).flatMap((section) => section.items)
   const pathname = usePathname()
   const { logout } = useAuth()
   const { isCollapsed, toggleCollapse } = useSidebarStore()
@@ -77,6 +80,39 @@ export function AppSidebar() {
     } else if (target === 'podcast') {
       openPodcastDialog()
     }
+  }
+
+  const renderItem = (item: NavigationItem) => {
+    const isActive = item.href === current
+    const link = (
+      <Button
+        asChild
+        variant="ghost"
+        className={cn(
+          'h-8 w-full gap-2.5 text-[13px] font-medium text-sidebar-foreground/80 sidebar-menu-item relative',
+          isActive &&
+            'bg-popover font-semibold text-sidebar-foreground ring-1 ring-inset ring-border before:absolute before:-left-1.5 before:top-[7px] before:bottom-[7px] before:w-[3px] before:rounded-[2px] before:bg-fern',
+          isCollapsed ? 'justify-center px-2' : 'justify-start'
+        )}
+      >
+        <Link
+          href={item.href}
+          aria-current={isActive ? 'page' : undefined}
+          aria-label={isCollapsed ? item.name : undefined}
+        >
+          <item.icon className={cn('h-4 w-4 opacity-85', item.iconClass)} />
+          {!isCollapsed && <span>{item.name}</span>}
+        </Link>
+      </Button>
+    )
+
+    if (!isCollapsed) return <div key={item.href}>{link}</div>
+    return (
+      <Tooltip key={item.href}>
+        <TooltipTrigger asChild>{link}</TooltipTrigger>
+        <TooltipContent side="right">{item.name}</TooltipContent>
+      </Tooltip>
+    )
   }
 
   return (
@@ -214,7 +250,7 @@ export function AppSidebar() {
           </div>
           )}
 
-          {navigation.map((section, index) => (
+          {places.map((section, index) => (
             <div key={section.title}>
               {index > 0 && (
                 <Separator className="my-2.5" />
@@ -226,38 +262,7 @@ export function AppSidebar() {
                   </h3>
                 )}
 
-                {section.items.map((item) => {
-                  const isActive = item.href === current
-                  const link = (
-                    <Button
-                      asChild
-                      variant="ghost"
-                      className={cn(
-                        'h-8 w-full gap-2.5 text-[13px] font-medium text-sidebar-foreground/80 sidebar-menu-item relative',
-                        isActive &&
-                          'bg-popover font-semibold text-sidebar-foreground ring-1 ring-inset ring-border before:absolute before:-left-1.5 before:top-[7px] before:bottom-[7px] before:w-[3px] before:rounded-[2px] before:bg-fern',
-                        isCollapsed ? 'justify-center px-2' : 'justify-start'
-                      )}
-                    >
-                      <Link
-                        href={item.href}
-                        aria-current={isActive ? 'page' : undefined}
-                        aria-label={isCollapsed ? item.name : undefined}
-                      >
-                        <item.icon className={cn('h-4 w-4 opacity-85', item.iconClass)} />
-                        {!isCollapsed && <span>{item.name}</span>}
-                      </Link>
-                    </Button>
-                  )
-
-                  if (!isCollapsed) return <div key={item.href}>{link}</div>
-                  return (
-                    <Tooltip key={item.href}>
-                      <TooltipTrigger asChild>{link}</TooltipTrigger>
-                      <TooltipContent side="right">{item.name}</TooltipContent>
-                    </Tooltip>
-                  )
-                })}
+                {section.items.map(renderItem)}
                 {/* Nested folders under the Process section (ADR-044). */}
                 {section.items.some((item) => item.href === '/notebooks') && (
                   <SidebarFolders collapsed={isCollapsed} />
@@ -273,6 +278,7 @@ export function AppSidebar() {
             isCollapsed && 'px-2'
           )}
         >
+          {pinned.map(renderItem)}
           <LocalOnlyIndicator collapsed={isCollapsed} />
           <NotificationBell collapsed={isCollapsed} />
 

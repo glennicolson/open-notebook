@@ -175,7 +175,7 @@ export function ChatPanel({
   return (
     <>
     <Card className="@container flex flex-col h-full flex-1 overflow-hidden">
-      <CardHeader className="pb-3 flex-shrink-0">
+      <CardHeader className="px-4 pb-3 flex-shrink-0 sm:px-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <CardTitle className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.13em] text-muted-foreground">
             <span aria-hidden className="h-3.5 w-[3px] rounded-full bg-teal" />

@@ -161,7 +161,7 @@ export default function ApiKeysPage() {
               <AlertDescription>{t('apiKeys.providersLoadFailedDescription')}</AlertDescription>
             </Alert>
           ) : (
-            <div className="grid gap-4">
+            <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
               {sortedProviders.map(provider => (
                 <ProviderSection
                   key={provider.name}
