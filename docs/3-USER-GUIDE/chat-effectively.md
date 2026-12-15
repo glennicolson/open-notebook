@@ -96,3 +96,25 @@ Source chat always uses that source's full text and insights; there are no conte
 | *No model configured...* | Set the Chat Model in **Manage → Models → Default Model Assignments** |
 
 More in [AI & Chat Issues](../6-TROUBLESHOOTING/ai-chat-issues.md).
+
+---
+
+## Exporting a chat
+
+Any chat session can be downloaded as a file: notebook chat, Library Chat and source chat. Open the session and use the **Export** menu in the chat header, then pick a format:
+
+| Format | What you get |
+|--------|--------------|
+| **Markdown (.md)** | Title and details (chat type, notebook or source, dates), then each turn as **You** / **Assistant**. The model's reasoning, when it was kept, sits in a collapsed *Thinking* block |
+| **JSON (.json)** | The same conversation as structured data, for scripts and archives (schema below) |
+| **PDF (.pdf)** | A printable document with basic formatting (headings, lists, bold, code) and the citations listed under each answer |
+
+**Citations become numbered footnotes.** A citation such as `[source:abc]` turns into `[^1]` (Markdown) or `[1]` (PDF). The footnote gives the cited source's, note's or insight's title and, when the answer kept the passage it was based on, a short quote from it and its relevance score. Web results give their address. Numbers run through the whole conversation, so a source cited in several answers keeps the same number. A citation whose item has since been deleted is kept and marked *not found*.
+
+**Limits.** Exports are capped at 2,000 messages and 2 million characters; a longer session is refused with a message saying so. Attached images are not included (their type is listed in the JSON).
+
+**PDF fonts.** To draw non-Latin text (Cyrillic, Greek, Chinese, Japanese, Arabic, …) the PDF needs a TrueType font with those characters. Open Notebook looks for DejaVu Sans, Noto Sans, Liberation or Arial Unicode in the usual Linux and macOS font folders. Set `OPEN_NOTEBOOK_PDF_FONT` to the path of a `.ttf` file to choose one yourself (in Docker, mount the font into the container and point the variable at it). Without such a font the PDF still downloads, but characters outside Western European alphabets show as `?`. Markdown and JSON exports are always full Unicode.
+
+**JSON schema.** `format` is `"open-notebook-chat"` and `version` is `1`. `session` holds `id`, `title`, `kind` (`notebook`, `source` or `library`), `parent` (`{id, type, name}` or `null`), `scope` (Library Chat only), `created`, `updated` and `message_count`. Each entry of `messages` has `id`, `role` (`user` or `assistant`), `content` (as stored, citation markers included), `timestamp` (or `null`), `citations` (a list of `{number, ref_id, type, title, found, url, excerpt, score}`) and `meta` (retrieved passages, reasoning, model route and web results when the answer has them). New fields may be added within version 1; existing ones keep their meaning.
+
+From a script, the same files come from `GET /api/chat/sessions/{session_id}/export?format=markdown|json|pdf` with your access token.
