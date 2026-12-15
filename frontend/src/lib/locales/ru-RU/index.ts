@@ -2147,6 +2147,7 @@ export const ruRU = {
         artifact_types: "Типы артефактов",
         speaker_profiles: "Профили ведущих",
         episode_profiles: "Профили выпусков",
+        agents: "Агенты",
       },
       selectAll: "Выбрать все",
       selectNone: "Снять выбор",

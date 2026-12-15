@@ -8,6 +8,7 @@ const KIND_LABEL_KEYS: Record<string, string> = {
   artifact_types: 'clients.library.kinds.artifact_types',
   speaker_profiles: 'clients.library.kinds.speaker_profiles',
   episode_profiles: 'clients.library.kinds.episode_profiles',
+  agents: 'clients.library.kinds.agents',
 }
 
 export const ACTION_LABEL_KEYS: Record<BundlePreviewItem['action'], string> = {

@@ -2147,6 +2147,7 @@ export const itIT = {
         artifact_types: "Tipi di artefatto",
         speaker_profiles: "Profili degli speaker",
         episode_profiles: "Profili degli episodi",
+        agents: "Agenti",
       },
       selectAll: "Seleziona tutto",
       selectNone: "Deseleziona tutto",

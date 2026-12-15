@@ -2147,6 +2147,7 @@ export const caES = {
         artifact_types: "Tipus d'artefacte",
         speaker_profiles: "Perfils de locutor",
         episode_profiles: "Perfils d'episodi",
+        agents: "Agents",
       },
       selectAll: "Selecciona-ho tot",
       selectNone: "No seleccionis res",

@@ -17,8 +17,11 @@ What travels and what does not:
 - imported transformations never run by default (``apply_default`` is off),
   so a shared prompt does not silently run on every new source.
 
-Agent definitions are an extension point (``register_kind``): a feature that
-adds agents registers its own exporter and importer.
+Custom agents travel too (``agents``): each item is the ``agent`` object of
+the agents feature's own JSON export (``open_notebook.agents.store.
+export_agent``) plus a ``model_hint``. Notebook scopes stay behind, and the
+model is matched like any other. Other kinds can be added with
+``register_kind``.
 """
 
 import json
@@ -37,6 +40,8 @@ MAX_ITEMS_PER_KIND = 200
 MAX_PROMPT_CHARS = 20_000
 NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9 _.\-]{0,79}$")
 ARTIFACT_NAME_RE = re.compile(r"^[a-z][a-z0-9_]{1,39}$")
+# Agent names are free text (the Agents page allows any name up to 80).
+AGENT_NAME_RE = re.compile(r"^[^\x00-\x1f\x7f]{1,80}$")
 
 ConflictPolicy = Literal["skip", "replace", "rename"]
 
@@ -49,6 +54,7 @@ class Kind:
     validate: Callable[[Dict[str, Any]], Dict[str, Any]]
     save: Callable[[Dict[str, Any], Optional[str]], Awaitable[str]]
     name_field: str = "name"
+    name_pattern: "re.Pattern[str]" = NAME_RE
 
 
 KINDS: Dict[str, Kind] = {}
@@ -439,6 +445,89 @@ async def _save_episode_profile(item: Dict[str, Any], existing: Optional[str]) -
     return str(record.id)
 
 
+# --- custom agents -----------------------------------------------------------------
+
+AGENT_EXPORT_FIELDS = (
+    "name",
+    "description",
+    "instructions",
+    "allowed_tools",
+    "max_steps",
+)
+
+
+async def _export_agents(ids: Optional[List[str]]) -> List[Dict[str, Any]]:
+    from open_notebook.agents.store import export_agent
+
+    rows = _selected(await repo_query("SELECT * FROM agent ORDER BY name"), ids)
+    hints = await _model_hints([r.get("model_id") for r in rows])
+    result = []
+    for r in rows:
+        item = dict(export_agent(r)["agent"])
+        # A record id means nothing on another install: the hint travels.
+        item.pop("model_id", None)
+        item["model_hint"] = hints.get(str(r.get("model_id")))
+        result.append(item)
+    return result
+
+
+def _validate_agent(item: Dict[str, Any]) -> Dict[str, Any]:
+    from open_notebook.agents.store import clean_agent
+
+    name = _text(item, "name", 80, required=True).strip()
+    if not AGENT_NAME_RE.fullmatch(name):
+        raise InvalidInputError(f"Invalid name: {name!r}")
+    tools = item.get("allowed_tools") or []
+    if not isinstance(tools, list) or not all(isinstance(t, str) for t in tools):
+        raise InvalidInputError("allowed_tools must be a list of tool names")
+    steps = item.get("max_steps", 8)
+    if not isinstance(steps, int) or isinstance(steps, bool):
+        raise InvalidInputError("max_steps must be a whole number")
+    clean = clean_agent(
+        {
+            "name": name,
+            "description": _text(item, "description", 500),
+            "instructions": _text(item, "instructions", MAX_PROMPT_CHARS),
+            "allowed_tools": tools,
+            "max_steps": steps,
+        }
+    )
+    model_id = item.get("model_id")
+    return {
+        **{key: clean[key] for key in AGENT_EXPORT_FIELDS},
+        "model_hint": item.get("model_hint"),
+        "model_id": str(model_id) if isinstance(model_id, str) else None,
+    }
+
+
+async def _agent_model(item: Dict[str, Any]) -> Optional[str]:
+    matched = await _match_model(item.get("model_hint"))
+    if matched:
+        return matched
+    model_id = item.get("model_id")
+    if model_id and str(model_id).startswith("model:"):
+        # An export from this same install (the agents page's own format).
+        rows = await repo_query(
+            "SELECT id FROM $id", {"id": ensure_record_id(model_id)}
+        )
+        if rows:
+            return str(model_id)
+    return None
+
+
+async def _save_agent(item: Dict[str, Any], existing: Optional[str]) -> str:
+    from open_notebook.agents import store
+
+    data = {key: item[key] for key in AGENT_EXPORT_FIELDS}
+    data["model_id"] = await _agent_model(item)
+    if existing:
+        # Keeps the agent's notebook scope on this install.
+        row = await store.update_agent(existing, data)
+    else:
+        row = await store.create_agent({**data, "notebook_ids": []})
+    return str(row["id"])
+
+
 register_kind(
     Kind(
         "transformations",
@@ -474,6 +563,16 @@ register_kind(
         _export_episode_profiles,
         _validate_episode_profile,
         _save_episode_profile,
+    )
+)
+register_kind(
+    Kind(
+        "agents",
+        "agent",
+        _export_agents,
+        _validate_agent,
+        _save_agent,
+        name_pattern=AGENT_NAME_RE,
     )
 )
 
@@ -615,7 +714,9 @@ async def import_bundle(
                         target = existing[item["name"]]
                     else:
                         pattern = (
-                            ARTIFACT_NAME_RE if key == "artifact_types" else NAME_RE
+                            ARTIFACT_NAME_RE
+                            if key == "artifact_types"
+                            else kind.name_pattern
                         )
                         item["name"] = _rename(item["name"], existing, pattern)
                 record_id = await kind.save(item, target)

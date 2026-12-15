@@ -2148,6 +2148,7 @@ export const esES = {
         artifact_types: "Tipos de artefacto",
         speaker_profiles: "Perfiles de locutor",
         episode_profiles: "Perfiles de episodio",
+        agents: "Agentes",
       },
       selectAll: "Seleccionar todo",
       selectNone: "No seleccionar nada",

@@ -2147,6 +2147,7 @@ export const zhTW = {
         artifact_types: "產出類型",
         speaker_profiles: "主持人設定檔",
         episode_profiles: "單集設定檔",
+        agents: "智慧代理",
       },
       selectAll: "全選",
       selectNone: "全不選",

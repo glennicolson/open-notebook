@@ -2147,6 +2147,7 @@ export const zhCN = {
         artifact_types: "产物类型",
         speaker_profiles: "主播配置",
         episode_profiles: "单集配置",
+        agents: "智能体",
       },
       selectAll: "全选",
       selectNone: "全不选",

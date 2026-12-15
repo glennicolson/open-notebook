@@ -2147,6 +2147,7 @@ export const jaJP = {
         artifact_types: "成果物タイプ",
         speaker_profiles: "話者プロフィール",
         episode_profiles: "エピソードプロフィール",
+        agents: "エージェント",
       },
       selectAll: "すべて選択",
       selectNone: "選択を解除",

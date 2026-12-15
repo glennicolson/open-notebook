@@ -221,3 +221,86 @@ async def test_http_endpoints():
         assert {r["status"] for r in result} == {"skipped"}
         bad = client.post("/api/bundles/preview", json={"bundle": {"format": "x"}})
         assert bad.status_code == 400
+
+
+AGENT_SEED = """
+CREATE model:llm SET name = 'gpt-test', provider = 'openai', type = 'language';
+CREATE agent:a1 SET name = 'Fact checker (beta)', description = 'Checks claims',
+  instructions = 'Check every claim against the sources.', model_id = 'model:llm',
+  allowed_tools = ['search_library', 'web_search'], notebook_ids = ['notebook:x'],
+  max_steps = 6;
+"""
+
+
+@pytest.mark.asyncio
+async def test_agents_travel_in_the_agents_export_format():
+    from open_notebook.agents.store import export_agent
+
+    async with memory_database() as db:
+        await db.query(AGENT_SEED)
+        bundle = await bundles.export_bundle(
+            "Agents", selection={"agents": ["agent:a1"]}
+        )
+        own = export_agent((await db.query("SELECT * FROM agent:a1"))[0])["agent"]
+        catalog = await bundles.catalog()
+    [item] = bundle["items"]["agents"]
+    assert {k: v for k, v in own.items() if k != "model_id"} == {
+        k: v for k, v in item.items() if k != "model_hint"
+    }
+    assert item["model_hint"] == {
+        "provider": "openai",
+        "name": "gpt-test",
+        "type": "language",
+    }
+    assert "model:" not in str(bundle) and "notebook:" not in str(bundle)
+    assert [c["name"] for c in catalog["agents"]] == ["Fact checker (beta)"]
+
+    async with memory_database("other", "other") as db:
+        await db.query(
+            "CREATE model:mine SET name = 'gpt-test', provider = 'openai', type = 'language';"
+        )
+        assert [p["action"] for p in await bundles.preview_bundle(bundle)] == ["create"]
+        [result] = await bundles.import_bundle(bundle)
+        assert result["status"] == "created"
+        agent = (await db.query("SELECT * FROM agent"))[0]
+        assert agent["model_id"] == "model:mine"
+        assert agent["allowed_tools"] == ["search_library", "web_search"]
+        assert agent["notebook_ids"] == [] and agent["max_steps"] == 6
+
+        renamed = await bundles.import_bundle(bundle, on_conflict="rename")
+        assert renamed[0]["status"] == "renamed"
+        assert renamed[0]["new_name"] == "Fact checker (beta) 2"
+
+        bundle["items"]["agents"][0]["instructions"] = "Be brief."
+        await db.query("UPDATE agent SET notebook_ids = ['notebook:here']")
+        replaced = await bundles.import_bundle(bundle, on_conflict="replace")
+        assert replaced[0]["status"] == "replaced"
+        rows = await db.query("SELECT * FROM agent WHERE name = 'Fact checker (beta)'")
+        assert rows[0]["instructions"] == "Be brief."
+        assert rows[0]["notebook_ids"] == ["notebook:here"]  # local scope kept
+
+
+@pytest.mark.asyncio
+async def test_invalid_agents_are_reported():
+    bundle = {
+        "format": bundles.BUNDLE_FORMAT,
+        "version": 1,
+        "items": {
+            "agents": [
+                {"name": "", "instructions": "x"},
+                {"name": "Tools", "allowed_tools": "web_search"},
+                {"name": "Steps", "max_steps": "many"},
+                {"name": "Fine", "instructions": "ok", "max_steps": 99},
+            ]
+        },
+    }
+    async with memory_database():
+        results = await bundles.import_bundle(bundle)
+        rows = await bundles.catalog()
+    assert [r["status"] for r in results] == [
+        "invalid",
+        "invalid",
+        "invalid",
+        "created",
+    ]
+    assert [c["name"] for c in rows["agents"]] == ["Fine"]

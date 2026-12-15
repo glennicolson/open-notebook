@@ -80,10 +80,11 @@ Only allowed users are answered; anyone else is told their own user id and nothi
 
 ## Prompt library: share prompts and profiles
 
-**Manage → Prompt library** exports and imports **bundles**: JSON files holding your custom transformations, Studio artifact types, and podcast speaker and episode profiles.
+**Manage → Prompt library** exports and imports **bundles**: JSON files holding your custom transformations, Studio artifact types, podcast speaker and episode profiles, and custom [agents](agents.md).
 
 - **Export**: tick what to include, give the bundle a name and description, and download it. Models are written as hints (provider and model name), never as ids or keys, so a bundle carries no secret and no link to your install.
 - **Import**: choose a bundle file. The preview lists each item as new, already present (by name) or invalid. Choose what to do with items already present (skip, replace, or import under a new name), untick anything you don't want, and import. Models are matched by provider and name; when no model matches, the item is imported without one and your default model is used.
+- An agent travels with its instructions, allowed tools and step limit, in the same form as **Export** on the Agents page; the notebooks it was limited to stay behind (replacing an agent keeps its notebooks on this install). Check its allowed tools after importing: tool permissions in **Settings → Agent tools** still decide what runs without asking.
 - Imported transformations are never applied to new sources by default; turn that on yourself after reading the prompt. Built-in artifact types are not exported and cannot be replaced.
 - Read a bundle from someone else before importing it: its prompts are sent to your models when you use them.
 

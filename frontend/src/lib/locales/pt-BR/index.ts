@@ -2147,6 +2147,7 @@ export const ptBR = {
         artifact_types: "Tipos de artefato",
         speaker_profiles: "Perfis de locutor",
         episode_profiles: "Perfis de episódio",
+        agents: "Agentes",
       },
       selectAll: "Selecionar tudo",
       selectNone: "Desmarcar tudo",

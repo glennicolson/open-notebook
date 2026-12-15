@@ -2148,6 +2148,7 @@ export const enUS = {
         artifact_types: "Artifact types",
         speaker_profiles: "Speaker profiles",
         episode_profiles: "Episode profiles",
+        agents: "Agents",
       },
       selectAll: "Select all",
       selectNone: "Select none",

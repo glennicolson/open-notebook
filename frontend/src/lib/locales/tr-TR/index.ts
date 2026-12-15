@@ -2147,6 +2147,7 @@ export const trTR = {
         artifact_types: "Yapıt türleri",
         speaker_profiles: "Konuşmacı profilleri",
         episode_profiles: "Bölüm profilleri",
+        agents: "Ajanlar",
       },
       selectAll: "Tümünü seç",
       selectNone: "Seçimi kaldır",

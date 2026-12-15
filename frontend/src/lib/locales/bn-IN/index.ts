@@ -2148,6 +2148,7 @@ export const bnIN = {
         artifact_types: "আর্টিফ্যাক্ট টাইপ",
         speaker_profiles: "বক্তা প্রোফাইল",
         episode_profiles: "পর্ব প্রোফাইল",
+        agents: "এজেন্ট",
       },
       selectAll: "সব নির্বাচন করুন",
       selectNone: "কিছুই নির্বাচন করবেন না",

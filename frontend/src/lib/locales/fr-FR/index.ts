@@ -2147,6 +2147,7 @@ export const frFR = {
         artifact_types: "Types d'artefacts",
         speaker_profiles: "Profils de locuteurs",
         episode_profiles: "Profils d'épisodes",
+        agents: "Agents",
       },
       selectAll: "Tout sélectionner",
       selectNone: "Tout désélectionner",

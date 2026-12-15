@@ -2147,6 +2147,7 @@ export const plPL = {
         artifact_types: "Typy artefaktów",
         speaker_profiles: "Profile mówców",
         episode_profiles: "Profile odcinków",
+        agents: "Agenci",
       },
       selectAll: "Zaznacz wszystko",
       selectNone: "Odznacz wszystko",

@@ -2150,6 +2150,7 @@ export const deDE = {
         artifact_types: "Artefakttypen",
         speaker_profiles: "Sprecherprofile",
         episode_profiles: "Episodenprofile",
+        agents: "Agenten",
       },
       selectAll: "Alle auswählen",
       selectNone: "Keine auswählen",
